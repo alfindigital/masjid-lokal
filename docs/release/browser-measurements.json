@@ -1,0 +1,133 @@
+{
+  "measuredAt": "2026-10-24T06:13:08.919Z",
+  "command": "npm run measure:browser",
+  "browser": "Chrome 156.0.8078.47 (system channel, headless, Playwright 1.64.1)",
+  "build": "dist/ (PWA production build) served by vite preview on 127.0.0.1",
+  "environment": {
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 9 8945HS w/ Radeon 780M Graphics",
+    "logicalCores": 16,
+    "memoryGiB": 59.8,
+    "node": "v24.15.0"
+  },
+  "fixture": {
+    "near": "9.970 regular (+ corrections whose targets remain)",
+    "full": "10.000 regular + 100 corrections",
+    "fullEntries": 10201,
+    "nearEntries": 10171
+  },
+  "ledgerPageOpen": {
+    "runs": 3,
+    "minMs": 42,
+    "medianMs": 42,
+    "p95Ms": 63,
+    "maxMs": 63,
+    "samplesMs": [
+      42,
+      42,
+      63
+    ],
+    "method": "Node-side: click Ringkasan from Laporan → last rendered entry of the list visible (9.970 regular; since F5 LedgerPage renders the newest 100 rows of the full filtered list)"
+  },
+  "openIncomeForm": {
+    "runs": 30,
+    "minMs": 15,
+    "medianMs": 28,
+    "p95Ms": 31,
+    "maxMs": 33,
+    "samplesMs": [
+      15,
+      23,
+      27,
+      30,
+      28,
+      27,
+      21,
+      29,
+      30,
+      29,
+      28,
+      29,
+      28,
+      25,
+      29,
+      30,
+      29,
+      26,
+      30,
+      31,
+      28,
+      30,
+      27,
+      26,
+      33,
+      27,
+      28,
+      29,
+      28,
+      26
+    ],
+    "method": "in-page: (click Ringkasan if needed) → click \"Uang masuk\" → date field in DOM → next animation frame"
+  },
+  "intakeSaveToRenderedTotal": {
+    "runs": 30,
+    "minMs": 139,
+    "medianMs": 169,
+    "p95Ms": 195,
+    "maxMs": 200,
+    "samplesMs": [
+      149,
+      155,
+      139,
+      153,
+      150,
+      154,
+      156,
+      170,
+      167,
+      195,
+      169,
+      169,
+      200,
+      171,
+      191,
+      167,
+      169,
+      171,
+      168,
+      163,
+      189,
+      186,
+      192,
+      174,
+      193,
+      172,
+      177,
+      172,
+      187,
+      163
+    ],
+    "method": "in-page: click \"Simpan catatan\" → header total shows new balance → next animation frame; 9.970→10.000 regular"
+  },
+  "restore": {
+    "near": {
+      "previewMs": 495,
+      "commitMs": 652,
+      "method": "Node-side: setInputFiles → preview visible; click \"Ya, pulihkan\" → restored notice visible"
+    },
+    "full": {
+      "previewMs": 432,
+      "commitMs": 660
+    }
+  },
+  "report": {
+    "openProposedWeekMs": 56,
+    "wholeYearRangeMs": 1114,
+    "method": "Node-side locator waits, Playwright overhead included"
+  },
+  "targets": {
+    "saveP95Ms": 500,
+    "summaryMs": 2000,
+    "restoreMs": 10000
+  }
+}

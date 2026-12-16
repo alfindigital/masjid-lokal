@@ -1,0 +1,24 @@
+node_modules/
+dist/
+dist-portable/
+.build-stamps/
+test-results/
+playwright-report/
+coverage/
+*.log
+.superpowers/
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets.*
+*.secret
+
+# Local personal/session notes
+CHECKPOINT.md

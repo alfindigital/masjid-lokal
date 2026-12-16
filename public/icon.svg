@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Masjid Lokal">
+  <rect width="512" height="512" rx="96" fill="#145a45"/>
+  <path d="M256 104c-74 52-112 102-112 150h224c0-48-38-98-112-150z" fill="#ffffff"/>
+  <rect x="144" y="262" width="224" height="146" fill="#ffffff"/>
+  <path d="M226 408v-70a30 30 0 0 1 60 0v70z" fill="#145a45"/>
+  <rect x="96" y="214" width="24" height="194" fill="#ffffff"/>
+  <rect x="392" y="214" width="24" height="194" fill="#ffffff"/>
+</svg>

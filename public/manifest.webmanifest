@@ -1,0 +1,12 @@
+{
+  "name": "Masjid Lokal",
+  "short_name": "Masjid Lokal",
+  "description": "Buku kas masjid lokal tanpa login dan tanpa server data.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#145a45",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
