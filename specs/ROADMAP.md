@@ -1,45 +1,33 @@
-# Delivery Roadmap — Masjid Lokal
+# Delivery Roadmap — Masjid Lokal v2.0
 
-Proposal 0.2, 2026-10-23. Tidak ada tanggal rilis yang dijanjikan. Estimasi lama 12–20 hari kerja belum tervalidasi. Baseline engineering baru hanya dibuat setelah gate pengguna/platform dan cakupan koreksi disetujui; tidak menjadikannya komitmen kalender; pilot membutuhkan empat Jumat terpisah. Estimasi diperbarui setelah M0.
+**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Rujukan arsitektur:** `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md`  
+**Arsip v0.1.0:** Edisi offline/portable MVP (M0–M3 / T00–T10) selesai di Windows Chrome dan tersimpan aman di tag git `v0.1.0` & GitHub Release `v0.1.0`.
 
-| Milestone | Scope | Prasyarat | Exit gate | Perkiraan usaha |
-|---|---|---|---|---|
-| M-1 — validasi awal | T00/G-USER: tiga observasi/walkthrough sintetis | Izin kontak dan peserta | Hasil atau penerimaan risiko eksplisit owner sebelum engineering penuh | Rekrutmen belum diketahui |
-| M0 — kelayakan distribusi | T01; shell PWA/HTML, round-trip Windows dan gate Android G-PLATFORM | Review default/plan oleh owner | Bukti Windows dan Android open→restore→edit→save→reopen; jika Android gagal, owner menerima batas kebutuhan komputer sebelum M1 | 1–2 hari |
-| M1 — buku dan kas | T02–T04; domain+storage+form | M0 | Pendapatan/pengeluaran/transfer/koreksi, stale tab dan failure atomik terbukti | 3–5 hari |
-| M2 — laporan dan recovery | T05–T07 | M1 | Jumat/PDF-browser/CSV, backup lintas instalasi, import idempotent | 4–6 hari |
-| M3 — rilis kandidat offline | T08–T10 | M2 | Cold offline, portable, quota/update, accessibility, device nyata dan bukti rilis | 4–7 hari |
-| M4 — penggunaan berulang | Lanjut peserta awal/pilot, empat siklus Jumat | M3 dan peserta bersedia | KPI PRODUCT_SPEC 1.5 dievaluasi, keluhan dicatat, keputusan lanjut/perbaiki | Empat Jumat; rekrutmen belum diketahui |
-| M5 — administrasi rutin | Jadwal petugas, inventaris, kuitansi, anggaran | Hasil pilot mendukung; spec/plan baru | Satu modul satu acceptance slice, format backup dimigrasikan aman | Belum diestimasi sebelum scope disetujui |
-| M6 — musiman/distribusi tambahan | Kurban/zakat, LPJ/proposal, layar TV lokal | Review proses lapangan; scope baru | Domain rules divalidasi, tidak merusak buku kas | Belum diestimasi sebelum scope disetujui |
+## Peta Gelombang v2.0 (Cloudflare Workers + D1 + React PWA)
 
-## Deferred eksplisit
+Setiap gelombang memiliki rencana implementasi (`writing-plans`), gerbang pengujian 3 lapis (Unit Domain + Integrasi Worker/D1 + E2E Playwright), dan rilis terverifikasi sendiri.
 
-XLSX agar parser/data mapping tidak membengkak; PNG agar tidak menambah pipeline render; lampiran/logo agar backup tidak membesar; enkripsi memerlukan UX/password/recovery terpisah. Safari/iOS portable belum didukung. Cloud sync, pembayaran, WA otomatis dan AI tidak termasuk roadmap yang diotorisasi.
+| Gelombang | Cakupan Modul | Prasyarat | Exit Gate Wajib |
+|---|---|---|---|
+| **Gelombang 1 — Pondasi Cloud & Modul A (Kas Plus)** | Migrasi tooling ke Cloudflare Workers + Static Assets + D1; Auth (PBKDF2/cookie HttpOnly), Multi-Masjid, RBAC 4 Peran, Undangan WA; Profil Masjid + Logo/QRIS; **Kas Plus** (input cepat Rupiah titik live + `000` + kalkulator inline, saran riwayat lokal, Simpan & catat lagi, grup per hari + ikon kategori + cari, Dana Terikat); Laporan 3 Mode (Pekan Jumat Sabtu–Jumat/Jumat–Kamis, Per Kategori + grafik SVG, Bulanan); **Poster WA (PNG)** & **Kuitansi Donasi**; **Target Dana Program**; Impor CSV (preset BCA/BSI/Mandiri) & Impor JSON `v0.1.0`; Ekspor JSON penuh; **Halaman Publik `/m/:slug`** | Persetujuan owner atas Spec v2.0 & Plan Gelombang 1 | Semua tes unit domain, integrasi cross-tenant/RBAC/public-leak D1, E2E Chrome (termasuk 360px & zoom 200%), dan uji live Cloudflare Workers + D1 lolos |
+| **Gelombang 2 — Modul B & Modul C (Rutinitas & Aset)** | **Modul B:** Jadwal Khatib/Imam/Muazin Jumat, Kajian Rutin, Pengumuman Masjid, tombol **Salin Pengumuman Jumat Gabungan** (Kas + Khatib), integrasi otomatis ke `/m/:slug`. **Modul C:** Inventaris Aset & Wakaf, log riwayat perubahan stok/kondisi, cetak/CSV **Daftar Serah Terima Inventaris** | Gelombang 1 live & stabil + Plan Gelombang 2 disetujui | Tes unit/integrasi RBAC Sekretaris vs Bendahara, E2E alur Jadwal + Pengumuman Gabungan + Inventaris lolos tanpa regresi kas |
+| **Gelombang 3 — Modul D & Modul E (Musiman & Layar TV)** | **Modul D:** Zakat Fitrah/Mal/Fidyah (uang Rp + beras gram/kg, muzaki/mustahik 8 asnaf privat, distribusi, agregat publik) & Kurban (sapi <=7 / kambing 1, setoran, distribusi). **Modul E:** **Layar TV `/tv/:slug`** 16:9 (hitung jadwal sholat lokal Kemenag + koreksi menit, auto-slide kas/jadwal/target/pengumuman + QRIS, cache tahan putus sinyal) + **Mode Gelap (Dark Mode)** lulus WCAG AA | Gelombang 2 live & stabil + Plan Gelombang 3 disetujui | Tes integrasi zero-PII-leak Zakat/Kurban publik, tes akurasi jadwal sholat lokal, E2E `/tv/:slug` termasuk simulasi sinyal putus, dan tes kontras WCAG AA terang+gelap lolos |
+| **Gelombang 4 — Validasi Lapangan & Rilis v2.0 Publik** | Uji perangkat nyata HP Android & TV masjid, observasi 3–5 pengurus masjid selama siklus Jumat nyata, panduan penggunaan bahasa awam, audit lisensi penuh | Gelombang 1–3 selesai | Hasil uji nyata dicatat jujur; isu prioritas dibereskan sebelum menaikkan label rilis publik `v2.0.0` |
 
-## Opex model
+## Model Biaya Operasional (Rp0 di Tahap Awal)
 
-| Komponen | Rancangan | Biaya/risiko tersisa |
+| Komponen | Rancangan v2.0 | Batas Free Tier & Mitigasi |
 |---|---|---|
-| App/data processing | Perangkat pengguna | Waktu/baterai/storage pengguna |
-| Database/auth/API/OTP | Tidak digunakan | Nol tagihan kategori tersebut |
-| Hosting shell statis | Provider belum dipilih | Free tier punya batas; jangan janjikan gratis selamanya |
-| Domain | Tidak dibeli | Opsional biaya tahunan jika owner memilih |
-| Backup | File disimpan pengguna | Bukan cloud backup terkelola oleh pembuat |
-| Operasional manusia | Update dependency, bugfix, dukungan | Tetap ada; catat durasi bantuan per pilot |
+| Frontend + API | Cloudflare Workers + Static Assets | Gratis 100.000 request/hari; arsitektur stateless + cache publik ringan |
+| Database | Cloudflare D1 (SQLite) | Gratis 5 GB penyimpanan, 5 juta baca/hari, 100.000 tulis/hari; indeks ketat per `masjid_id` |
+| Gambar (Logo/QRIS) | Disimpan terkompresi <=100 KB di D1 | Tidak memerlukan aktivasi kartu kredit/R2 di tahap awal |
+| Poster WA & Kuitansi | Render HTML `<canvas>` lokal di browser | 0 beban CPU/storage server |
+| Jadwal Sholat TV | Kalkulasi astronomi lokal di browser | 0 biaya API pihak ketiga |
+| Undangan Tim | Link undangan disalin ke WA manual | 0 biaya OTP SMS/WA & 0 risiko ban nomor |
+| Domain | `*.workers.dev` / `masjid-lokal.pages.dev` (custom domain opsional di masa depan) | Nol biaya tambahan kecuali owner memilih beli domain |
 
-Tidak ada biaya baru otomatis. Jika free tier berubah, HTML portable masih jalur distribusi; pindah hosting tidak memindahkan DB origin otomatis, gunakan backup.
-
-## Rollback dan kill criteria
-
-- Gate M0 gagal: jangan lanjut domain UI lengkap; laporkan browser yang gagal dan usulkan distribusi desktop/self-host alternatif untuk persetujuan, jangan diam-diam memperkecil janji.
-- Ketidaksesuaian saldo/recovery: tahan rilis; simpan dataset pengguna; jangan rollback kode yang tidak bisa membaca schema baru tanpa export/recovery path.
-- M3 gagal network/storage/security gate: hanya kandidat internal, bukan rilis publik.
-- M4 mayoritas tetap memilih cara lama atau butuh multiwriter sebagai kebutuhan inti: review positioning/arsitektur sebelum menambah fitur.
-- Deploy, source publik, lisensi, domain dan kanal dukungan merupakan keputusan terpisah owner.
-
-## Gate dan biaya manusia v0.2
-
-Observasi/rekrutmen dimulai T00 setelah izin komunikasi, tidak menunggu M3. Engineering internal spike bisa diajukan bila belum ada peserta; M1–M3 memerlukan hasil observasi atau penerimaan risiko owner. Proyek tetap planning-only sekarang.
-
-Catat durasi bantuan per tugas catat/lapor/backup/recovery dan berapa kali perlu komputer. Bukti tidak cukup bila hanya server murah tetapi prosedur pengguna menyita waktu. Jika peserta tidak dapat menyimpan/membuka ulang backup tanpa pendamping, sederhanakan alur sebelum menambah modul. Evaluasi ulang dua distribusi jika pemeliharaan/dukungan lebih mahal dari manfaatnya; jangan menambah distribusi ketiga tanpa review.
+## Kriteria Henti & Rollback
+- Jika ditemukan kebocoran data lintas masjid atau kebocoran PII pada endpoint publik: hentikan deploy segera, blokir endpoint terdampak, tambahkan tes regresi integrasi sebelum deploy ulang.
+- Migrasi D1 wajib bersifat *forward-safe* (ekspor backup D1 sebelum migrasi produksi); setiap masjid tetap memiliki tombol ekspor JSON penuh agar data tidak pernah terkunci.
+- Fitur yang tetap dikecualikan: payment gateway, WA bot tidak resmi, AI berbayar, billing/paywall, dan iklan.

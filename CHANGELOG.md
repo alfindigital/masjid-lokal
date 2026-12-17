@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-17 — Proposal Spesifikasi v2.0: Platform Cloud Multi-Masjid (5 Modul, Cloudflare Workers + D1)
+
+- Menyelesaikan riset benchmarking mendalam (Crawl 6-engine `run-d2f03cd4-f186-4c08-94d4-31cb069e271e`, 20 sumber primer, metadata GitHub open-source masjid & local-first finance, inspeksi layar referensi) dan memperbarui `docs/research/COMPETITORS.md`.
+- Menyusun rancangan arsitektur lengkap v2.0 (status **PROPOSAL — menunggu review tertulis owner**) pada `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md` untuk merombak `main` menjadi **Platform Cloud Multi-Masjid 100% Gratis & Open-Source (MIT)** di atas Cloudflare Workers + Static Assets + D1 SQLite dalam 3 gelombang:
+  - **Gelombang 1:** Akun PBKDF2/cookie HttpOnly, multi-masjid, RBAC 4 peran (`admin`/`treasurer`/`secretary`/`auditor`), undangan WA, Kas Plus (input cepat Rupiah titik live + `000` + kalkulator inline + saran riwayat + Simpan & catat lagi + grup harian berikon + Dana Terikat), Laporan 3 mode, Poster WA (PNG) & Kuitansi lokal, Target Dana, impor CSV (preset bank) & migrasi JSON `v0.1.0`, ekspor JSON penuh, dan Halaman Publik `/m/:slug`.
+  - **Gelombang 2:** Jadwal Khatib/Imam/Muazin Jumat, Kajian Rutin, Pengumuman Gabungan WA, dan Inventaris Aset + Daftar Serah Terima.
+  - **Gelombang 3:** Modul Zakat (uang + beras, 8 asnaf privat) & Kurban, Mode Layar TV 16:9 `/tv/:slug` (jadwal sholat lokal Kemenag + tahan sinyal putus), dan Mode Gelap WCAG AA.
+- Menyelaraskan seluruh kontrak dokumen (`specs/PRODUCT_SPEC.md`, `specs/TECH_SPEC.md`, `specs/DESIGN_SPEC.md`, `specs/USER_FLOW.md`, `specs/SECURITY.md`, `specs/ROADMAP.md`, `docs/ACCEPTANCE_MATRIX.md`, dan catatan transisi `AGENTS.md`). Edisi offline/portable lama tetap diarsipkan pada tag git `v0.1.0` dan GitHub Release `v0.1.0`.
+
 ## 2026-12-17 — Rombak tampilan Mobile-App bergaya Todoist + tombol aksi bawah (v0.6)
 
 - Rombak penuh antarmuka menjadi pengalaman **aplikasi mobile terfokus** di semua ukuran layar, mengacu pola **Todoist iOS** (Mobbin MCP) tanpa mengubah kontrak data/storage/keamanan dan tetap 0 aset/font eksternal:

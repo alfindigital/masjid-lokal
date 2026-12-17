@@ -1,54 +1,59 @@
-# User Flow — Masjid Lokal
+# User Flow — Masjid Lokal v2.0
 
-Proposal 0.2; aktor canonical PRODUCT_SPEC §1.3. Semua flow tanpa akun.
+**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Aktor:** `admin` (Ketua), `treasurer` (Bendahara), `secretary` (Sekretaris), `auditor` (Pengawas), dan Jamaah Publik.
 
-## FLOW-01 — Mulai dan catat
+## FLOW-01 — Daftar, Buat Masjid & Undang Tim lewat WA (G1)
+1. Pengurus membuka aplikasi → pilih **Daftar** (nama, email, sandi >=10 karakter) atau **Masuk**.
+2. Pengguna baru tanpa masjid diarahkan ke **Buat Masjid** (nama masjid, kota, slug unik `/m/<slug>`, zona waktu, konvensi Jumat `Sabtu–Jumat` atau `Jumat–Kamis`, saldo awal kas opsional) → server membuat masjid, `membership` peran `admin`, serta master bawaan (Dana Operasional, Pembangunan [Terikat], Akun Kas & Bank, kategori umum berikon).
+3. Untuk mengajak tim: **Masjid → Tim Pengurus → Buat Undangan** → pilih peran (`Bendahara`, `Sekretaris`, `Pengawas`, atau `Ketua`) → salin tautan `/gabung/<token>` → kirim ke WhatsApp pengurus → pengurus membuka tautan, masuk/daftar akun, dan otomatis bergabung sesuai peran.
 
-Entry: PWA/HTML. Sistem membaca mode dari build (bukan protokol URL; peringatan bila protokol tidak cocok) → menampilkan keterbatasan mode → pengguna buat buku atau buka backup. Buku baru memasukkan nama/startDate/timezone dan saldo awal kas operasional. Saldo awal 0 valid. PWA commit berhasil baru menunjukkan beranda; storage ditolak menunjukkan recovery, bukan buku seolah tersimpan. Portable menandai sesi belum disimpan.
+## FLOW-02 — Catat Kas Cepat & Transfer Aman (G1)
+1. Dari **Ringkasan** (dock bawah `+ Masuk / − Keluar / ⇄ Pindah`) atau tab **Catat**.
+2. Ketik nominal dengan pemisah titik otomatis (`1.500.000`), gunakan tombol cepat `000` atau mode kalkulator (`50000*8+20000*12`).
+3. Ketik keterangan → jika cocok riwayat masjid (mis. *"Kotak Jumat"*, *"Listrik PLN"*), pilih saran 1 ketuk untuk mengisi otomatis Kategori, Dana, dan Akun.
+4. Pada **Pindah Dana** dari *Dana Terikat*, sistem menampilkan konfirmasi peringatan jelas dan mewajibkan alasan internal.
+5. Ketuk **Simpan** (kembali/tampilkan konfirmasi) atau **Simpan & catat lagi** (form kosong siap transaksi berikutnya). Jika sinyal putus, isian tetap aman dan tombol *Coba lagi* memakai `commandId` sama agar tidak ganda.
 
-Pengguna pilih masuk/keluar/transfer → isi form → preview jika saldo negatif/future date → simpan → domain validate → repository compare revision dan commit → tampilkan hasil. Invalid mempertahankan input; double tap tidak menduplikasi; tab stale tidak menimpa tab terbaru.
+## FLOW-03 — Koreksi Transaksi & Konflik Multi-Pengurus (G1)
+1. Buka transaksi di **Ringkasan** → **Koreksi** → isi nilai/tanggal/kategori pengganti dan alasan wajib → pratinjau dampak → kirim dengan `expectedRevision`.
+2. Jika pengurus lain lebih dulu menyimpan (`409 STALE_REVISION`), tampilkan pesan konflik + tombol muat ulang terbaru tanpa menimpa diam-diam.
+3. Transaksi asli tetap terlihat berlabel *Dikoreksi*; koreksi saldo awal memakai jalur *Sesuaikan saldo awal* (`adjustment`).
 
-## FLOW-02 — Koreksi dan laporan Jumat
+## FLOW-04 — Laporan 3 Mode, Poster WA (PNG) & Kuitansi (G1)
+1. Buka tab **Laporan** → pilih mode **Pekan Jumat**, **Per Kategori**, atau **Bulanan** + filter dana/akun opsional.
+2. Ketuk **Poster WA (PNG)** → browser menggambar poster 1080×1350 lokal tanpa catatan internal → bagikan langsung via Web Share (HP Android) atau unduh PNG.
+3. Ketuk **Salin Teks** (tersedia pilihan gabung Jadwal Khatib pekan ini di G2), **Cetak A4 / Simpan PDF**, atau **Unduh CSV**.
+4. Dari detail pemasukan tertentu, ketuk **Buat Kuitansi** → isi nama donatur opsional → unduh/bagikan PNG kuitansi berterbilang.
 
-Pengguna buka entry → pilih Koreksi → isi alasan dan replacement → preview dampak → commit reversal+replacement atomik. Sudah reversed ditolak. Histori tetap terlihat. Pengguna pilih Laporan Jumat → sistem mengusulkan Sabtu sampai Jumat menurut timezone buku (Jumat berjalan saat hari Jumat; jika hari lain sampai Jumat yang baru lewat) → tanggal selalu terlihat/dapat diedit → ringkasan dan daftar tampil → salin teks/cetak/CSV. Jika belum melewati Jumat pertama sejak startDate, usulkan startDate sampai hari ini dengan label periode khusus, bukan range invalid. Reversal historis dapat mengubah laporan lama; revision/waktu terbit membedakan versi.
+## FLOW-05 — Target Dana Program (G1)
+1. **Masjid → Target Dana → Tambah Target** (judul, nominal target, hubungkan ke dana/kategori terkait, toggle tampil di Halaman Publik).
+2. Progres otomatis terhitung dari transaksi kas terkait dan langsung terlihat di Ringkasan serta `/m/:slug`.
 
-## FLOW-03 — Backup
+## FLOW-06 — Impor CSV / Buku v0.1.0 & Ekspor Cadangan (G1)
+1. **Impor CSV:** pilih file → pilih preset cepat (*BCA / BSI / Mandiri / Umum*) → petakan kolom & master → pratinjau error per baris → commit atomik seluruh batch valid.
+2. **Migrasi dari `masjid-lokal v0.1.0`:** unggah file `.json` cadangan v0.1.0 → validasi skema & pratinjau saldo → impor atomik ke masjid baru/kosong.
+3. **Ekspor Cadangan:** **Masjid → Ekspor Data** → unduh file JSON lengkap seluruh modul masjid kapan saja (tanpa sandera data).
 
-Pengguna buka Data/Cadangan → lihat umur cadangan dan perubahan → klik Simpan cadangan → validator dataset → JSON dibuat → Blob download → tampilkan "unduhan dimulai". Tidak menyatakan berhasil ditulis ke disk. Pilih "Uji cadangan" → file input membaca file tadi → validate + compare keseluruhan dataset dengan revision saat ekspor → hanya jika identik, lastRestoreTestedAt diperbarui. Jika ada catatan baru sejak ekspor, tampilkan cadangan valid tetapi bukan versi terbaru.
+## FLOW-07 — Halaman Publik Jamaah `/m/:slug` (G1)
+1. Ketua mengatur modul apa saja yang boleh tampil publik + mengunggah logo & QRIS di **Masjid → Halaman Publik**.
+2. Ketua menyalin tautan `/m/<slug>` ke grup WA jamaah → jamaah langsung melihat saldo, laporan Jumat, grafik kategori, target dana, jadwal khatib/kajian, dan QRIS tanpa login.
 
-## FLOW-04 — Pulihkan dan serah-terima
+## FLOW-08 — Jadwal Khatib/Kajian & Pengumuman Gabungan (G2)
+1. Sekretaris/Ketua membuka **Masjid → Jadwal & Pengumuman** → isi Jadwal Khatib/Imam/Muazin Jumat beberapa pekan ke depan, daftar Kajian Rutin, dan Pengumuman aktif.
+2. Ketuk **Salin Pengumuman Jumat Gabungan** → menghasilkan 1 pesan WA siap tempel berisi ringkasan Kas Jumat terakhir + nama Khatib/Imam/Muazin pekan ini + agenda kajian.
 
-Precondition: punya file, aplikasi PWA atau portable tersedia. Pilih file → periksa ukuran/format/version/schema/reference/ledger → preview identitas buku/rentang/saldo/jumlah/revision sumber → pengguna diminta menyimpan buku aktif bila ada → pilih Ganti buku → ketik nama buku sumber → snapshot+replace atomik pada PWA atau pergantian sesi memori atomik portable; daftar/pratinjau/pulihkan snapshot tersedia, dengan label snapshot portable hilang saat sesi ditutup → tampilkan hasil dan pengingat simpan file terbaru. Batal/malformed/versi baru/ruang penuh tidak mengubah buku lama. Tidak merge. Pengirim dan penerus sepakat siapa pemegang buku utama di luar aplikasi.
+## FLOW-09 — Inventaris Aset & Serah Terima (G2)
+1. Sekretaris/Ketua membuka **Masjid → Inventaris** → tambah barang/wakaf (nama, jumlah, lokasi, kondisi, sumber).
+2. Setiap perubahan jumlah atau kondisi mencatat log riwayat (`inventory_logs`).
+3. Saat serah terima pengurus, ketuk **Cetak / CSV Daftar Serah Terima** untuk dokumen fisik/arsip.
 
-## FLOW-05 — Impor CSV
+## FLOW-10 — Zakat & Kurban Musiman (G3)
+1. Buat periode musim (mis. *Ramadhan 1448H* / *Iduladha 1448H*).
+2. **Zakat:** catat penerimaan per muzaki (jenis Fitrah/Mal/Fidyah, jumlah jiwa, uang Rp dan/atau beras kg), kelola daftar mustahik (8 asnaf), dan tandai distribusi tersalurkan. Hanya angka agregat yang boleh tampil di Halaman Publik.
+3. **Kurban:** daftarkan hewan (sapi maks 7 peserta, kambing 1 peserta), catat status setoran peserta, dan catat distribusi kantong daging.
 
-File→pilih delimiter→mapping kolom dan master→preview baris/total/peringatan duplikat→seluruh dataset hasil divalidasi→konfirmasi→snapshot+commit atomik. Satu baris invalid berarti tidak ada entry masuk. Batch identik yang sudah ada ditolak dengan penjelasan. File berbeda berisi transaksi mirip membutuhkan keputusan pengguna, tidak dihapus otomatis. XLSX diberi arahan ekspor CSV; tidak pura-pura membaca binary.
-
-## FLOW-06 — Hosting mati / HP baru
-
-- PWA sudah siap offline dan storage masih ada: buka ikon→load cache+DB→catat/lapor/backup tetap bisa.
-- PWA tidak pernah tersimpan atau storage terhapus: tidak bisa memuat aplikasi dari domain mati; gunakan HTML portable yang disimpan terpisah.
-- HP/browser rusak: buka aplikasi pada perangkat yang didukung→pulihkan backup eksternal. Catatan setelah backup terakhir tidak bisa direkonstruksi aplikasi.
-- Portable offline Windows: buka HTML→buka JSON→edit→simpan JSON baru→tutup→buka HTML lagi→buka JSON baru. Banner dirty hanya hilang setelah read-back file membuktikan bookId/revision/digest sama dengan sesi terkini atau operator memilih buang perubahan; request download/batal/gagal tidak menghilangkannya; beforeunload adalah bantuan, bukan jaminan browser akan menghalangi penutupan.
-
-## FLOW-07 — Update
-
-Shell baru didownload di background ketika online→cache lengkap diverifikasi→notifikasi update tersedia→pengguna simpan cadangan bila dirty→pilih update→aktivasi/reload. Tidak ada hard reload otomatis ketika formulir belum disimpan. Versi schema yang tidak didukung menampilkan recovery/export, tidak me-reset DB.
-
-## Cross-flow rules
-
-Semua error memberi jalur batal/perbaiki/retry/salin input. Tidak ada auth gate. Data master archived tetap terbaca histori. Snapshot lokal bukan cadangan eksternal. Isi file/CSV tidak dirender sebagai HTML. Tidak ada transaksi uang sungguhan, public upload atau auto-share backup ke jamaah.
-
-## FLOW-08 — Adjustment saldo awal dan kapasitas
-
-Operator memilih saldo awal sel dana/akun→isi nilai awal yang benar dan alasan internal→preview delta terhadap opening+adjustment terdahulu→validasi→append adjustment atomik. Contoh opening 1 juta ternyata 1,2 juta: adjustment +200 ribu; income tidak berubah. Laporan mulai startDate menampilkan saldo sebelum periode, saldo awal yang dicatat dalam periode dan adjustment terpisah. Tidak mengubah entry lama atau mengklaim uang masuk baru.
-
-Saat 80%/95% kuota/ukuran, tampilkan peringatan. Kuota 10k transaksi biasa penuh menolak intake baru, tetap menerima koreksi yang tidak menabrak batas byte. Pada 18 MiB hentikan intake untuk ruang koreksi hingga 20 MiB; hard byte limit tetap terbatas. Jalur pindah buku: export lengkap→read-back terverifikasi→cetak rekap→konfirmasi arsip→buku baru opening per sel dari closing→arsip lama tidak dihapus. Bukan merge atau purge otomatis.
-
-## FLOW-09 — Pulihkan snapshot
-
-Data→Riwayat cadangan lokal→daftar tiga snapshot terbaru dengan nama/waktu/pemicu/jumlah/saldo→pilih pratinjau→opsional ekspor snapshot→ketik nama buku target→restoreSnapshot memakai revision buku aktif saat preview. Sistem memvalidasi snapshot, CAS, membuat snapshot buku aktif, menerapkan retensi, mengganti dan mencatat audit atomik. Snapshot hilang/korup/stale/ruang penuh mempertahankan buku aktif. PWA snapshot persisten; portable snapshot hanya sesi memori. Ini bukan backup eksternal atau bukti file pernah tersimpan.
-
-## Gate platform sebelum fitur penuh
-
-G-PLATFORM merekam Android asli dan Windows: HTML lokal dibuka saat domain/jaringan tidak tersedia, backup dipulihkan, diedit, disimpan dan dibuka ulang. Belum lulus berarti belum supported. Jika Android gagal, onboarding menjelaskan recovery independen domain membutuhkan komputer; owner mereview batas sebelum M1. Tidak menyatakan semua Android/iPhone supported.
+## FLOW-11 — Mode Layar TV Masjid `/tv/:slug` (G3)
+1. Admin/Sekretaris mengisi koordinat masjid & koreksi menit waktu sholat serta memilih slide aktif di **Masjid → Layar TV**.
+2. Pengurus membuka `/tv/<slug>` di browser Smart TV / Android TV / laptop masjid dan masuk layar penuh.
+3. TV menghitung jadwal sholat secara lokal, memutar slide kas/jadwal/target/pengumuman + QRIS, menyegarkan data setiap 5 menit saat online, dan tetap berjalan dari snapshot lokal bila Wi-Fi masjid terputus sementara.

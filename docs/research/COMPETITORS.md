@@ -1,50 +1,42 @@
-# Evidence kompetitor dan batas riset
+# Benchmarking Kompetitor & Repo Open-Source — Masjid Lokal
 
-Tanggal observasi 2026-10-23. Sumber: dua putaran crawl ensemble dan pembukaan halaman primer dalam chat. Tidak ada pengujian aplikasi native/dashboard authenticated. UVP/USP adalah interpretasi atas positioning vendor, bukan pembuktian unik.
+**Tanggal pembaruan:** 2026-12-17  
+**Sumber terverifikasi:** Crawl 6-engine (`run-d2f03cd4-f186-4c08-94d4-31cb069e271e`, status `partial`: 20 halaman primer dibaca penuh, 7 klaim tervalidasi via `ingest`/`finalize`), metadata GitHub API langsung (`2026-12-17`), dan inspeksi visual 4 tangkapan layar publik (`buku-masjid`, `zero`), melengkapi observasi awal 2026-10-23.  
+**Batas bukti:** Analisis bersumber dari halaman web publik, README/dokumen repo, listing Play Store, dan tangkapan layar publik; dashboard terautentikasi dan aplikasi Android native belum dijalankan langsung. Jangan menyalin kode/aset/merek kompetitor; bangun fitur hanya dari perilaku publik.
 
-## Trafik
+## 1. Repo Open-Source Masjid (GitHub Live, 2026-12-17)
 
-| Produk | Bukti yang terbaca | Batas |
+| Repo | Stars / Forks | Stack & Lisensi | Status | Fitur & Catatan Arsitektur |
+|---|---:|---|---|---|
+| [buku-masjid/buku-masjid](https://github.com/buku-masjid/buku-masjid) ([docs](https://docs.bukumasjid.com/)) | 333★ / 143f | PHP 8.1 (Laravel 10) + MySQL · MIT | Aktif (`2026-12-13`) | Multi-buku kas, **3 mode laporan (Bulanan, Per Kategori + subtotal, Per Pekan)** + tombol cepat `Bulan Ini/Sblm/Brkt`, halaman publik jamaah, **Jadwal Khatib Jumat & Pengajian Rutin**, REST API. Butuh server PHP+MySQL & UI desktop lama |
+| [Dev4w4n/e-masjid.my](https://github.com/Dev4w4n/e-masjid.my) | 94★ / 42f | TypeScript + Supabase · Tanpa lisensi | Aktif (`2026-12-13`) | SaaS multi-masjid Malaysia, approval peran admin, profil publik masjid |
+| [noplanalderson/simasjid](https://github.com/noplanalderson/simasjid) | 43★ / 12f | PHP + MariaDB · Tanpa lisensi | Arsip (`2023-02-14`) | Keuangan + audit, zakat fitrah/mal, kalkulator zakat, inventaris, mustahik, agenda; tidak lagi dirawat |
+| [OpenMasjid-Solutions/OpenMasjidOS](https://github.com/OpenMasjid-Solutions/OpenMasjidOS) | 27★ / 2f | TypeScript + Docker · AGPL-3.0 | Aktif (`2026-12-08`) | Platform self-hosted mini-PC/Raspberry Pi (ala umbrelOS), App Store 1-klik, backup GDrive/SFTP/WebDAV, dark/light, integrasi WA opt-in dengan peringatan risiko ban |
+| [motiolabs-space/open-masjid](https://github.com/motiolabs-space/open-masjid) | 9★ / 2f | PHP (CI4) + Tailwind + MySQL · README MIT | Aktif (`2026-09-08`) | **Import mutasi CSV BCA/BSI/Mandiri**, pendanaan program, profil publik, TV Display mode, mustahik + bukti distribusi |
+
+## 2. Repo Open-Source Offline / Local-First Finance (Benchmark UI/UX)
+
+| Repo | Stars | Stack & Lisensi | Pelajaran UX yang Diadopsi |
+|---|---:|---|---|
+| [lossless-protocols-org/zero](https://github.com/lossless-protocols-org/zero) | 156★ | RN + TS + SQLite · GPL-3.0 (`2026-12-14`) | **Kalkulator langsung di kolom nominal**, auto-kategori dari riwayat lokal (nol AI), daftar dikelompokkan per hari + ikon kategori berwarna, laporan donut + pil bulan |
+| [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew) | 4.897★ | Flutter + SQLite (+ PWA) · GPL-3.0 | **Custom Titles** (autocomplete isi kategori otomatis), pencarian & filter kaya, **Goals / Target Dana** dengan progress bar, tema terang/gelap |
+| [actualbudget/actual](https://github.com/actualbudget/actual) ([RFC #804](https://github.com/actualbudget/actual/issues/804)) | 30.901★ | TypeScript · MIT (`2026-12-16`) | Pelajaran mobile web: fokus terasa seperti aplikasi native untuk input cepat di layar kecil (`375px`), bukan mengecilkan tabel desktop |
+
+## 3. Aplikasi Kas Masjid Indonesia (Komersial & Play Store)
+
+| Produk | Model & Biaya | Fitur Kunci & Implikasi untuk Masjid Lokal v2.0 |
 |---|---|---|
-| MAWAQIT | Semrush 5,03M visits Juli 2026; Similarweb global rank 8.097 Mei 2026 | Beda periode/provider, bukan MAU pengurus |
-| Masjidbox | Similarweb global rank 74.266 September 2026 | Estimasi, bukan jumlah masjid berbayar |
-| DKM.or.id | Similarweb global rank 580.710 September 2026 | Direktori berdekatan, bukan kas langsung |
+| [Taqmir](https://taqmir.com/) | Cloud Freemium (Starter gratis 1 admin; **Amanah Rp149rb/bln**; **Amanah Pro Rp450rb/bln**) | Suite penuh + **Infografis Transparansi Publik siap share WA** (dikunci di paket berbayar Rp1,49 jt/thn) dan ISAK 35 (Rp4,5 jt/thn). Kita hadirkan **Poster WA PNG 100% gratis** di browser |
+| [Maskunting](https://maskunting.com/) | Cloud Freemium (Ummah gratis, 20 AI/minggu; Karim Rp12rb/bln) | Menekankan **Laporan Jumat periode Jumat–Kamis**, narasi jamaah, scan nota AI, dan panduan serah terima. Kita dukung kedua konvensi Jumat (`Sabtu–Jumat` dan `Jumat–Kamis`) |
+| [Masjidku](https://masjidku.app/) | Cloud Freemium | Suite luas (website, infaq, zakat muzaki/mustahik, kurban, inventaris, layar TV QRIS, kajian) + peringatan dana menganggur |
+| [MasjidCloud](https://masjidcloud.com/fitur) | Cloud Supabase | Grafik pemasukan vs pengeluaran, impor Excel/CSV, audit trail, multi-role |
+| [SiROQIB](https://www.siroqib.id/) | Cloud Gratis (donasi) | Jurnal PSAK, Laporan Jumatan, Neraca Bulanan, multi-masjid |
+| [Imarah](https://play.google.com/store/apps/details?id=com.finzaiko.imarah&hl=id) | Android Gratis **beriklan** (100+ unduhan, update 30 Nov 2026) | Offline multi-dana, **peringatan transfer dana terikat/zakat**, tutup periode, PDF/Excel, tema gelap — namun closed-source, beriklan, dan Play Store mencatat pengumpulan/pembagian data pihak ketiga |
 
-Sumber: [Semrush MAWAQIT](https://www.semrush.com/website/mawaqit.net/overview/), [Similarweb MAWAQIT](https://www.similarweb.com/website/mawaqit.net/), [Masjidbox](https://www.similarweb.com/website/masjidbox.com/), [DKM](https://www.similarweb.com/website/dkm.or.id/).
+## 4. Studi Kasus UX Input Kas Mobile & Tata Kelola Masjid
+- **[Morning (superbrian.dev)](https://superbrian.dev/writings/morning-expense-input.md):** Untuk mata uang berdigit banyak (VND/IDR), pemisah titik ribuan otomatis + tombol `000`, autocomplete riwayat berulang, dan tombol **"Save and add another"** memangkas friksi input harian secara drastis.
+- **[Catatmak](https://www.restufiqih.com/work/catatmak) & [BIKIN KAS](https://kas.bikin.studio/en/overview):** Retensi gagal terutama karena terlalu banyak field saat mencatat di sela aktivitas; kolom nominal besar + saran kategori dari catatan + tombol satu tangan menaikkan kebiasaan mencatat.
+- **[IMM.ac.id](https://imm.ac.id/blog/laporan-kas-masjid-panduan-lengkap-transparansi-akuntabilitas):** Menekankan pemisahan **Dana Terikat vs Tidak Terikat**, laporan per kategori operasional/sosial, dan transparansi rutin *(catatan independensi: artikel memuat rekomendasi komersial ke Taqmir sehingga klaim statistiknya tidak dijadikan acuan independen)*.
 
-Tidak ada ranking trafik lengkap yang terverifikasi untuk TAQMIR, Masjidku, SiROQIB dan MasjidCloud. Halaman statistik Masjidku dinamis tidak mengeluarkan angka pada pengambilan. Tidak mengganti trafik kosong dengan klaim adopsi vendor.
-
-## Play Store — ambang download kumulatif
-
-| Produk | Ambang pada snapshot | Manfaat/fitur |
-|---|---|---|
-| [MAWAQIT](https://play.google.com/store/apps/details?id=com.kanout.mawaqit) | 5M+ | Jamaah terhubung jadwal masjid, gratis tanpa iklan |
-| [MAWAQIT TV](https://play.google.com/store/apps/details?id=com.mawaqit.androidtv) | 500K+ | Jadwal, iqamah, layar ibadah |
-| [The Masjid App](https://play.google.com/store/apps/details?id=com.deeds.themasjidapp) | 50K+ | Waktu masjid, pengumuman, kegiatan |
-| [Masjidbox One](https://play.google.com/store/apps/details?id=com.masjidbox.one) | 10K+ | Jamaah, waktu, kegiatan, live |
-| [CMZ](https://play.google.com/store/apps/details?id=us.msasoftware.connectmazjid) | 5K+ | Direktori, kegiatan, donasi |
-| [Maslam DKM](https://play.google.com/store/apps/details?id=com.maslam.maslambackendapp) | 5K+ | Keuangan, jemaah, Iduladha |
-| [Masjidbox Screens](https://play.google.com/store/apps/details?id=com.masjidbox.screens) | 5K+ | Layar/playlist jarak jauh |
-| [MOSQ](https://play.google.com/store/apps/details?id=foundation.mosq.mosq) | 1K+ | Keuangan, inventaris, zakat, takmir |
-| [Smart Masjid](https://play.google.com/store/apps/details?id=id.smartGovernment.smartMasjid) | 1K+ | Keuangan, aset, jamaah, jejaring |
-| [Masjidana](https://play.google.com/store/apps/details?id=com.masjid.pro) | 500+ | Keuangan, donasi dan monitoring program |
-| [Imarah](https://play.google.com/store/apps/details?id=com.finzaiko.imarah&hl=en_US) | 50+ | Offline multi-dana, export PDF/Excel, backup/restore; beriklan |
-| [Rumdah](https://play.google.com/store/apps/details?id=com.rumdah.masjidapp&hl=id) | 50+ | Keuangan, inventaris, export, offline setelah masuk |
-
-Unduhan tidak disamakan dengan trafik, retensi, masjid aktif atau kepuasan pengurus. Tidak menyimpulkan aplikasi kecil lebih buruk.
-
-## Web langsung
-
-| Produk/sumber | Fitur/UVP/USP yang diamati | Implikasi desain |
-|---|---|---|
-| [TAQMIR](https://taqmir.com/harga) | Suite Indonesia, kas/jurnal/website/jamaah/donasi, paket gratis dan berbayar | Bukan sekadar dashboard; perhatikan paket berbeda dan inkonsistensi tabel manfaat |
-| [Masjidku](https://masjidku.app/) | Suite kegiatan/website/keuangan/zakat/kurban/inventaris/TV | Luas fitur bukan validasi kebutuhan MVP |
-| [MasjidCloud](https://masjidcloud.com/fitur) | Kas, impor Excel/CSV, audit, role; cloud Supabase | Impor dan perubahan tercatat bernilai; kita tidak mengadopsi cloud role |
-| [SiROQIB](https://www.siroqib.id/) | Jurnal, laporan Jumatan dan ZISWAF gratis | Laporan Jumat sudah fitur pasar |
-| [Buku Masjid](https://bukumasjid.com/) | Keuangan/transparansi/jadwal khatib/jam masjid | Core loop laporan relevan; testimoni vendor bukan wawancara independen |
-| [SIMASJID](https://simasjid.com/) | Keuangan, kurban, informasi jamaah | Kandidat perilaku modul lanjutan |
-| [ConnectMazjid](https://connectmazjid.com/) | Sekali update menjangkau app/TV/web, event, donasi | Nilai sinkronisasi tidak bisa direplikasi gratis hanya dengan file lokal |
-
-## Kesimpulan yang dibawa ke spec
-
-Offline dan backup sudah ada, terutama Imarah. Hipotesis pembeda: tanpa akun + laporan Jumat + migrasi CSV + aplikasi portable + recovery teruji. Kebutuhan/adopsi pengurus belum divalidasi. M0 membuktikan feasibility; M4 membuktikan manfaat. Riset bukan izin menyalin code/aset atau klaim lisensi tanpa verifikasi.
+## 5. Implikasi Keputusan Produk (Basis v2.0)
+Berdasarkan peta pasar di atas, owner memutuskan menaikkan `masjid-lokal` ke **v2.0 Platform Cloud Multi-Masjid 100% Gratis & Open-Source (MIT)** di atas Cloudflare Workers + D1 yang menggabungkan: (1) integritas pembukuan ketat v0.1.0, (2) kenyamanan mobile-app Todoist + kecepatan input Rupiah (`zero`/`Cashew`/`Morning`), (3) seluruh 5 modul pengurus masjid (Kas Plus + Poster WA, Jadwal Khatib/Kajian, Inventaris, Zakat/Kurban, Layar TV 16:9), dan (4) nol iklan, nol paywall, nol sandera data.

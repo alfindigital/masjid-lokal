@@ -1,23 +1,20 @@
 # Instruksi proyek Masjid Lokal
 
-- Baca `README.md`, `specs/BLUEPRINT_REVIEW.md`, tiga core spec (`specs/PRODUCT_SPEC.md`, `specs/TECH_SPEC.md`, `specs/DESIGN_SPEC.md`), dan `docs/ACCEPTANCE_MATRIX.md` sebelum mengubah kode atau kontrak.
+- Baca `README.md`, `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md`, core spec (`specs/PRODUCT_SPEC.md`, `specs/TECH_SPEC.md`, `specs/DESIGN_SPEC.md`, `specs/SECURITY.md`), dan `docs/ACCEPTANCE_MATRIX.md` sebelum mengubah kode atau kontrak.
 - Pisahkan requirement user dari rekomendasi agent. Jangan menandai APPROVED tanpa bukti persetujuan user atas materi yang direview.
 - Gunakan Bahasa Indonesia untuk narasi/UI dan English untuk identifier, error code, serta path.
-- Pertahankan nol akun, nol backend, nol API wajib, dan nol pengiriman isi buku ke server.
-- Jangan klaim nol risiko, audit log tahan manipulasi, backup berhasil tersimpan hanya karena download dipicu, atau kesesuaian standar akuntansi yang belum diuji.
+- Arah produk v2.0 (keputusan owner 2026-12-17): Platform **Cloud Multi-Masjid 100% Gratis & Open-Source (MIT)** di atas Cloudflare Workers + Static Assets + D1 SQLite (5 modul A–E dalam 3 gelombang). Edisi offline/portable lama diarsipkan di tag git `v0.1.0` dan GitHub Release `v0.1.0`. Pertahankan integritas kas ketat (rupiah integer, koreksi reversal tanpa hard delete, nol sandera data, zero PII leak pada API publik, dan nol paywall/iklan/billing).
+- Jangan klaim nol risiko, audit log tahan manipulasi, sertifikasi ISAK/PSAK/UU PDP, atau fatwa syariah yang belum diuji.
 - Bangun fitur berdasarkan perilaku publik kompetitor. Jangan menyalin aset, merek, data pengguna, atau source tanpa memeriksa lisensinya.
-- Sebelum mengubah kontrak, tampilkan dampak pada PRODUCT_SPEC, TECH_SPEC, DESIGN_SPEC, USER_FLOW, SECURITY, plan dan acceptance matrix; ubah yang terdampak bersamaan dan catat CHANGELOG.
-- Saat implementasi, gunakan strict typing, modul kecil, pemisahan UI/domain/storage, dan TDD pada integritas data. Jangan menaruh kalkulasi saldo dalam komponen.
-- Jalankan satu writer per path. Commit hanya path sendiri jika Git kelak diinisialisasi; jangan push/deploy otomatis.
+- Sebelum mengubah kontrak, tampilkan dampak pada PRODUCT_SPEC, TECH_SPEC, DESIGN_SPEC, USER_FLOW, SECURITY, ROADMAP, plan dan acceptance matrix; ubah yang terdampak bersamaan dan catat CHANGELOG.
+- Saat implementasi, gunakan strict typing, modul kecil, pemisahan UI/domain/worker/db, dan TDD pada integritas data & isolasi tenant. Jangan menaruh kalkulasi saldo dalam komponen.
+- Jalankan satu writer per path. Commit hanya path sendiri; jangan push/deploy otomatis tanpa izin eksplisit owner.
 - Perbarui dokumen ini saat mengubah tooling/script/test; perbarui `CHANGELOG.md` pada perubahan penting.
-
-- Terapkan revisi audit v0.2 sebelum coding: adjustment bukan income/expense; openingMovements/adjustments merekonsiliasi report; reason transfer internal; download request tidak membersihkan dirty; kuota intake tidak memblokir koreksi; snapshot list/read/restore dan preview CAS terdefinisi.
 - Gunakan tes independen per invariant/failure, tanpa kuota jumlah test. Jangan menafsirkan validasi struktur dokumen sebagai bukti runtime.
-- Pertahankan G-USER/T00 dan G-PLATFORM sebagai gate masa depan; jangan merekrut, menguji browser atau mengimplementasikan dalam sesi revisi dokumen.
 
-## Tooling M0 (sejak 2026-10-23, aktif di branch main)
+## Tooling v0.1.0 (aktif di kode `main` saat ini sampai migrasi implementasi Gelombang 1 v2.0)
 
-- Status: MVP (T00–T10) selesai dan diverifikasi di Windows Chrome; fitur lanjutan M4–M6 lihat `specs/ROADMAP.md`.
+- Status: kode aktif di `main` masih edisi `v0.1.0` (MVP offline T00–T10, selesai di Windows Chrome); proposal spec v2.0 menunggu review tertulis owner sebelum implementasi Gelombang 1 dimulai (`specs/ROADMAP.md`).
 - Node v24.x (diverifikasi di v24.15.0 & v24.22.1), npm 11.19.0; semua dependency `--save-exact`. TypeScript dipin 6.0.3 karena typescript-eslint 8.76.0 butuh <6.1; devDependencies keamanan diperbarui ke vite 8.4.4, eslint 10.17.0, typescript-eslint 8.76.0.
 - Gate wajib sebelum commit: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run build:portable`, `npm run verify:artifacts`, `npm run test:e2e`.
 - Playwright memakai browser sistem (`channel: 'chrome'`/`'msedge'`); jangan jalankan `npx playwright install`. `npm run test:e2e` = Windows Chrome; `npm run test:e2e:edge` terpisah karena policy Edge mesin ini (URLBlocklist=*) memblokir navigasi. Jangan ubah policy sistem.

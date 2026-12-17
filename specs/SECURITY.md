@@ -1,63 +1,38 @@
-# Security Specification — Masjid Lokal
+# Security Specification — Masjid Lokal v2.0
 
-Proposal threat model, bukan sertifikasi keamanan. Produk tidak menjalankan pembayaran dan tidak memiliki login.
+**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Catatan:** Dokumen ini adalah model ancaman dan pagar kontrol teknis, bukan sertifikasi keamanan atau audit kepatuhan hukum independen. Platform tidak memproses pembayaran maupun menyimpan kredensial perbankan.
 
-## 1. Aset, ancaman, boundary
+## 1. Aset, Ancaman & Kontrol Boundary
 
-| Aset | Ancaman | Boundary dan perlindungan |
+| Aset | Ancaman utama | Kontrol teknis wajib |
 |---|---|---|
-| Buku/saldo | Bug kalkulasi, edit file, stale tab | Validator domain, atomic DB transaction; tidak menjamin file tidak dimanipulasi |
-| Catatan internal | Perangkat/file dibaca orang lain | Perangkat terkunci dan file backup dikelola operator; tidak ada auth aplikasi |
-| Backup | File palsu/oversize/versi baru | Batas ukuran sebelum parse, strict validator, preview, replace-only |
-| UI | XSS dari note/CSV | Render plain text; tanpa raw HTML/eval |
-| CSV export | Formula injection | Escape teks berbahaya sebelum spreadsheet membuka file |
-| Distribusi | Dependency/update berbahaya | Lockfile, audit lisensi/dependency, release checksum dan uji artefak |
-| Offline continuity | Cache/storage hilang | Salinan HTML + backup eksternal, drill recovery |
+| Isolasi antar-masjid (Multi-tenant) | IDOR / akses data masjid lain dengan menebak ID atau slug | Setiap tabel tenant memiliki `masjid_id`; seluruh handler API wajib memverifikasi `membership` aktif untuk `(user_id, masjid_id)` sebelum query; semua query D1 memakai `WHERE masjid_id = ?` via *prepared statements* |
+| Akun & sesi pengurus | Brute-force login, pencurian token XSS, session hijacking | Kata sandi minimal 10 karakter di-hash `PBKDF2-SHA256` (>=100.000 iterasi + salt 16 byte acak); token sesi 256-bit disimpan ter-hash SHA-256 di D1; cookie `HttpOnly; Secure; SameSite=Lax`; rate limit login/register (maks 10 gagal/15 menit per IP+email) |
+| Hak akses 4 peran | Eskalasi peran, Pengawas mengubah kas, Admin terakhir terhapus | Matriks RBAC ditegakkan di server pada setiap endpoint (bukan hanya menyembunyikan tombol UI); penghapusan/penurunan peran `admin` terakhir ditolak server |
+| Link undangan WA | Link undangan bocor, dipakai ulang tanpa batas, atau kedaluwarsa | Token undangan acak 256-bit (disimpan ter-hash di D1), masa berlaku default 7 hari, sekali pakai (`used_at`), dapat dicabut Admin kapan saja (`revoked_at`) |
+| Privasi Halaman Publik & TV | Kebocoran `privateNote`, `reason` internal, email pengurus, atau nama `muzaki`/`mustahik`/peserta kurban | Endpoint `/api/public/:slug/*` memakai query dan DTO *allowlist* eksplisit yang hanya mengembalikan data publik sesuai toggle masjid; dilarang melakukan `SELECT *` ke respons publik; modul Zakat/Kurban publik hanya mengembalikan angka agregat |
+| Integritas buku kas | Double-post sinyal lemah, konflik 2 pengurus bersamaan, manipulasi saldo | Domain validator dijalankan di Worker sebelum commit; `commandId` unik per masjid mencegah duplikasi; `expectedRevision` CAS atomik menolak overwrite basi (`409 STALE_REVISION`); koreksi hanya lewat `reversal` + `replacement` tercatat `actor_user_id` |
+| Input, XSS & CSV Formula | Script injection dari nama/catatan/CSV/logo, formula Excel berbahaya | Render plain text di React (nol `dangerouslySetInnerHTML`, nol `eval`); CSP ketat (`script-src 'self'`, `object-src 'none'`, `base-uri 'none'`); CSV export meng-escape karakter berbahaya (`= + - @ \t \r`) |
+| Unggahan Logo/QRIS & Impor | Payload raksasa (DoS kuota D1/Worker), file palsu (SVG berisi script) | Hanya menerima raster `image/png`, `image/jpeg`, `image/webp` tervalidasi *magic bytes* (SVG ditolak untuk unggahan pengguna); batas keras <= 100 KB per gambar; batas impor CSV/JSON <= 5 MiB |
 
-## 2. Klasifikasi dan retensi
+## 2. Klasifikasi Data & Privasi
+- **Publik (hanya bila masjid mengaktifkan toggle):** Nama/kota/alamat masjid, logo, QRIS statis, ringkasan kas & laporan publik (tanpa `privateNote`/`reason`), progres Target Dana publik, jadwal khatib/imam/muazin, jadwal kajian, pengumuman publik, serta angka agregat Zakat/Kurban.
+- **Internal Pengurus (wajib login + anggota masjid aktif):** Catatan internal (`privateNote`), alasan internal transfer/koreksi (`reason`), log audit (`audit_events`), daftar inventaris & log, daftar pengurus, serta tautan undangan aktif.
+- **Privat Sensitif (internal pengurus berwenang, DILARANG keras ke publik):** Identitas `muzaki`, daftar & alamat/catatan `mustahik` (8 asnaf), daftar peserta kurban, dan email/hash sandi akun pengurus.
+- **Dilarang dikumpulkan:** NIK/KTP, kredensial perbankan, nomor kartu, token pembayaran.
 
-Nama/alamat masjid publik opsional; ledger dan privateNote internal; data donatur/kontak tidak diminta; NIK, PIN, token, rekening login dilarang dikumpulkan. Backup MVP plaintext JSON dan harus diberi label eksplisit; tidak klaim encrypted at rest. Penyimpanan browser bergantung keamanan perangkat. Enkripsi backup menjadi OD-05/fase terpisah, bukan password semu yang hanya menyembunyikan layar.
+## 3. Keamanan Supply Chain & Infrastruktur
+- Seluruh dependency dipin eksak (`--save-exact`) dan diaudit lisensinya; nol font/script/tracker/analytics pihak ketiga di runtime.
+- Secret/konfigurasi Cloudflare (`wrangler` auth) hanya disimpan melalui jalur autentikasi/vault resmi; tidak pernah masuk git, log, atau bundle frontend.
+- Semua header keamanan HTTP dikirim oleh Worker: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` (kecuali bila kelak ada kebutuhan embed terotorisasi).
 
-Ledger bertahan sampai operator menghapus seluruh buku secara eksplisit. Tidak ada auto-retention yang diam-diam menghapus histori. Snapshot maksimal tiga sesuai TECH_SPEC; audit lokal dibawa backup. Tidak ada payload di console/network/error reporting. Diagnostic export hanya build ID, mode, error code dan ukuran/jumlah; pengguna memilih membagikan, tanpa isi catatan.
+## 4. Acceptance Keamanan Wajib (Otomatis)
+- **Cross-tenant isolation:** Uji integrasi negatif membuktikan user Masjid A mendapat `403`/`404` saat mencoba baca/tulis ID entitas milik Masjid B pada seluruh modul (Kas, Target, Jadwal, Inventaris, Zakat, Kurban, TV).
+- **RBAC enforcement:** Uji negatif untuk setiap peran (`auditor` gagal tulis semua modul; `secretary` gagal tulis kas/master/undangan; `treasurer` gagal ubah peran/pengaturan publik/inventaris).
+- **Zero PII leak publik:** Uji integrasi memeriksa JSON mentah `/api/public/:slug/summary` dan `/api/public/:slug/tv` tidak pernah mengandung substring `privateNote`, `reason`, email pengurus, nama `muzaki`, atau nama `mustahik`.
+- **Auth & upload hardening:** Uji rate limit login (`429`), token undangan kedaluwarsa/terpakai ditolak, SVG/file >100 KB ditolak, CSV formula injection di-escape, dan XSS payload dirender sebagai teks biasa.
 
-## 3. Authentication/authorization
-
-Tidak ada token/session/RLS. Actor bukan role keamanan. Penerima laporan tidak menerima backup penuh secara default; print/teks mengeluarkan privateNote. Tidak menjanjikan audit tahan insider. Browser extension, malware dan pengguna perangkat unlocked berada di luar proteksi aplikasi.
-
-## 4. Input dan abuse controls
-
-Semua ukuran, field limit, valid date, nominal dan invariant mengacu TECH_SPEC. File input plain JSON/CSV; tidak membuka archive, attachment atau executable. Impor tidak mengakses URL yang tercantum dalam file. Tolak reference dangling, duplicate IDs, unsafe integer, unknown schema, reversed target invalid. Wajib atomic validate-before-write; error tidak boleh menghasilkan dataset setengah pulih.
-
-## 5. Runtime network dan supply chain
-
-PWA hanya memuat asset aplikasi same-origin saat install/update. Tidak ada remote font/script, tracker, beacon, telemetry, error collector, AI/payment API atau background upload. Hosting mungkin mencatat request/IP asset, sehingga copy privasi harus membedakan "data buku tidak dikirim" dari "tidak ada log infrastruktur".
-
-PWA CSP same-origin script/style sesuai build, object-src none, base-uri none, connect-src self hanya untuk update asset. Portable CSP melalui meta dengan hash script/style build dan connect-src none; tidak bergantung unsafe-eval atau remote asset. Verifikasi CSP tidak merusak print/import/download file URL. Jangan menganggap meta CSP setara seluruh header keamanan hosting. Mode ditetapkan saat build (TECH_SPEC §1.2): file portable yang dibuka dari `content://`, `http(s):` atau situs lain tetap memakai sesi memori, tidak membuka IndexedDB dan tidak mendaftarkan service worker pada origin tersebut; `verify:artifacts` menolak API IndexedDB/service worker di bundle portable.
-
-Pin dependencies, simpan lisensi/notice, jangan menyertakan source map berisi konfigurasi sensitif. Tidak membutuhkan secret saat runtime; credential deployment hanya lewat vault bila kelak disetujui.
-
-## 6. Audit integrity
-
-AuditEvent append-only melalui aplikasi; file/DB masih dapat diubah pemilik perangkat. Hash/checksum artefak hanya mendeteksi korupsi ketika pembanding terpercaya, bukan bukti siapa mengedit. Label keuangan dibuat berdasarkan entry dan revision; tidak mengklaim tanda tangan digital akuntan.
-
-## 7. Compliance boundary
-
-Tidak membuat kesimpulan kepatuhan UU PDP, zakat/wakaf atau standar laporan keuangan dari review teknis. Bila scope bergeser ke database jamaah, payment, cloud storage atau dokumen identitas, lakukan review domain dan revisi threat model sebelum implementasi. Tidak ada kebutuhan endpoint auth/webhook/rate-limit server pada scope sekarang.
-
-## 8. Acceptance keamanan
-
-- T06/T07: JSON/CSV malicious text, oversized files dan referensi invalid ditolak/dirender aman; source data tidak termutasi.
-- T03/T09: stale writer, DB blocked/quota, replace gagal tidak kehilangan dataset aktif.
-- T08/T10: offline mode dan portable tidak mengirim request jaringan; tidak mengandung URL runtime pihak ketiga.
-- T05: publikasi tidak menyertakan privateNote; CSV formula tetap teks.
-- T10: audit dependency/license dan perangkat nyata, bukan audit statis saja.
-
-## 9. Incident minimum
-
-Bila bug saldo/restore ditemukan: hentikan distribusi build, simpan contoh sintetis reproduksi, instruksikan ekspor buku tanpa menghapus data, reproduksi offline, perbaiki dan jalankan regresi. Jangan meminta pengguna mengirim backup penuh untuk bantuan. Bila build distribusi dicurigai berbahaya: hentikan jalur update, publikasikan advisory lewat kanal rilis yang ditetapkan owner, tentukan versi terpercaya, jangan memaksa reset data. Pemilik produk menjadi penanggung jawab; kanal dukungan belum dipublikasikan.
-
-## 10. Delta audit v0.2
-
-reason pada transfer/adjustment adalah internal dan tidak dimasukkan laporan publik. Backup penuh tetap plaintext, mencakup reason dan catatan internal dengan disclosure. Snapshot API daftar/baca/pulihkan wajib validate-before-write dan CAS buku+revision, termasuk retensi atomik; portable snapshot bukan penyimpanan persisten.
-
-Verifikasi file memerlukan identitas bookId/revision/datasetDigest, bukan revision saja. Download-requested tidak membuktikan persistence dan tidak menonaktifkan dirty guard. Digest untuk perbandingan integritas, bukan autentikasi. Tes independen wajib untuk cancel/fail download, ganti buku revision sama, snapshot rusak/hilang/quota, stale preview serta capacity correction. Threat boundary dan klaim recovery Android harus mengikuti bukti G-PLATFORM; tidak ada hasil runtime pada dokumen revisi.
+## 5. Batas Kepatuhan & Respons Insiden
+- Platform tidak mengklaim sertifikasi kepatuhan UU PDP, standar akuntansi syariah, atau audit independen; pengurus masjid tetap bertanggung jawab sebagai pengelola data jamaahnya.
+- Jika ditemukan celah keamanan atau bug saldo: hentikan deployment baru, dokumentasikan reproduksi sintetis, pastikan cadangan JSON masjid utuh, perbaiki dengan tes regresi, lalu publikasikan catatan perbaikan pada `CHANGELOG.md` dan rilis GitHub.
