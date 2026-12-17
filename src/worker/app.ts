@@ -2,26 +2,33 @@ import { Hono } from 'hono';
 import type { WorkerVars } from './auth/middleware';
 import type { WorkerEnv } from './env';
 import { errorJson, okJson } from './lib/response';
+import { applySecurityHeaders, securityHeadersMiddleware } from './middleware/security-headers';
 import { createAuthRoutes } from './routes/auth';
 import { createImportExportRoutes } from './routes/import-export';
 import { createLedgerRoutes } from './routes/ledger';
 import { createInviteRoutes, createMasjidRoutes } from './routes/masjids';
+import { createPublicRoutes } from './routes/public';
 import { createReportRoutes } from './routes/reports';
 import { createTargetRoutes } from './routes/targets';
 
 export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
   const app = new Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }>();
 
+  app.use('*', securityHeadersMiddleware());
+
   app.onError((_err, c) => {
     if (c.req.path.startsWith('/api/')) {
-      return errorJson(
-        c,
-        500,
-        'INTERNAL_ERROR',
-        'Terjadi kesalahan internal pada server. Silakan coba lagi.',
+      return applySecurityHeaders(
+        errorJson(
+          c,
+          500,
+          'INTERNAL_ERROR',
+          'Terjadi kesalahan internal pada server. Silakan coba lagi.',
+        ),
+        { noStore: true },
       );
     }
-    return c.text('Internal Server Error', 500);
+    return applySecurityHeaders(c.text('Internal Server Error', 500));
   });
 
   app.get('/api/health', (c) => okJson(c, { status: 'ready' }, 200));
@@ -33,12 +40,14 @@ export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: Worker
   app.route('/api/masjids', createTargetRoutes());
   app.route('/api/masjids', createImportExportRoutes());
   app.route('/api/invites', createInviteRoutes());
+  app.route('/api/public', createPublicRoutes());
 
   app.all('/api/*', (c) => errorJson(c, 404, 'NOT_FOUND', 'Endpoint API tidak ditemukan.'));
 
   app.all('*', async (c) => {
     if (c.env.ASSETS !== undefined) {
-      return c.env.ASSETS.fetch(c.req.raw);
+      const assetResponse = await c.env.ASSETS.fetch(c.req.raw);
+      return applySecurityHeaders(assetResponse);
     }
     return c.text('Not Found', 404);
   });

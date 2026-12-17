@@ -3,7 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { DomainError } from '../../domain/errors';
 import type { LocalDate, Period, TimeZone } from '../../domain/model';
 import { isLocalDate } from '../../domain/primitives';
-import { countedPostings, summarize } from '../../domain/report';
+import { countedPostings, summarize, type CountedPosting } from '../../domain/report';
 import {
   proposeFridayRange,
   proposeMonthRange,
@@ -15,14 +15,14 @@ import type {
   ReportResponseDto,
 } from '../../shared/contracts';
 import { requireMasjidRole, requireUser, type WorkerAppEnv } from '../auth/middleware';
-import { loadMasjidDataset } from '../db/ledger-repo';
+import { loadMasjidDataset, type MasjidDatasetEnvelope } from '../db/ledger-repo';
 import { errorJson, okJson } from '../lib/response';
 
 function isReportMode(value: string): value is ReportMode {
   return value === 'friday' || value === 'category' || value === 'monthly';
 }
 
-function todayIn(timeZone: TimeZone, now: Date = new Date()): LocalDate {
+export function todayIn(timeZone: TimeZone, now: Date = new Date()): LocalDate {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
@@ -32,6 +32,35 @@ function todayIn(timeZone: TimeZone, now: Date = new Date()): LocalDate {
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((item) => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function buildPublicReportLines(
+  counted: readonly CountedPosting[],
+  envelope: Pick<MasjidDatasetEnvelope, 'funds' | 'accounts' | 'categories'>,
+): PublicReportLineDto[] {
+  const fundNames = new Map(envelope.funds.map((fund) => [fund.id, fund.name]));
+  const accountNames = new Map(envelope.accounts.map((account) => [account.id, account.name]));
+  const categoryNames = new Map(envelope.categories.map((cat) => [cat.id, cat.name]));
+
+  // Build strictly allowlisted public lines: omit privateNote, reason, donorName, and createdByUserId.
+  const lines: PublicReportLineDto[] = [];
+  for (const { entry, posting, bucket } of counted) {
+    if (bucket === 'openingBalance' || entry.kind === 'reversal') continue;
+    lines.push({
+      entryId: entry.id,
+      date: entry.date,
+      kind: entry.kind,
+      fundId: posting.fundId,
+      fundName: fundNames.get(posting.fundId) ?? '',
+      accountId: posting.accountId,
+      accountName: accountNames.get(posting.accountId) ?? '',
+      categoryId: entry.categoryId,
+      categoryName: entry.categoryId === null ? null : (categoryNames.get(entry.categoryId) ?? null),
+      publicNote: entry.publicNote,
+      amount: posting.amount,
+    });
+  }
+  return lines;
 }
 
 function parseBoundedQueryInt(
@@ -174,28 +203,7 @@ export function createReportRoutes(): Hono<WorkerAppEnv> {
       return domainErrorResponse(c, countedResult.error);
     }
 
-    const fundNames = new Map(envelope.funds.map((fund) => [fund.id, fund.name]));
-    const accountNames = new Map(envelope.accounts.map((account) => [account.id, account.name]));
-    const categoryNames = new Map(envelope.categories.map((cat) => [cat.id, cat.name]));
-
-    // Build strictly allowlisted public lines: omit privateNote, reason, donorName, and createdByUserId.
-    const lines: PublicReportLineDto[] = [];
-    for (const { entry, posting, bucket } of countedResult.value.counted) {
-      if (bucket === 'openingBalance' || entry.kind === 'reversal') continue;
-      lines.push({
-        entryId: entry.id,
-        date: entry.date,
-        kind: entry.kind,
-        fundId: posting.fundId,
-        fundName: fundNames.get(posting.fundId) ?? '',
-        accountId: posting.accountId,
-        accountName: accountNames.get(posting.accountId) ?? '',
-        categoryId: entry.categoryId,
-        categoryName: entry.categoryId === null ? null : (categoryNames.get(entry.categoryId) ?? null),
-        publicNote: entry.publicNote,
-        amount: posting.amount,
-      });
-    }
+    const lines = buildPublicReportLines(countedResult.value.counted, envelope);
 
     let categoryBreakdown: ReportResponseDto['categoryBreakdown'];
     if (mode === 'category') {
