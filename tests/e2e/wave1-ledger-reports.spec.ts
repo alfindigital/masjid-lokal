@@ -185,10 +185,44 @@ test('Wave 1 Ledger, Calculator, Suggestions, Reversal, Restricted Transfer, 409
   await expect(page2.getByTestId('total-balance')).toHaveText('Rp2.425.000');
   await page2.close();
 
-  // 7. Reports 3 modes, WA Poster PNG, Donation Receipt PNG + Terbilang, Copy Text, CSV
+  // 7. Ringkasan search (Cari catatan) & filters (Dana, Akun, Kategori) + Dikoreksi badge preservation (FR-05)
   await page.bringToFront();
   await page.reload();
   await expect(page.getByTestId('total-balance')).toHaveText('Rp2.425.000');
+
+  const filterPanel = page.getByRole('region', { name: 'Pencarian dan filter transaksi' });
+  const ledgerList = page.getByRole('region', { name: 'Daftar transaksi kas' });
+
+  // Search by text ("Cari catatan")
+  await filterPanel.getByLabel('Cari catatan').fill('Infak Pembangunan');
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Infak Pembangunan' })).toBeVisible();
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Kotak Jumat Pekan 1' })).toHaveCount(0);
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Catatan Tab Satu' })).toHaveCount(0);
+  await filterPanel.getByRole('button', { name: 'Reset' }).click();
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Kotak Jumat Pekan 1' }).first()).toBeVisible();
+
+  // Filter by Dana ("Pembangunan")
+  await filterPanel.getByLabel('Dana').selectOption({ label: 'Pembangunan' });
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Infak Pembangunan' })).toBeVisible();
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Catatan Tab Satu' })).toHaveCount(0);
+  await filterPanel.getByRole('button', { name: 'Reset' }).click();
+
+  // Filter by Akun ("Bank")
+  await filterPanel.getByLabel('Akun').selectOption({ label: 'Bank' });
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Rp200.000' })).toBeVisible();
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Infak Pembangunan' })).toHaveCount(0);
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Kotak Jumat Pekan 1' })).toHaveCount(0);
+  await filterPanel.getByRole('button', { name: 'Reset' }).click();
+
+  // Filter by Kategori ("Listrik & Air") -> reversed & replacement entries stay visible and retain Dikoreksi badge
+  await filterPanel.getByLabel('Kategori').selectOption({ label: 'Listrik & Air' });
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: '-100+200' }).first()).toBeVisible();
+  await expect(ledgerList.locator('.entry-badge', { hasText: 'Dikoreksi' })).toBeVisible();
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Infak Pembangunan' })).toHaveCount(0);
+  await expect(ledgerList.locator('li.entry-row').filter({ hasText: 'Kotak Jumat Pekan 1' })).toHaveCount(0);
+  await filterPanel.getByRole('button', { name: 'Reset' }).click();
+
+  // 8. Reports 3 modes, WA Poster PNG, Donation Receipt PNG + Terbilang, Copy Text, CSV
   await page.getByRole('button', { name: 'Laporan', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Laporan Kas' })).toBeVisible();
 

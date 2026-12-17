@@ -287,10 +287,14 @@ export async function readCopiedTexts(page: Page): Promise<string[]> {
 }
 
 const HTTP_CONSOLE_ERROR_RE = /^Failed to load resource: the server responded with a status of (\d{3})/;
+const ABORTED_CONSOLE_ERROR_PREFIX = 'Failed to load resource: net::ERR_';
 
 export async function assertCleanRuntime(
   guards: RuntimeGuards,
-  options?: { allowedHttpErrorStatuses?: readonly number[] },
+  options?: {
+    allowedHttpErrorStatuses?: readonly number[];
+    expectedAbortedConsoleErrors?: number;
+  },
 ): Promise<void> {
   const violations = await readCspViolations(guards);
   expect(violations, 'Expected 0 CSP violations').toEqual([]);
@@ -315,14 +319,23 @@ export async function assertCleanRuntime(
       )
       .map((item) => item.status),
   );
+  const abortedConsoleErrors: string[] = [];
   const unexpectedConsoleErrors = guards.consoleErrors.filter((text) => {
     const match = HTTP_CONSOLE_ERROR_RE.exec(text);
     if (match?.[1] !== undefined) {
       const status = Number(match[1]);
       return !observedAllowedStatuses.has(status);
     }
+    if (text.startsWith(ABORTED_CONSOLE_ERROR_PREFIX)) {
+      abortedConsoleErrors.push(text);
+      return false;
+    }
     return true;
   });
+  expect(
+    abortedConsoleErrors.length,
+    'Expected exact count of intentionally aborted network console errors',
+  ).toBe(options?.expectedAbortedConsoleErrors ?? 0);
   expect(unexpectedConsoleErrors, 'Expected 0 unexpected console errors').toEqual([]);
 }
 

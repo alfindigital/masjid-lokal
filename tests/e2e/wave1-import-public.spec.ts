@@ -232,7 +232,7 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
   expect(exportedJson.entries).toHaveLength(6);
   expect(exportedJson.auditEvents.length).toBeGreaterThanOrEqual(1);
 
-  // 6. Open /m/masjid-al-falah in an unauthenticated browser context & verify zero PII leaks
+  // 6. Verify PublicMasjidPage network error -> "Coba lagi" retry recovery, then zero PII leaks on /m/masjid-al-falah
   const publicCtx = await createIsolatedContext(browser, cloudServer.origin);
   try {
     const pubPage = publicCtx.page;
@@ -248,7 +248,16 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
       }
     });
 
+    await pubPage.route('**/api/public/masjid-al-falah/summary', (route) => route.abort());
     await pubPage.goto('/m/masjid-al-falah');
+    const publicErrorPanel = pubPage.getByRole('region', { name: 'Gagal memuat halaman publik' });
+    await expect(publicErrorPanel).toBeVisible();
+    const retryButton = publicErrorPanel.getByRole('button', { name: 'Coba lagi' });
+    await expect(retryButton).toBeVisible();
+
+    await pubPage.unroute('**/api/public/masjid-al-falah/summary');
+    await retryButton.click();
+
     await expect(pubPage.getByRole('heading', { level: 1, name: 'Masjid Al-Falah' })).toBeVisible();
     await expect(pubPage.getByText('Yogyakarta')).toBeVisible();
     await expect(pubPage.getByText('Jl. Kauman No. 12')).toBeVisible();
@@ -276,6 +285,7 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
     await expect(pubPage.getByText('Masuk pengurus')).toHaveCount(0);
 
     // Zero private field leaks in DOM and public network responses
+    expect(publicApiPayloads.length).toBeGreaterThan(0);
     const pubDomHtml = await pubPage.content();
     const combinedNetwork = publicApiPayloads.join('\n');
     for (const forbidden of [
@@ -372,7 +382,10 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
     await expect(pubPage.getByText('Renovasi Tempat Wudhu')).toHaveCount(0);
     await expect(pubPage.getByAltText('QRIS Masjid Al-Falah')).toHaveCount(0);
 
-    await assertCleanRuntime(publicCtx.guards, { allowedHttpErrorStatuses: [404] });
+    await assertCleanRuntime(publicCtx.guards, {
+      allowedHttpErrorStatuses: [404],
+      expectedAbortedConsoleErrors: 1,
+    });
   } finally {
     await publicCtx.context.close();
   }
