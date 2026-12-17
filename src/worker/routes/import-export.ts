@@ -140,8 +140,12 @@ const MAX_AMOUNT_DIGITS = 13;
 const KIND_WORDS: Readonly<Record<string, 'income' | 'expense'>> = {
   income: 'income',
   pemasukan: 'income',
+  masuk: 'income',
+  'uang masuk': 'income',
   expense: 'expense',
   pengeluaran: 'expense',
+  keluar: 'expense',
+  'uang keluar': 'expense',
 };
 
 const FORM_ONLY_KINDS = new Set([
@@ -698,7 +702,12 @@ function resolveCsvColumns(
       ? 'generic_single'
       : 'bank_single';
   } else if (preset !== null) {
-    amountMode = preset.amountMode === 'split' ? 'split' : 'bank_single';
+    if (preset.amountMode === 'split') {
+      amountMode = 'split';
+    } else {
+      amountMode =
+        findHeaderByAlias(header, 'kind') !== undefined ? 'generic_single' : 'bank_single';
+    }
   } else {
     const hasAliasDebit = findHeaderByAlias(header, 'debit') !== undefined;
     const hasAliasCredit = findHeaderByAlias(header, 'credit') !== undefined;
@@ -1714,7 +1723,7 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
             addedCount: newEntries.length,
             revision: envelope.masjid.ledgerRevision,
             warnings,
-            preset: presetMatch?.preset ?? null,
+            preset: cols.amountMode === 'generic_single' ? null : (presetMatch?.preset ?? null),
             delimiter,
             sourceSha256: srcHex,
           },

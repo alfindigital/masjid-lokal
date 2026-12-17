@@ -465,6 +465,80 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
       expect(afterLedger.body.data.totalEntries).toBe(7);
     }
 
+    // 4. Generic Indonesian CSV with Tanggal;Jenis;Keterangan;Jumlah (no manual mapping) must NOT be hijacked as BCA bank_single
+    const genericIdCsv = [
+      'Tanggal;Jenis;Keterangan;Jumlah',
+      '24/10/2026;Masuk;Infak kotak malam;200.000',
+      '24/10/2026;Keluar;Beli air minum;50.000',
+    ].join('\n');
+
+    const genericPreview = await requestJson<CsvPreviewResponse>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/import/csv`,
+      treasurer.cookie,
+      'POST',
+      {
+        mode: 'preview',
+        csvText: genericIdCsv,
+        fundId: fundOp.id,
+        accountId: accKas.id,
+        defaultIncomeCategoryId: catKotak.id,
+        defaultExpenseCategoryId: catListrik.id,
+      },
+    );
+    expect(genericPreview.res.status).toBe(200);
+    expect(genericPreview.body.ok).toBe(true);
+    if (genericPreview.body.ok) {
+      expect(genericPreview.body.data.preset).toBeNull();
+      expect(genericPreview.body.data.addedCount).toBe(2);
+    }
+
+    const genericCommit = await requestJson<ImportResultDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/import/csv`,
+      treasurer.cookie,
+      'POST',
+      {
+        mode: 'commit',
+        expectedRevision: 4,
+        csvText: genericIdCsv,
+        fundId: fundOp.id,
+        accountId: accKas.id,
+        defaultIncomeCategoryId: catKotak.id,
+        defaultExpenseCategoryId: catListrik.id,
+      },
+    );
+    expect(genericCommit.res.status).toBe(201);
+    if (genericCommit.body.ok) {
+      expect(genericCommit.body.data.addedCount).toBe(2);
+      expect(genericCommit.body.data.revision).toBe(5);
+    }
+
+    const afterGenericLedger = await requestJson<LedgerSnapshotResponse>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/ledger`,
+      auditor.cookie,
+    );
+    expect(afterGenericLedger.res.status).toBe(200);
+    if (afterGenericLedger.body.ok) {
+      // Kas: +200.000 (Masuk) - 50.000 (Keluar) = 150.000; Consolidated: 1.460.000 + 150.000 = 1.610.000
+      expect(afterGenericLedger.body.data.balances.byAccount[accKas.id]).toBe(150_000);
+      expect(afterGenericLedger.body.data.summary.closingBalance).toBe(1_610_000);
+      const masukEntry = afterGenericLedger.body.data.entries.find(
+        (e) => e.publicNote === 'Infak kotak malam',
+      );
+      const keluarEntry = afterGenericLedger.body.data.entries.find(
+        (e) => e.publicNote === 'Beli air minum',
+      );
+      expect(masukEntry?.kind).toBe('income');
+      expect(masukEntry?.postings[0]?.amount).toBe(200_000);
+      expect(keluarEntry?.kind).toBe('expense');
+      expect(keluarEntry?.postings[0]?.amount).toBe(-50_000);
+    }
+
     // Secretary & auditor are refused 403 FORBIDDEN on import:write
     for (const deniedCookie of [secretary.cookie, auditor.cookie]) {
       const denied = await requestJson<ImportResultDto>(
