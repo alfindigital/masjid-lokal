@@ -369,27 +369,31 @@ export function App() {
       const refreshed = await apiClient.getMe();
       if (refreshed.ok) {
         setMe(refreshed.data);
-      } else if (me !== null) {
-        setMe({
-          ...me,
-          memberships: [
-            ...me.memberships,
-            {
-              masjidId: masjid.id,
-              slug: masjid.slug,
-              name: masjid.name,
-              city: masjid.city,
-              role: 'admin',
-              status: 'active',
-            },
-          ],
+      } else {
+        setMe((prev) => {
+          if (prev === null) return prev;
+          const summary: MasjidMembershipSummaryDto = {
+            masjidId: masjid.id,
+            slug: masjid.slug,
+            name: masjid.name,
+            city: masjid.city,
+            role: 'admin',
+            status: 'active',
+          };
+          const exists = prev.memberships.some((item) => item.masjidId === masjid.id);
+          return {
+            ...prev,
+            memberships: exists
+              ? prev.memberships.map((item) => (item.masjidId === masjid.id ? summary : item))
+              : [...prev.memberships, summary],
+          };
         });
       }
       setCreatingMasjid(false);
       setActiveTab('ringkasan');
       navigatePath('/');
     },
-    [me, navigatePath],
+    [navigatePath],
   );
 
   const handleInviteAccepted = useCallback(
@@ -399,22 +403,25 @@ export function App() {
       const refreshed = await apiClient.getMe();
       if (refreshed.ok) {
         setMe(refreshed.data);
-      } else if (me !== null) {
-        const exists = me.memberships.some((item) => item.masjidId === membership.masjidId);
-        setMe({
-          ...me,
-          memberships: exists
-            ? me.memberships.map((item) =>
-                item.masjidId === membership.masjidId ? membership : item,
-              )
-            : [...me.memberships, membership],
+      } else {
+        setMe((prev) => {
+          if (prev === null) return prev;
+          const exists = prev.memberships.some((item) => item.masjidId === membership.masjidId);
+          return {
+            ...prev,
+            memberships: exists
+              ? prev.memberships.map((item) =>
+                  item.masjidId === membership.masjidId ? membership : item,
+                )
+              : [...prev.memberships, membership],
+          };
         });
       }
       setCreatingMasjid(false);
       setActiveTab('ringkasan');
       navigatePath('/');
     },
-    [me, navigatePath],
+    [navigatePath],
   );
 
   if (locationState.kind === 'public') {

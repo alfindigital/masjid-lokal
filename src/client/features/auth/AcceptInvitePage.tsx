@@ -24,6 +24,12 @@ type InviteLoadResult =
   | { token: string; kind: 'ready'; preview: InvitePreviewDto }
   | { token: string; kind: 'error'; message: string; retryable: boolean };
 
+interface InviteAcceptState {
+  token: string;
+  error: string | null;
+  alreadyMember: boolean;
+}
+
 function inviteErrorMessage(code: string, fallback: string): { message: string; retryable: boolean } {
   switch (code) {
     case 'INVITE_USED':
@@ -62,9 +68,8 @@ export function AcceptInvitePage({
 }: AcceptInvitePageProps) {
   const [loadResult, setLoadResult] = useState<InviteLoadResult | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
-  const [accepting, setAccepting] = useState(false);
-  const [acceptError, setAcceptError] = useState<string | null>(null);
-  const [alreadyMember, setAlreadyMember] = useState(false);
+  const [acceptingToken, setAcceptingToken] = useState<string | null>(null);
+  const [acceptState, setAcceptState] = useState<InviteAcceptState | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,18 +88,24 @@ export function AcceptInvitePage({
   }, [token, reloadCount]);
 
   const activeResult = loadResult?.token === token ? loadResult : null;
+  const accepting = acceptingToken === token;
+  const acceptError = acceptState?.token === token ? acceptState.error : null;
+  const alreadyMember = acceptState?.token === token ? acceptState.alreadyMember : false;
 
   async function acceptCurrentInvite() {
     if (accepting) return;
-    setAccepting(true);
-    setAcceptError(null);
-    setAlreadyMember(false);
+    const requestToken = token;
+    setAcceptingToken(requestToken);
+    setAcceptState(null);
     try {
-      const res = await apiClient.acceptInvite(token);
+      const res = await apiClient.acceptInvite(requestToken);
       if (!res.ok) {
         if (res.error.code === 'CONFLICT') {
-          setAlreadyMember(true);
-          setAcceptError('Anda sudah terdaftar sebagai pengurus aktif di masjid ini.');
+          setAcceptState({
+            token: requestToken,
+            error: 'Anda sudah terdaftar sebagai pengurus aktif di masjid ini.',
+            alreadyMember: true,
+          });
           return;
         }
         if (
@@ -104,15 +115,24 @@ export function AcceptInvitePage({
           res.error.code === 'NOT_FOUND'
         ) {
           const mapped = inviteErrorMessage(res.error.code, res.error.message);
-          setLoadResult({ token, kind: 'error', message: mapped.message, retryable: false });
+          setLoadResult({
+            token: requestToken,
+            kind: 'error',
+            message: mapped.message,
+            retryable: false,
+          });
           return;
         }
-        setAcceptError(res.error.message);
+        setAcceptState({
+          token: requestToken,
+          error: res.error.message,
+          alreadyMember: false,
+        });
         return;
       }
       await onAccepted(res.data);
     } finally {
-      setAccepting(false);
+      setAcceptingToken((current) => (current === requestToken ? null : current));
     }
   }
 
@@ -147,8 +167,7 @@ export function AcceptInvitePage({
                 className="button-primary"
                 onClick={() => {
                   setLoadResult(null);
-                  setAcceptError(null);
-                  setAlreadyMember(false);
+                  setAcceptState(null);
                   setReloadCount((c) => c + 1);
                 }}
               >
@@ -194,6 +213,7 @@ export function AcceptInvitePage({
                   className="button-secondary button-compact"
                   disabled={accepting}
                   onClick={() => {
+                    setAcceptState(null);
                     void onLogout();
                   }}
                 >
