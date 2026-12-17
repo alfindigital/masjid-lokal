@@ -975,4 +975,441 @@ describe('Worker Auth, Multi-Masjid RBAC, Invites & Raster Upload', () => {
     expect(validateRasterDataUrl('data:image/png;base64,').ok).toBe(false);
     expect(validateRasterDataUrl('not-a-data-url').ok).toBe(false);
   });
+
+  test('does not reset IP registration rate limit on a successful throwaway registration', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    // Seed an existing account from another IP so probing it fails with 409 EMAIL_EXISTS
+    const victim = await registerUser(
+      app,
+      env,
+      { name: 'Korban', email: 'korban@masjid.id', password: 'password-korban-123' },
+      '198.51.100.10',
+    );
+    expect(victim.res.status).toBe(201);
+
+    const attackerIp = '203.0.113.150';
+    for (let i = 0; i < 9; i += 1) {
+      const probe = await registerUser(
+        app,
+        env,
+        { name: 'Probe', email: 'korban@masjid.id', password: 'password-probe-123' },
+        attackerIp,
+      );
+      expect(probe.res.status).toBe(409);
+    }
+
+    // Successful throwaway registration must NOT clear the IP failure counter
+    const throwaway = await registerUser(
+      app,
+      env,
+      { name: 'Buangan', email: 'buangan@masjid.id', password: 'password-buangan-123' },
+      attackerIp,
+    );
+    expect(throwaway.res.status).toBe(201);
+
+    // 10th total failure in the same 15-minute window
+    const tenthFail = await registerUser(
+      app,
+      env,
+      { name: 'Probe 10', email: 'korban@masjid.id', password: 'password-probe-123' },
+      attackerIp,
+    );
+    expect(tenthFail.res.status).toBe(409);
+
+    // Next attempt from the same IP is rate limited with 429 RATE_LIMITED
+    const blocked = await registerUser(
+      app,
+      env,
+      { name: 'Berikutnya', email: 'berikutnya@masjid.id', password: 'password-berikut-123' },
+      attackerIp,
+    );
+    expect(blocked.res.status).toBe(429);
+    expect(blocked.body.ok).toBe(false);
+    if (!blocked.body.ok) {
+      expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    }
+  });
+
+  test('re-emits Set-Cookie and extends D1 expires_at on sliding session refresh', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const reg = await registerUser(app, env, {
+      name: 'Bendahara Sesi',
+      email: 'sesi@masjid.id',
+      password: 'password-sesi-123',
+    });
+    expect(reg.res.status).toBe(201);
+    if (!reg.body.ok) throw new Error('register failed');
+    const cookiePair = reg.cookie.split(';')[0] ?? '';
+
+    // Fresh session (> 15 days left) does not re-emit Set-Cookie
+    const freshMe = await app.fetch(
+      new Request('http://localhost/api/auth/me', { headers: { cookie: cookiePair } }),
+      env,
+    );
+    expect(freshMe.status).toBe(200);
+    expect(freshMe.headers.get('set-cookie')).toBeNull();
+
+    // Backdate expires_at to 10 days from now (< 15 days sliding threshold)
+    const tenDaysFromNowIso = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+    await ctx.db
+      .prepare('UPDATE sessions SET expires_at = ? WHERE user_id = ?')
+      .bind(tenDaysFromNowIso, reg.body.data.user.id)
+      .run();
+
+    const refreshedMe = await app.fetch(
+      new Request('http://localhost/api/auth/me', { headers: { cookie: cookiePair } }),
+      env,
+    );
+    expect(refreshedMe.status).toBe(200);
+
+    const refreshedCookie = refreshedMe.headers.get('set-cookie') ?? '';
+    expect(refreshedCookie).toContain(cookiePair);
+    expect(refreshedCookie).toContain('HttpOnly');
+    expect(refreshedCookie).toContain('Secure');
+    expect(refreshedCookie).toContain('SameSite=Lax');
+    expect(refreshedCookie).toContain('Max-Age=2592000');
+
+    const storedSession = await ctx.db
+      .prepare('SELECT expires_at FROM sessions WHERE user_id = ?')
+      .bind(reg.body.data.user.id)
+      .first<{ expires_at: string }>();
+    expect(storedSession).not.toBeNull();
+    expect(Date.parse(storedSession?.expires_at ?? '')).toBeGreaterThan(
+      Date.now() + 29 * 24 * 60 * 60 * 1000,
+    );
+  });
+
+  test('prevents burning a second invite during concurrent invite acceptance by the same user', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const admin = await registerUser(app, env, {
+      name: 'Ketua Race',
+      email: 'ketua-race@masjid.id',
+      password: 'password-ketua-race-123',
+    });
+    const calon = await registerUser(app, env, {
+      name: 'Calon Pengurus',
+      email: 'calon@masjid.id',
+      password: 'password-calon-123',
+    });
+    const cadangan = await registerUser(app, env, {
+      name: 'Cadangan',
+      email: 'cadangan@masjid.id',
+      password: 'password-cadangan-123',
+    });
+    if (!calon.body.ok) throw new Error('calon register failed');
+    const calonUserId = calon.body.data.user.id;
+
+    const created = await createMasjid(app, env, admin.cookie, {
+      name: 'Masjid Al-Mizan',
+      slug: 'al-mizan',
+    });
+    if (!created.body.ok) throw new Error('masjid creation failed');
+    const masjidId = created.body.data.id;
+
+    const inv1Res = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'treasurer' }),
+      }),
+      env,
+    );
+    const inv2Res = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'auditor' }),
+      }),
+      env,
+    );
+    const inv1Body = (await inv1Res.json()) as ApiResult<CreatedInviteDto>;
+    const inv2Body = (await inv2Res.json()) as ApiResult<CreatedInviteDto>;
+    if (!inv1Body.ok || !inv2Body.ok) throw new Error('invite setup failed');
+    const inv1 = inv1Body.data;
+    const inv2 = inv2Body.data;
+
+    const [res1, res2] = await Promise.all([
+      app.fetch(
+        new Request(`http://localhost/api/invites/${inv1.token}/accept`, {
+          method: 'POST',
+          headers: { cookie: calon.cookie },
+        }),
+        env,
+      ),
+      app.fetch(
+        new Request(`http://localhost/api/invites/${inv2.token}/accept`, {
+          method: 'POST',
+          headers: { cookie: calon.cookie },
+        }),
+        env,
+      ),
+    ]);
+
+    const body1 = (await res1.json()) as ApiResult<MasjidMembershipSummaryDto>;
+    const body2 = (await res2.json()) as ApiResult<MasjidMembershipSummaryDto>;
+    const outcomes = [
+      { invite: inv1, status: res1.status, body: body1 },
+      { invite: inv2, status: res2.status, body: body2 },
+    ];
+
+    expect(outcomes.map((o) => o.status).sort((a, b) => a - b)).toEqual([200, 409]);
+
+    const winner = outcomes.find((o) => o.status === 200);
+    const loser = outcomes.find((o) => o.status === 409);
+    if (winner === undefined || loser === undefined) throw new Error('expected one 200 and one 409');
+
+    expect(winner.body.ok).toBe(true);
+    if (winner.body.ok) {
+      expect(winner.body.data.role).toBe(winner.invite.role);
+    }
+    expect(loser.body.ok).toBe(false);
+    if (!loser.body.ok) {
+      expect(loser.body.error.code).toBe('CONFLICT');
+    }
+
+    // Winning invite is used; losing invite remains unburned (used_at IS NULL)
+    const winnerRow = await ctx.db
+      .prepare('SELECT used_by_user_id, used_at FROM invites WHERE id = ?')
+      .bind(winner.invite.id)
+      .first<{ used_by_user_id: string | null; used_at: string | null }>();
+    const loserRow = await ctx.db
+      .prepare('SELECT used_by_user_id, used_at FROM invites WHERE id = ?')
+      .bind(loser.invite.id)
+      .first<{ used_by_user_id: string | null; used_at: string | null }>();
+    expect(winnerRow?.used_by_user_id).toBe(calonUserId);
+    expect(winnerRow?.used_at).not.toBeNull();
+    expect(loserRow?.used_by_user_id).toBeNull();
+    expect(loserRow?.used_at).toBeNull();
+
+    // Membership role matches the winning invite; only 1 accept_invite audit event exists
+    const memberRow = await ctx.db
+      .prepare('SELECT role, status FROM memberships WHERE masjid_id = ? AND user_id = ?')
+      .bind(masjidId, calonUserId)
+      .first<{ role: string; status: string }>();
+    expect(memberRow).toEqual({ role: winner.invite.role, status: 'active' });
+
+    const auditRows = await ctx.db
+      .prepare("SELECT entity_ids_json FROM audit_events WHERE masjid_id = ? AND action = 'accept_invite'")
+      .bind(masjidId)
+      .all<{ entity_ids_json: string }>();
+    expect(auditRows.results).toEqual([{ entity_ids_json: JSON.stringify([winner.invite.id]) }]);
+
+    // Unburned invite can still be accepted by another user
+    const otherAccept = await app.fetch(
+      new Request(`http://localhost/api/invites/${loser.invite.token}/accept`, {
+        method: 'POST',
+        headers: { cookie: cadangan.cookie },
+      }),
+      env,
+    );
+    expect(otherAccept.status).toBe(200);
+  });
+
+  test('preserves concurrent status=revoked on role-only member patch and writes atomic audit events', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const admin = await registerUser(app, env, {
+      name: 'Ketua Patch',
+      email: 'ketua-patch@masjid.id',
+      password: 'password-ketua-patch-123',
+    });
+    const staff = await registerUser(app, env, {
+      name: 'Staf Patch',
+      email: 'staf-patch@masjid.id',
+      password: 'password-staf-patch-123',
+    });
+    const other = await registerUser(app, env, {
+      name: 'Pengguna Lain',
+      email: 'lain-patch@masjid.id',
+      password: 'password-lain-patch-123',
+    });
+
+    const created = await createMasjid(app, env, admin.cookie, {
+      name: 'Masjid Al-Huda',
+      slug: 'al-huda',
+    });
+    if (!created.body.ok) throw new Error('masjid creation failed');
+    const masjidId = created.body.data.id;
+
+    // Add staff as treasurer
+    const staffInvRes = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'treasurer' }),
+      }),
+      env,
+    );
+    const staffInvBody = (await staffInvRes.json()) as ApiResult<CreatedInviteDto>;
+    if (!staffInvBody.ok) throw new Error('staff invite failed');
+
+    const staffJoin = await app.fetch(
+      new Request(`http://localhost/api/invites/${staffInvBody.data.token}/accept`, {
+        method: 'POST',
+        headers: { cookie: staff.cookie },
+      }),
+      env,
+    );
+    expect(staffJoin.status).toBe(200);
+
+    const membersRes = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/members`, {
+        headers: { cookie: admin.cookie },
+      }),
+      env,
+    );
+    const membersBody = (await membersRes.json()) as ApiResult<MemberDto[]>;
+    if (!membersBody.ok) throw new Error('members list failed');
+    const adminMember = membersBody.data.find((m) => m.email === 'ketua-patch@masjid.id');
+    const staffMember = membersBody.data.find((m) => m.email === 'staf-patch@masjid.id');
+    if (adminMember === undefined || staffMember === undefined) throw new Error('members missing');
+
+    // Concurrent status='revoked' and role='auditor' patches must not reactivate the revoked member
+    const [revokeRes, roleRes] = await Promise.all([
+      app.fetch(
+        new Request(`http://localhost/api/masjids/${masjidId}/members/${staffMember.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', cookie: admin.cookie },
+          body: JSON.stringify({ status: 'revoked' }),
+        }),
+        env,
+      ),
+      app.fetch(
+        new Request(`http://localhost/api/masjids/${masjidId}/members/${staffMember.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', cookie: admin.cookie },
+          body: JSON.stringify({ role: 'auditor' }),
+        }),
+        env,
+      ),
+    ]);
+    expect(revokeRes.status).toBe(200);
+    expect(roleRes.status).toBe(200);
+
+    const staffRow = await ctx.db
+      .prepare('SELECT role, status FROM memberships WHERE id = ?')
+      .bind(staffMember.id)
+      .first<{ role: string; status: string }>();
+    expect(staffRow).toEqual({ role: 'auditor', status: 'revoked' });
+
+    const staffAudits = await ctx.db
+      .prepare(
+        "SELECT id FROM audit_events WHERE masjid_id = ? AND action = 'update_member' AND entity_ids_json = ?",
+      )
+      .bind(masjidId, JSON.stringify([staffMember.id]))
+      .all<{ id: string }>();
+    expect(staffAudits.results).toHaveLength(2);
+
+    // Blocked last-admin demotion writes ZERO audit_events
+    const blockedAdmin = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/members/${adminMember.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'treasurer' }),
+      }),
+      env,
+    );
+    expect(blockedAdmin.status).toBe(409);
+
+    const adminAudits = await ctx.db
+      .prepare(
+        "SELECT id FROM audit_events WHERE masjid_id = ? AND action = 'update_member' AND entity_ids_json = ?",
+      )
+      .bind(masjidId, JSON.stringify([adminMember.id]))
+      .all<{ id: string }>();
+    expect(adminAudits.results).toHaveLength(0);
+
+    // Atomic revokeMasjidInvite: concurrent revokes emit exactly 1 revoke_invite audit row
+    const invToRevokeRes = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'secretary' }),
+      }),
+      env,
+    );
+    const invToRevokeBody = (await invToRevokeRes.json()) as ApiResult<CreatedInviteDto>;
+    if (!invToRevokeBody.ok) throw new Error('invite to revoke failed');
+    const invToRevokeId = invToRevokeBody.data.id;
+
+    const [del1, del2] = await Promise.all([
+      app.fetch(
+        new Request(`http://localhost/api/masjids/${masjidId}/invites/${invToRevokeId}`, {
+          method: 'DELETE',
+          headers: { cookie: admin.cookie },
+        }),
+        env,
+      ),
+      app.fetch(
+        new Request(`http://localhost/api/masjids/${masjidId}/invites/${invToRevokeId}`, {
+          method: 'DELETE',
+          headers: { cookie: admin.cookie },
+        }),
+        env,
+      ),
+    ]);
+    expect(del1.status).toBe(200);
+    expect(del2.status).toBe(200);
+
+    const revokeAudits = await ctx.db
+      .prepare(
+        "SELECT id FROM audit_events WHERE masjid_id = ? AND action = 'revoke_invite' AND entity_ids_json = ?",
+      )
+      .bind(masjidId, JSON.stringify([invToRevokeId]))
+      .all<{ id: string }>();
+    expect(revokeAudits.results).toHaveLength(1);
+
+    // Revoking an already-used invite returns 410 and writes 0 revoke_invite audit rows
+    const invUsedRes = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: admin.cookie },
+        body: JSON.stringify({ role: 'auditor' }),
+      }),
+      env,
+    );
+    const invUsedBody = (await invUsedRes.json()) as ApiResult<CreatedInviteDto>;
+    if (!invUsedBody.ok) throw new Error('used invite create failed');
+
+    const usedAccept = await app.fetch(
+      new Request(`http://localhost/api/invites/${invUsedBody.data.token}/accept`, {
+        method: 'POST',
+        headers: { cookie: other.cookie },
+      }),
+      env,
+    );
+    expect(usedAccept.status).toBe(200);
+
+    const revokeUsed = await app.fetch(
+      new Request(`http://localhost/api/masjids/${masjidId}/invites/${invUsedBody.data.id}`, {
+        method: 'DELETE',
+        headers: { cookie: admin.cookie },
+      }),
+      env,
+    );
+    expect(revokeUsed.status).toBe(410);
+
+    const usedRevokeAudits = await ctx.db
+      .prepare(
+        "SELECT id FROM audit_events WHERE masjid_id = ? AND action = 'revoke_invite' AND entity_ids_json = ?",
+      )
+      .bind(masjidId, JSON.stringify([invUsedBody.data.id]))
+      .all<{ id: string }>();
+    expect(usedRevokeAudits.results).toHaveLength(0);
+  });
 });

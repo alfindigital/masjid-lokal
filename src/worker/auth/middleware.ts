@@ -3,7 +3,7 @@ import type { UserDto } from '../../shared/contracts';
 import { canPerform, isRole, type Permission, type Role } from '../../shared/rbac';
 import type { WorkerEnv } from '../env';
 import { errorJson } from '../lib/response';
-import { findSessionUser, readSessionCookie } from './session';
+import { buildSessionCookie, findSessionUser, readSessionCookie } from './session';
 
 export interface WorkerVars {
   user: UserDto;
@@ -31,6 +31,10 @@ async function authenticateContext(c: Context<WorkerAppEnv>): Promise<UserDto | 
   const resolved = await findSessionUser(c.env.DB, rawToken);
   if (resolved === null) {
     return null;
+  }
+
+  if (resolved.refreshed) {
+    c.header('Set-Cookie', buildSessionCookie(rawToken), { append: true });
   }
 
   c.set('user', resolved.user);

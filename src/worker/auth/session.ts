@@ -70,6 +70,7 @@ export interface ResolvedSession {
   sessionId: string;
   user: UserDto;
   expiresAt: string;
+  refreshed: boolean;
 }
 
 export async function findSessionUser(
@@ -97,17 +98,20 @@ export async function findSessionUser(
   }
 
   let activeExpiresAt = row.expires_at;
+  let refreshed = false;
   if (expiresMs - nowMs < SESSION_SLIDING_THRESHOLD_MS) {
     activeExpiresAt = new Date(nowMs + SESSION_TTL_MS).toISOString();
     await db
       .prepare('UPDATE sessions SET expires_at = ? WHERE id = ?')
       .bind(activeExpiresAt, row.session_id)
       .run();
+    refreshed = true;
   }
 
   return {
     sessionId: row.session_id,
     expiresAt: activeExpiresAt,
+    refreshed,
     user: {
       id: row.user_id,
       email: row.email,

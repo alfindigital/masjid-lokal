@@ -133,7 +133,6 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
     }
 
     const session = await createSession(c.env.DB, userId);
-    await clearRateLimit(c.env.DB, rateKey);
 
     const user: UserDto = { id: userId, email, name, createdAt };
     const data: MeDto = { user, memberships: [] };

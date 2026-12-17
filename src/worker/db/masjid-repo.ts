@@ -487,52 +487,68 @@ export async function updateMasjidMember(
   actorUserId: string,
   patch: { role?: Role; status?: MembershipStatus },
 ): Promise<UpdateMemberResult> {
-  const existing = await findMasjidMember(db, masjidId, memberId);
-  if (existing === null) {
-    return { ok: false, reason: 'not_found' };
-  }
+  const patchRole = patch.role ?? null;
+  const patchStatus = patch.status ?? null;
+  const nowIso = new Date().toISOString();
+  const auditId = newId();
+  const commandId = newId();
+  const entityIdsJson = JSON.stringify([memberId]);
 
-  const nextRole = patch.role ?? existing.role;
-  const nextStatus = patch.status ?? existing.status;
+  // Atomic conditional UPDATE with COALESCE preserves concurrent partial patches and prevents
+  // demoting/revoking the last active admin, paired with a gated audit insert in the same batch.
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE memberships
+         SET role = COALESCE(?, role),
+             status = COALESCE(?, status)
+         WHERE id = ? AND masjid_id = ?
+           AND (
+             role != 'admin' OR status != 'active'
+             OR (COALESCE(?, role) = 'admin' AND COALESCE(?, status) = 'active')
+             OR (
+               SELECT COUNT(*) FROM memberships
+               WHERE masjid_id = ? AND role = 'admin' AND status = 'active' AND id != ?
+             ) >= 1
+           )`,
+      )
+      .bind(patchRole, patchStatus, memberId, masjidId, patchRole, patchStatus, masjidId, memberId),
+    db
+      .prepare(
+        `INSERT INTO audit_events (
+           id, masjid_id, actor_user_id, module, action, entity_ids_json,
+           reason, command_id, revision_after, created_at
+         )
+         SELECT ?, ?, ?, 'members', 'update_member', ?, '', ?, NULL, ?
+         FROM memberships
+         WHERE id = ? AND masjid_id = ?
+           AND (? IS NULL OR role = ?)
+           AND (? IS NULL OR status = ?)`,
+      )
+      .bind(
+        auditId,
+        masjidId,
+        actorUserId,
+        entityIdsJson,
+        commandId,
+        nowIso,
+        memberId,
+        masjidId,
+        patchRole,
+        patchRole,
+        patchStatus,
+        patchStatus,
+      ),
+  ]);
 
-  // Atomic conditional UPDATE prevents demoting or revoking the last active admin even under concurrency.
-  const updateRes = await db
-    .prepare(
-      `UPDATE memberships
-       SET role = ?, status = ?
-       WHERE id = ? AND masjid_id = ?
-         AND (
-           role != 'admin' OR status != 'active'
-           OR (? = 'admin' AND ? = 'active')
-           OR (
-             SELECT COUNT(*) FROM memberships
-             WHERE masjid_id = ? AND role = 'admin' AND status = 'active' AND id != ?
-           ) >= 1
-         )`,
-    )
-    .bind(nextRole, nextStatus, memberId, masjidId, nextRole, nextStatus, masjidId, memberId)
-    .run();
-
-  if (updateRes.meta.changes === 0) {
+  const updateRes = results[0];
+  if (updateRes === undefined || updateRes.meta.changes === 0) {
+    const existing = await findMasjidMember(db, masjidId, memberId);
+    if (existing === null) {
+      return { ok: false, reason: 'not_found' };
+    }
     return { ok: false, reason: 'last_admin' };
   }
-
-  await db
-    .prepare(
-      `INSERT INTO audit_events (
-         id, masjid_id, actor_user_id, module, action, entity_ids_json,
-         reason, command_id, revision_after, created_at
-       ) VALUES (?, ?, ?, 'members', 'update_member', ?, '', ?, NULL, ?)`,
-    )
-    .bind(
-      newId(),
-      masjidId,
-      actorUserId,
-      JSON.stringify([memberId]),
-      newId(),
-      new Date().toISOString(),
-    )
-    .run();
 
   const updated = await findMasjidMember(db, masjidId, memberId);
   if (updated === null) {
@@ -649,16 +665,50 @@ export async function revokeMasjidInvite(
   }
 
   const revokedAt = new Date().toISOString();
-  const updateRes = await db
-    .prepare(
-      `UPDATE invites
-       SET revoked_at = ?
-       WHERE id = ? AND masjid_id = ? AND used_at IS NULL AND revoked_at IS NULL`,
-    )
-    .bind(revokedAt, inviteId, masjidId)
-    .run();
+  const auditId = newId();
+  const commandId = newId();
+  const entityIdsJson = JSON.stringify([inviteId]);
 
-  if (updateRes.meta.changes === 0) {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE invites
+         SET revoked_at = ?
+         WHERE id = ? AND masjid_id = ? AND used_at IS NULL AND revoked_at IS NULL`,
+      )
+      .bind(revokedAt, inviteId, masjidId),
+    db
+      .prepare(
+        `INSERT INTO audit_events (
+           id, masjid_id, actor_user_id, module, action, entity_ids_json,
+           reason, command_id, revision_after, created_at
+         )
+         SELECT ?, ?, ?, 'members', 'revoke_invite', ?, '', ?, NULL, ?
+         WHERE EXISTS (
+           SELECT 1 FROM invites WHERE id = ? AND masjid_id = ? AND revoked_at = ?
+         )
+           AND NOT EXISTS (
+             SELECT 1 FROM audit_events
+             WHERE masjid_id = ? AND action = 'revoke_invite' AND entity_ids_json = ?
+           )`,
+      )
+      .bind(
+        auditId,
+        masjidId,
+        actorUserId,
+        entityIdsJson,
+        commandId,
+        revokedAt,
+        inviteId,
+        masjidId,
+        revokedAt,
+        masjidId,
+        entityIdsJson,
+      ),
+  ]);
+
+  const updateRes = results[0];
+  if (updateRes === undefined || updateRes.meta.changes === 0) {
     const latest = await db
       .prepare(
         `SELECT id, masjid_id, role, expires_at, used_at, revoked_at, created_at
@@ -671,16 +721,6 @@ export async function revokeMasjidInvite(
     if (latest.used_at !== null) return { ok: false, reason: 'used' };
     return { ok: true, invite: mapInviteRow(latest) };
   }
-
-  await db
-    .prepare(
-      `INSERT INTO audit_events (
-         id, masjid_id, actor_user_id, module, action, entity_ids_json,
-         reason, command_id, revision_after, created_at
-       ) VALUES (?, ?, ?, 'members', 'revoke_invite', ?, '', ?, NULL, ?)`,
-    )
-    .bind(newId(), masjidId, actorUserId, JSON.stringify([inviteId]), newId(), revokedAt)
-    .run();
 
   return {
     ok: true,
@@ -783,9 +823,13 @@ export async function acceptInviteByToken(
       .prepare(
         `UPDATE invites
          SET used_by_user_id = ?, used_at = ?
-         WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
+         WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+           AND NOT EXISTS (
+             SELECT 1 FROM memberships
+             WHERE masjid_id = invites.masjid_id AND user_id = ? AND status = 'active'
+           )`,
       )
-      .bind(userId, nowIso, row.id, nowIso),
+      .bind(userId, nowIso, row.id, nowIso, userId),
     db
       .prepare(
         `INSERT INTO memberships (id, masjid_id, user_id, role, status, created_at)
@@ -804,18 +848,41 @@ export async function acceptInviteByToken(
            id, masjid_id, actor_user_id, module, action, entity_ids_json,
            reason, command_id, revision_after, created_at
          )
-         SELECT ?, masjid_id, ?, 'members', 'accept_invite', ?, '', ?, NULL, ?
-         FROM invites
-         WHERE id = ? AND used_by_user_id = ? AND used_at = ?
+         SELECT ?, ?, ?, 'members', 'accept_invite', ?, '', ?, NULL, ?
+         WHERE EXISTS (
+           SELECT 1 FROM invites WHERE id = ? AND used_by_user_id = ? AND used_at = ?
+         )
            AND NOT EXISTS (
-             SELECT 1 FROM audit_events WHERE masjid_id = invites.masjid_id AND action = 'accept_invite' AND entity_ids_json = ?
+             SELECT 1 FROM audit_events
+             WHERE masjid_id = ? AND action = 'accept_invite' AND entity_ids_json = ?
            )`,
       )
-      .bind(auditId, userId, entityIdsJson, commandId, nowIso, row.id, userId, nowIso, entityIdsJson),
+      .bind(
+        auditId,
+        row.masjid_id,
+        userId,
+        entityIdsJson,
+        commandId,
+        nowIso,
+        row.id,
+        userId,
+        nowIso,
+        row.masjid_id,
+        entityIdsJson,
+      ),
   ]);
 
   const claimResult = results[0];
   if (claimResult === undefined || claimResult.meta.changes === 0) {
+    const activeMembership = await db
+      .prepare(
+        "SELECT id FROM memberships WHERE masjid_id = ? AND user_id = ? AND status = 'active'",
+      )
+      .bind(row.masjid_id, userId)
+      .first<{ id: string }>();
+    if (activeMembership !== null) {
+      return { ok: false, reason: 'already_member' };
+    }
     const latest = await lookupInviteByHash(db, tokenHash);
     return { ok: false, reason: checkInviteAvailability(latest, Date.now()) ?? 'used' };
   }
