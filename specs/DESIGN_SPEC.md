@@ -1,6 +1,6 @@
 # Design Specification — Masjid Lokal v2.0
 
-**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Status:** APPROVED v2.0 (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
 **Rujukan lengkap:** `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md`
 
 ## 1. Prinsip & Bahasa Desain

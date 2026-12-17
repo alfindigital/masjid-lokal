@@ -1,6 +1,6 @@
 # Security Specification — Masjid Lokal v2.0
 
-**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Status:** APPROVED v2.0 (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
 **Catatan:** Dokumen ini adalah model ancaman dan pagar kontrol teknis, bukan sertifikasi keamanan atau audit kepatuhan hukum independen. Platform tidak memproses pembayaran maupun menyimpan kredensial perbankan.
 
 ## 1. Aset, Ancaman & Kontrol Boundary

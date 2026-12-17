@@ -1,6 +1,6 @@
 # Delivery Roadmap — Masjid Lokal v2.0
 
-**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Status:** APPROVED v2.0 (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
 **Rujukan arsitektur:** `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md`  
 **Arsip v0.1.0:** Edisi offline/portable MVP (M0–M3 / T00–T10) selesai di Windows Chrome dan tersimpan aman di tag git `v0.1.0` & GitHub Release `v0.1.0`.
 

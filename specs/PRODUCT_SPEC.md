@@ -1,6 +1,6 @@
 # Product Specification — Masjid Lokal v2.0
 
-**Status:** PROPOSAL v2.0 (2026-12-17, menunggu review tertulis owner — belum APPROVED)  
+**Status:** APPROVED v2.0 (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
 **Rujukan utama:** `docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md`  
 **Arsip v0.1.0:** Edisi offline-only / 1-file HTML portable tersimpan utuh pada tag git `v0.1.0` dan GitHub Release `v0.1.0`.
 
