@@ -23,8 +23,10 @@ import {
   DISPLAY_PAGE_SIZE,
   entryCellsLabel,
   ENTRY_KIND_LABEL,
+  fetchAllEntriesByKind,
   filterEntriesLocally,
   masterDisplayName,
+  mergeUniqueEntries,
   reversedTargetsMap,
   type LedgerFilterValues,
 } from './ledger-helpers';
@@ -58,6 +60,12 @@ interface ExtraPagesState {
   entries: EntryDto[];
   hasMore: boolean;
   totalEntries: number;
+}
+
+interface DeepLedgerMetaState {
+  key: string;
+  reversals: EntryDto[];
+  adjustments: EntryDto[];
 }
 
 function buildFilterKey(masjidId: string, revision: number, filter: LedgerFilterValues): string {
@@ -170,6 +178,7 @@ export function SummaryPage({
   const [debouncedQ, setDebouncedQ] = useState('');
   const [queryResult, setQueryResult] = useState<QueryResultState | null>(null);
   const [extraPages, setExtraPages] = useState<ExtraPagesState | null>(null);
+  const [deepMeta, setDeepMeta] = useState<DeepLedgerMetaState | null>(null);
   const [displayLimit, setDisplayLimit] = useState(DISPLAY_PAGE_SIZE);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
@@ -374,9 +383,49 @@ export function SummaryPage({
     document.getElementById(`entry-${focusTargetId}`)?.focus();
   }, [shownEntries]);
 
+  const currentMetaKey = `${ledger.masjid.id}:${String(ledger.revision)}`;
+
+  useEffect(() => {
+    if (!ledger.hasMore) {
+      return undefined;
+    }
+
+    let active = true;
+    void Promise.all([
+      fetchAllEntriesByKind(ledger.masjid.id, 'reversal'),
+      fetchAllEntriesByKind(ledger.masjid.id, 'adjustment'),
+    ]).then(([reversals, adjustments]) => {
+      if (!active) return;
+      setDeepMeta({
+        key: currentMetaKey,
+        reversals,
+        adjustments,
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [ledger.hasMore, ledger.masjid.id, currentMetaKey]);
+
+  const activeDeepMeta = ledger.hasMore && deepMeta?.key === currentMetaKey ? deepMeta : null;
+
   const today = todayIn(ledger.masjid.timeZone);
   const dayGroups = useMemo(() => groupEntriesByDay(shownEntries, today), [shownEntries, today]);
-  const reversedTargets = useMemo(() => reversedTargetsMap(allLoadedEntries), [allLoadedEntries]);
+  const referenceEntries = useMemo(
+    () =>
+      mergeUniqueEntries(
+        ledger.entries,
+        allLoadedEntries,
+        activeDeepMeta?.reversals ?? [],
+        activeDeepMeta?.adjustments ?? [],
+      ),
+    [ledger.entries, allLoadedEntries, activeDeepMeta],
+  );
+  const reversedTargets = useMemo(
+    () => reversedTargetsMap(referenceEntries),
+    [referenceEntries],
+  );
 
   const categoryById = useMemo(
     () => new Map(ledger.categories.map((cat) => [cat.id, cat])),
@@ -748,8 +797,8 @@ export function SummaryPage({
                       entry.categoryId !== null
                         ? masterDisplayName(ledger.categories, entry.categoryId)
                         : '';
-                    const reversalId = reversedTargets.get(entry.id) ?? null;
-                    const isReversed = reversalId !== null;
+                    const reversalOrReplacementId = reversedTargets.get(entry.id) ?? null;
+                    const isReversed = reversalOrReplacementId !== null;
                     const isCorrectable =
                       canWrite &&
                       !isReversed &&
@@ -762,11 +811,17 @@ export function SummaryPage({
                       entry.kind === 'income' &&
                       !isReversed;
 
+                    const markerEntry =
+                      reversalOrReplacementId !== null
+                        ? allLoadedEntries.find((item) => item.id === reversalOrReplacementId)
+                        : undefined;
                     const pairId =
-                      reversalId ?? entry.reversalOf ?? entry.replacesId ?? null;
+                      markerEntry?.id ?? entry.reversalOf ?? entry.replacesId ?? null;
                     const pairLabel =
-                      reversalId !== null
-                        ? 'Lihat pembalik'
+                      markerEntry !== undefined
+                        ? markerEntry.kind === 'reversal'
+                          ? 'Lihat pembalik'
+                          : 'Lihat pengganti'
                         : entry.reversalOf !== null || entry.replacesId !== null
                           ? 'Lihat asal'
                           : null;
@@ -983,6 +1038,7 @@ export function SummaryPage({
         <OpeningAdjustmentDialog
           ledger={ledger}
           opening={dialog.entry}
+          allEntries={referenceEntries}
           onReloadLedger={onReloadLedger}
           onClose={() => {
             setDialog(null);

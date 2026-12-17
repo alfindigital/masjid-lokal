@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { MAX_RUPIAH } from '../../../domain/limits';
 import { isMeaningfulReason } from '../../../domain/primitives';
 import type { EntryDto } from '../../../shared/contracts';
@@ -14,9 +14,11 @@ import {
   createCommandIds,
   entryCellsLabel,
   evaluatePositiveAmount,
+  fetchAllEntriesByKind,
   formatLiveAmountText,
   hasArithmeticOperator,
   mapApiFieldErrors,
+  mergeUniqueEntries,
   openingCurrentTotal,
   type CommandIds,
 } from './ledger-helpers';
@@ -26,6 +28,7 @@ type DeltaSign = 'plus' | 'minus';
 interface OpeningAdjustmentDialogProps {
   ledger: LedgerResponseDto;
   opening: EntryDto;
+  allEntries?: readonly EntryDto[];
   onReloadLedger: () => Promise<LedgerResponseDto | null>;
   onSaved: (message: string) => Promise<void> | void;
   onClose: () => void;
@@ -34,6 +37,7 @@ interface OpeningAdjustmentDialogProps {
 export function OpeningAdjustmentDialog({
   ledger,
   opening,
+  allEntries,
   onReloadLedger,
   onSaved,
   onClose,
@@ -43,6 +47,7 @@ export function OpeningAdjustmentDialog({
   const [deltaText, setDeltaText] = useState('');
   const [reason, setReason] = useState('');
   const [confirmNegative, setConfirmNegative] = useState(false);
+  const [reloadedEntries, setReloadedEntries] = useState<EntryDto[] | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [reloading, setReloading] = useState(false);
@@ -55,7 +60,11 @@ export function OpeningAdjustmentDialog({
   const busyRef = useRef(false);
   const pendingIdsRef = useRef<CommandIds | null>(null);
 
-  const recordedTotal = openingCurrentTotal(opening, ledger.entries);
+  const entriesForOpening = useMemo(
+    () => mergeUniqueEntries(allEntries ?? ledger.entries, reloadedEntries ?? []),
+    [allEntries, ledger.entries, reloadedEntries],
+  );
+  const recordedTotal = openingCurrentTotal(opening, entriesForOpening);
   const cellLabel = entryCellsLabel(opening, ledger.funds, ledger.accounts);
 
   const parsedDelta = deltaText.trim() !== '' ? evaluatePositiveAmount(deltaText) : null;
@@ -157,6 +166,10 @@ export function OpeningAdjustmentDialog({
         setAlertMessage('Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.');
         return;
       }
+      const deepAdjustments = fresh.hasMore
+        ? await fetchAllEntriesByKind(fresh.masjid.id, 'adjustment')
+        : [];
+      setReloadedEntries(mergeUniqueEntries(fresh.entries, deepAdjustments));
       pendingIdsRef.current = null;
       setErrorCode(null);
       setAlertMessage(null);

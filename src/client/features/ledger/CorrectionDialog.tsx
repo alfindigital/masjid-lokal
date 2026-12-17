@@ -16,13 +16,16 @@ import {
   activeOrFallbackId,
   appendThousandZeros,
   buildAlertItems,
+  checkReloadedCorrectionTarget,
   entryCellsLabel,
   ENTRY_KIND_LABEL,
   evaluatePositiveAmount,
+  fetchAllEntriesByKind,
   firstActiveId,
   formatLiveAmountText,
   hasArithmeticOperator,
   mapApiFieldErrors,
+  mergeUniqueEntries,
 } from './ledger-helpers';
 
 type ReplacementKind = 'income' | 'expense' | 'transfer';
@@ -317,18 +320,25 @@ export function CorrectionDialog({
         setAlertMessage('Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.');
         return;
       }
+      const deepReversals = fresh.hasMore
+        ? await fetchAllEntriesByKind(fresh.masjid.id, 'reversal')
+        : [];
+      const targetStatus = checkReloadedCorrectionTarget(
+        target.id,
+        mergeUniqueEntries(fresh.entries, deepReversals),
+        fresh.hasMore,
+      );
       pendingIdsRef.current = null;
       setErrorCode(null);
       setAlertMessage(null);
       setFieldErrors({});
       setGeneralErrors([]);
-      const stillActive =
-        fresh.entries.some((e) => e.id === target.id) &&
-        !fresh.entries.some((e) => e.kind === 'reversal' && e.reversalOf === target.id);
       setReloadNotice(
-        stillActive
+        targetStatus === 'active'
           ? 'Data kas terbaru dimuat. Periksa isian Anda lalu klik Simpan koreksi.'
-          : 'Data kas terbaru dimuat, namun transaksi ini sudah dikoreksi oleh pengurus lain.',
+          : targetStatus === 'corrected'
+            ? 'Data kas terbaru dimuat, namun transaksi ini sudah dikoreksi oleh pengurus lain.'
+            : 'Data kas terbaru dimuat, namun transaksi ini tidak ditemukan lagi.',
       );
     } finally {
       setReloading(false);

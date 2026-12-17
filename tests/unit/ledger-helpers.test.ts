@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest';
 import {
   appendThousandZeros,
   categoryCircleClass,
+  checkReloadedCorrectionTarget,
   entryCellsLabel,
   filterEntriesLocally,
   formatLiveAmountText,
   mapApiFieldErrors,
+  mergeUniqueEntries,
   openingCurrentTotal,
   parseSignedOpeningAmount,
   reversedTargetsMap,
@@ -210,5 +212,121 @@ describe('ledger-helpers', () => {
       },
       generalErrors: ['Kesalahan umum.'],
     });
+  });
+
+  test('detects reversal status via replacesId fallback and combined unfiltered + filtered entries', () => {
+    const original = makeEntry({
+      id: 'orig-1',
+      categoryId: 'c-in',
+      publicNote: 'Kotak Jumat',
+    });
+    const replacement = makeEntry({
+      id: 'rep-1',
+      categoryId: 'c-in',
+      publicNote: 'Kotak Jumat (koreksi)',
+      replacesId: 'orig-1',
+    });
+    const reversal = makeEntry({
+      id: 'rev-1',
+      kind: 'reversal',
+      categoryId: null,
+      publicNote: '',
+      reversalOf: 'orig-1',
+      reason: 'Salah nominal',
+      postings: [{ fundId: 'f-ops', accountId: 'a-kas', amount: -100_000 }],
+    });
+
+    // When category/search filter hides the reversal row and only original + replacement remain:
+    const fromReplacementOnly = reversedTargetsMap([original, replacement]);
+    expect(fromReplacementOnly.get('orig-1')).toBe('rep-1');
+
+    // When combined with unfiltered entries containing the reversal (regardless of order), reversal ID wins:
+    const mergedForward = mergeUniqueEntries([original, replacement], [reversal]);
+    expect(reversedTargetsMap(mergedForward).get('orig-1')).toBe('rev-1');
+
+    const mergedReverseOrder = mergeUniqueEntries([reversal], [original, replacement]);
+    expect(reversedTargetsMap(mergedReverseOrder).get('orig-1')).toBe('rev-1');
+  });
+
+  test('aggregates opening adjustments past 100 entries without double counting duplicates', () => {
+    const filler = Array.from({ length: 105 }, (_, i) =>
+      makeEntry({
+        id: `tx-${String(i)}`,
+        date: '2026-10-18',
+        publicNote: `Transaksi ${String(i)}`,
+      }),
+    );
+    const opening = makeEntry({
+      id: 'open-deep',
+      kind: 'opening',
+      date: '2026-10-01',
+      categoryId: null,
+      postings: [{ fundId: 'f-ops', accountId: 'a-kas', amount: 1_000_000 }],
+    });
+    const oldAdjustment = makeEntry({
+      id: 'adj-deep',
+      kind: 'adjustment',
+      date: '2026-10-01',
+      categoryId: null,
+      adjustmentOf: 'open-deep',
+      reason: 'Penyesuaian lama di atas 100 baris',
+      postings: [{ fundId: 'f-ops', accountId: 'a-kas', amount: 250_000 }],
+    });
+    const newerAdjustment = makeEntry({
+      id: 'adj-recent',
+      kind: 'adjustment',
+      date: '2026-10-01',
+      categoryId: null,
+      adjustmentOf: 'open-deep',
+      reason: 'Penyesuaian terbaru',
+      postings: [{ fundId: 'f-ops', accountId: 'a-kas', amount: -50_000 }],
+    });
+
+    const combined = mergeUniqueEntries(
+      [...filler.slice(0, 100), newerAdjustment],
+      [...filler.slice(95), oldAdjustment, opening],
+    );
+    expect(openingCurrentTotal(opening, combined)).toBe(1_200_000);
+    // Even if duplicate adjustment entries were passed directly, do not double-count:
+    expect(openingCurrentTotal(opening, [opening, oldAdjustment, oldAdjustment, newerAdjustment])).toBe(
+      1_200_000,
+    );
+  });
+
+  test('checkReloadedCorrectionTarget handles >100-entry pagination without false corrected status', () => {
+    const pageOne = Array.from({ length: 100 }, (_, i) =>
+      makeEntry({ id: `recent-${String(i)}`, date: '2026-10-18' }),
+    );
+    const deepTargetId = 'old-entry-120';
+
+    // Target is on page 2 (not in pageOne), hasMore=true, and no reversal exists -> stays active
+    expect(checkReloadedCorrectionTarget(deepTargetId, pageOne, true)).toBe('active');
+
+    // Target reversed on page 2 (discovered via reversal fetch) -> corrected
+    const deepReversal = makeEntry({
+      id: 'rev-deep',
+      kind: 'reversal',
+      date: '2026-10-02',
+      categoryId: null,
+      reversalOf: deepTargetId,
+      reason: 'Salah',
+      postings: [{ fundId: 'f-ops', accountId: 'a-kas', amount: -100_000 }],
+    });
+    expect(
+      checkReloadedCorrectionTarget(deepTargetId, mergeUniqueEntries(pageOne, [deepReversal]), true),
+    ).toBe('corrected');
+
+    // Target replacement present -> corrected
+    const deepReplacement = makeEntry({
+      id: 'rep-deep',
+      replacesId: deepTargetId,
+    });
+    expect(checkReloadedCorrectionTarget(deepTargetId, [deepReplacement], true)).toBe('corrected');
+
+    // When hasMore=false and target is absent -> missing
+    expect(checkReloadedCorrectionTarget(deepTargetId, pageOne, false)).toBe('missing');
+
+    // When hasMore=false and target is present without reversal -> active
+    expect(checkReloadedCorrectionTarget('recent-0', pageOne, false)).toBe('active');
   });
 });

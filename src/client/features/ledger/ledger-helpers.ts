@@ -9,6 +9,7 @@ import type {
   EntryDto,
   FundDto,
 } from '../../../shared/contracts';
+import { apiClient } from '../../api/client';
 
 export interface LedgerOption {
   value: string;
@@ -121,11 +122,34 @@ export function entryCellsLabel(
   return `${postingCellLabel(from, funds, accounts)} \u2192 ${postingCellLabel(to, funds, accounts)}`;
 }
 
+export function mergeUniqueEntries(
+  ...lists: readonly (readonly EntryDto[])[]
+): EntryDto[] {
+  const seen = new Set<Id>();
+  const merged: EntryDto[] = [];
+  for (const list of lists) {
+    for (const entry of list) {
+      if (!seen.has(entry.id)) {
+        seen.add(entry.id);
+        merged.push(entry);
+      }
+    }
+  }
+  return merged;
+}
+
+/**
+ * Maps reversed entry IDs to their reversal entry ID (or replacement ID fallback
+ * when a filter hid the reversal row itself). Reversal IDs always win over
+ * replacement IDs regardless of input order.
+ */
 export function reversedTargetsMap(entries: readonly EntryDto[]): Map<Id, Id> {
   const map = new Map<Id, Id>();
   for (const entry of entries) {
     if (entry.kind === 'reversal' && entry.reversalOf !== null) {
       map.set(entry.reversalOf, entry.id);
+    } else if (entry.replacesId !== null && !map.has(entry.replacesId)) {
+      map.set(entry.replacesId, entry.id);
     }
   }
   return map;
@@ -133,12 +157,57 @@ export function reversedTargetsMap(entries: readonly EntryDto[]): Map<Id, Id> {
 
 export function openingCurrentTotal(opening: EntryDto, entries: readonly EntryDto[]): number {
   let total = opening.postings[0]?.amount ?? 0;
+  const seen = new Set<Id>([opening.id]);
   for (const entry of entries) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
     if (entry.kind === 'adjustment' && entry.adjustmentOf === opening.id) {
       total += entry.postings[0]?.amount ?? 0;
     }
   }
   return total;
+}
+
+export type ReloadTargetStatus = 'active' | 'corrected' | 'missing';
+
+export function checkReloadedCorrectionTarget(
+  targetId: Id,
+  freshEntries: readonly EntryDto[],
+  freshHasMore: boolean,
+): ReloadTargetStatus {
+  const isReversed = freshEntries.some(
+    (entry) =>
+      (entry.kind === 'reversal' && entry.reversalOf === targetId) ||
+      entry.replacesId === targetId,
+  );
+  if (isReversed) return 'corrected';
+  if (freshEntries.some((entry) => entry.id === targetId)) return 'active';
+  return freshHasMore ? 'active' : 'missing';
+}
+
+const MAX_META_PAGES = 20;
+const MAX_META_LIMIT = 500;
+
+export async function fetchAllEntriesByKind(
+  masjidId: Id,
+  kind: 'reversal' | 'adjustment',
+): Promise<EntryDto[]> {
+  const collected: EntryDto[] = [];
+  let offset = 0;
+
+  for (let page = 0; page < MAX_META_PAGES; page += 1) {
+    const res = await apiClient.getLedger(masjidId, {
+      kind,
+      limit: MAX_META_LIMIT,
+      offset,
+    });
+    if (!res.ok) break;
+    collected.push(...res.data.entries);
+    if (!res.data.hasMore || res.data.entries.length === 0) break;
+    offset += res.data.entries.length;
+  }
+
+  return collected;
 }
 
 export function hasArithmeticOperator(raw: string): boolean {
