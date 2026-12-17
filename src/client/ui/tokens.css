@@ -1,0 +1,349 @@
+/* Masjid Lokal v2.0 design tokens - Todoist-inspired Mobile-App Shell
+ * Warm alabaster mobile-app canvas (#F6F5F3) + pure white grouped cards (#FFFFFF),
+ * centered 480px mobile-app viewport, Masjid Emerald (#145A45), zero external assets.
+ * All WCAG AA contrast pairs are enforced by tests/unit/contrast.test.ts.
+ */
+
+:root {
+  --canvas-outer: #ebe9e4;
+  --background: #F6F5F3;
+  --surface: #FFFFFF;
+  --surface-subtle: #f1f0ec;
+  --surface-raised: #ffffff;
+  --surface-hover: #eae8e3;
+  --text: #1C1C1A;
+  --muted-text: #595854;
+  --primary: #145A45;
+  --primary-hover: #0e4635;
+  --primary-soft: #e4f2ec;
+  --on-primary: #FFFFFF;
+  --danger: #B42318;
+  --danger-soft: #fef1f0;
+  --danger-hover: #fde3e0;
+  --danger-border: #f3c6c2;
+  --warning-surface: #FEF3D6;
+  --warning-text: #6B4200;
+  --warning-border: #e2c179;
+  --border: #E8E6E2;
+  --frame-border: #e2dfd9;
+  --control-border: #767470;
+  --focus: #0D50A8;
+
+  /* Category icon circle color tokens (WCAG AA >= 4.5:1 fg on bg) */
+  --cat-emerald-bg: #E4F2EC;
+  --cat-emerald-fg: #145A45;
+  --cat-teal-bg: #E0F2F1;
+  --cat-teal-fg: #115E59;
+  --cat-blue-bg: #E6F0FB;
+  --cat-blue-fg: #0D50A8;
+  --cat-amber-bg: #FEF3D6;
+  --cat-amber-fg: #6B4200;
+  --cat-violet-bg: #F1EAFC;
+  --cat-violet-fg: #5B21B6;
+  --cat-rose-bg: #FCEAE9;
+  --cat-rose-fg: #9F1239;
+  --cat-slate-bg: #ECEEF1;
+  --cat-slate-fg: #334155;
+  --cat-indigo-bg: #E8ECFC;
+  --cat-indigo-fg: #3730A3;
+
+  --glass-bg: rgb(255 255 255 / 92%);
+  --glass-border: rgb(28 28 26 / 9%);
+  --shadow-frame: 0 0 44px rgb(28 28 26 / 7%);
+  --shadow-dock: 0 10px 30px rgb(28 28 26 / 14%), 0 2px 6px rgb(28 28 26 / 6%);
+  --shadow-dock-sm: 0 6px 20px rgb(28 28 26 / 10%), 0 1px 4px rgb(28 28 26 / 5%);
+  --shadow-modal: 0 24px 48px -12px rgb(28 28 26 / 26%);
+  --radius-card: 18px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --app-max: 480px;
+  --public-max: 760px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 210ms;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scroll-padding-bottom: 176px;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.48;
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 17px;
+}
+
+h3 {
+  font-size: 14.5px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  caret-color: var(--primary);
+}
+
+button,
+a,
+label {
+  touch-action: manipulation;
+}
+
+button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform 110ms var(--ease-out);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--focus);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='file']),
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 16px;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Inline icons & brand emblem */
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-block;
+  border-radius: 10px;
+  color: var(--primary);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Onboarding / Auth / Invite Shell (centered 480px mobile-app frame) ---- */
+
+.shell {
+  width: 100%;
+  max-width: var(--app-max);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+  background: var(--background);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.shell-head {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 4px 8px 2px;
+}
+
+.shell-head .brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.shell-head h1 {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.shell-subtitle {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--muted-text);
+}
+
+.mode-label,
+.muted {
+  margin: 0;
+  color: var(--muted-text);
+  font-size: 13.5px;
+}
+
+.banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+.banner-warning {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.panel {
+  padding: 18px 16px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+}
+
+.button-primary {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+}
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 14.5px;
+}
+
+@media (min-width: 520px) {
+  body {
+    background: var(--canvas-outer);
+  }
+
+  .shell {
+    padding: 24px 22px 48px;
+    border-inline: 1px solid var(--frame-border);
+    box-shadow: var(--shadow-frame);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

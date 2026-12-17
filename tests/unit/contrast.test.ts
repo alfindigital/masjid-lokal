@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-// T09 / NFR-06 / DESIGN_SPEC §2 "Kontras wajib diukur": WCAG 2.x contrast of the
-// token pairs the UI actually uses, computed from src/ui/tokens.css. Text needs
-// 4.5:1, UI component boundaries and the focus ring need 3:1. Disabled controls
-// (opacity 0.6) are exempt under WCAG 1.4.3 and are not measured here.
+// NFR-06 / DESIGN_SPEC §2: WCAG 2.x contrast of the token pairs the UI actually
+// uses, computed from src/client/ui/tokens.css. Text needs 4.5:1, UI component
+// boundaries and the focus ring need 3:1. Disabled controls (opacity 0.55) are
+// exempt under WCAG 1.4.3 and are not measured here.
 
-const css = readFileSync(resolve('src/ui/tokens.css'), 'utf8');
+const css = readFileSync(resolve('src/client/ui/tokens.css'), 'utf8');
 
 function token(name: string): string {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css);
@@ -46,6 +46,14 @@ const PAIRS: readonly [string, string, string, number][] = [
   ['focus ring on background', 'focus', 'background', UI],
   ['form control border on panel', 'control-border', 'surface', UI],
   ['form control border on background', 'control-border', 'background', UI],
+  ['category emerald', 'cat-emerald-fg', 'cat-emerald-bg', TEXT],
+  ['category teal', 'cat-teal-fg', 'cat-teal-bg', TEXT],
+  ['category blue', 'cat-blue-fg', 'cat-blue-bg', TEXT],
+  ['category amber', 'cat-amber-fg', 'cat-amber-bg', TEXT],
+  ['category violet', 'cat-violet-fg', 'cat-violet-bg', TEXT],
+  ['category rose', 'cat-rose-fg', 'cat-rose-bg', TEXT],
+  ['category slate', 'cat-slate-fg', 'cat-slate-bg', TEXT],
+  ['category indigo', 'cat-indigo-fg', 'cat-indigo-bg', TEXT],
 ];
 
 describe('token contrast (WCAG AA)', () => {
@@ -60,7 +68,7 @@ describe('token contrast (WCAG AA)', () => {
 
   test('the light --border is decorative only: below 3:1, so controls must not use it', () => {
     expect(contrast(token('border'), token('surface'))).toBeLessThan(UI);
-    const controls = readFileSync(resolve('src/ui/global.css'), 'utf8') + css;
+    const controls = readFileSync(resolve('src/client/ui/global.css'), 'utf8') + css;
     expect(controls).not.toMatch(/(input|select|textarea)[^{]*\{[^}]*border:\s*1px solid var\(--border\)/);
   });
 });
