@@ -3,6 +3,7 @@ import type { WorkerVars } from './auth/middleware';
 import type { WorkerEnv } from './env';
 import { errorJson, okJson } from './lib/response';
 import { createAuthRoutes } from './routes/auth';
+import { createLedgerRoutes } from './routes/ledger';
 import { createInviteRoutes, createMasjidRoutes } from './routes/masjids';
 
 export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
@@ -24,6 +25,7 @@ export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: Worker
 
   app.route('/api/auth', createAuthRoutes());
   app.route('/api/masjids', createMasjidRoutes());
+  app.route('/api/masjids', createLedgerRoutes());
   app.route('/api/invites', createInviteRoutes());
 
   app.all('/api/*', (c) => errorJson(c, 404, 'NOT_FOUND', 'Endpoint API tidak ditemukan.'));
