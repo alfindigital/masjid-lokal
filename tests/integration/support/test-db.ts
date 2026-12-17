@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Miniflare } from 'miniflare';
+
+const MIGRATION_SQL = readFileSync(resolve(process.cwd(), 'migrations/0001_wave1.sql'), 'utf8');
+
+function splitSqlStatements(sql: string): string[] {
+  const statements: string[] = [];
+  let current = '';
+  let inSingleQuote = false;
+  let inLineComment = false;
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i] ?? '';
+    const next = sql[i + 1] ?? '';
+
+    if (inLineComment) {
+      if (ch === '\n') {
+        inLineComment = false;
+        current += ch;
+      }
+      continue;
+    }
+
+    if (!inSingleQuote && ch === '-' && next === '-') {
+      inLineComment = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === "'") {
+      current += ch;
+      if (inSingleQuote && next === "'") {
+        current += next;
+        i += 1;
+      } else {
+        inSingleQuote = !inSingleQuote;
+      }
+      continue;
+    }
+
+    if (!inSingleQuote && ch === ';') {
+      const trimmed = current.trim();
+      if (trimmed.length > 0) statements.push(trimmed);
+      current = '';
+      continue;
+    }
+
+    current += ch;
+  }
+
+  const tail = current.trim();
+  if (tail.length > 0) statements.push(tail);
+  return statements;
+}
+
+const MIGRATION_STATEMENTS = splitSqlStatements(MIGRATION_SQL);
+
+export async function createTestDb(): Promise<{ db: D1Database; dispose: () => Promise<void> }> {
+  const mf = new Miniflare({
+    enableDevRegistry: false,
+    workers: [
+      {
+        config: {
+          name: 'test-worker',
+          compatibilityDate: '2026-12-01',
+          manifest: {
+            mainModule: 'index.js',
+            modules: {
+              'index.js': {
+                type: 'esm',
+                contents: 'export default { fetch() { return new Response("ok"); } };',
+              },
+            },
+          },
+          env: {
+            DB: { type: 'd1', id: 'test-masjid-db' },
+          },
+        },
+      },
+    ],
+  });
+  const db = await mf.getD1Database('DB');
+  await db.batch(MIGRATION_STATEMENTS.map((stmt) => db.prepare(stmt)));
+  return {
+    db,
+    dispose: async () => {
+      await mf.dispose();
+    },
+  };
+}

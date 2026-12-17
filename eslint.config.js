@@ -13,6 +13,8 @@ export default defineConfig([
     'playwright-report/**',
     'coverage/**',
     '.superpowers/**',
+    '.cloudflare/**',
+    '.wrangler/**',
   ]),
   js.configs.recommended,
   {
@@ -20,15 +22,20 @@ export default defineConfig([
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: {
-        project: ['./tsconfig.json', './tsconfig.node.json'],
+        project: ['./tsconfig.json', './tsconfig.worker.json', './tsconfig.node.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/worker/**'],
     extends: [reactHooks.configs.flat['recommended-latest']],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ['src/worker/**/*.ts'],
+    languageOptions: { globals: {} },
   },
   {
     files: ['scripts/**/*.mjs', 'tests/**/*.ts', '*.config.{js,ts}'],
