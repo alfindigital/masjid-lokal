@@ -122,10 +122,12 @@ export function EntryForm({ data, state, onState, onPost, onReload }: EntryFormP
         </FormAlert>
         <KindChoice prefix={prefix} legend="Jenis catatan" kind={draft.kind} onChange={(kind) => { onState({ ...state, draft: withKind(draft, data, kind) }); }} />
         <EntryFields prefix={prefix} data={data} draft={draft} errors={failure.fields} onChange={change} />
-        <button type="submit" className="button-primary" disabled={busy || !capacity.intakeOpen}
-          aria-describedby={capacity.intakeOpen ? undefined : `${prefix}-capacity`}>
-          {busy ? 'Menyimpan…' : 'Simpan catatan'}
-        </button>
+        <div className="bottom-dock">
+          <button type="submit" className="button-primary" disabled={busy || !capacity.intakeOpen}
+            aria-describedby={capacity.intakeOpen ? undefined : `${prefix}-capacity`}>
+            {busy ? 'Menyimpan…' : 'Simpan catatan'}
+          </button>
+        </div>
       </form>
       {warnings === null ? null : (
         <ConfirmDialog

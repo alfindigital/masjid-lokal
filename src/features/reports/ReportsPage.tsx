@@ -203,12 +203,15 @@ export function ReportsPage({ data }: ReportsPageProps) {
         </div>
       )}
       <StatusBanner message={status?.message ?? null} tone={status?.tone ?? 'success'} />
-      <div className="report-actions">
+      <div className="report-csv-setting">
         <SelectField id={`${prefix}-delimiter`} label="Pemisah kolom CSV" value={delimiter} options={DELIMITER_OPTIONS}
           hint="Pilih titik koma untuk Excel berbahasa Indonesia, koma untuk spreadsheet lain."
           onChange={(value) => { setDelimiter(value === ',' ? ',' : ';'); }} />
+        <p id={`${prefix}-print-hint`} className="field-hint">
+          Cetak membuka dialog cetak browser; untuk PDF pilih &quot;Simpan sebagai PDF&quot; di dialog itu. Catatan internal dan alasan tidak ikut dicetak atau disalin.
+        </p>
       </div>
-      <div className="actions report-actions">
+      <div className="bottom-dock report-dock">
         <button type="button" className="button-primary" disabled={!report.ok} onClick={() => { void copy(); }}>
           <CopyIcon />
           <span>Salin teks</span>
@@ -222,9 +225,6 @@ export function ReportsPage({ data }: ReportsPageProps) {
           <span>Cetak / Simpan PDF</span>
         </button>
       </div>
-      <p id={`${prefix}-print-hint`} className="field-hint">
-        Cetak membuka dialog cetak browser; untuk PDF pilih &quot;Simpan sebagai PDF&quot; di dialog itu. Catatan internal dan alasan tidak ikut dicetak atau disalin.
-      </p>
       {fallback === null ? null : <CopyFallback text={fallback} onClose={() => { setFallback(null); }} />}
     </section>
   );

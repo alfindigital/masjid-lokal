@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-17 — Rombak tampilan Mobile-App bergaya Todoist + tombol aksi bawah (v0.6)
+
+- Rombak penuh antarmuka menjadi pengalaman **aplikasi mobile terfokus** di semua ukuran layar, mengacu pola **Todoist iOS** (Mobbin MCP) tanpa mengubah kontrak data/storage/keamanan dan tetap 0 aset/font eksternal:
+  - **Shell Aplikasi Mobile & Navigasi Pil Mengambang (`src/ui/tokens.css`, `src/ui/global.css`, `src/app/App.tsx`):** bingkai aplikasi `480px` terpusat pada latar alabaster hangat (`#f6f5f3`) dengan kartu grup putih murni (`#ffffff`), tanpa sidebar desktop; bilah navigasi **floating frosted-glass pill** tetap di bawah layar di ponsel maupun desktop.
+  - **Tombol Aksi Utama di Area Ibu Jari Bawah (`src/features/ledger/LedgerPage.tsx`, `src/features/ledger/EntryForm.tsx`, `src/features/reports/ReportsPage.tsx`, `src/features/book/BookSetup.tsx`):**
+    - **Ringkasan:** dock cepat bawah (`Uang masuk`, `Uang keluar`, `Pindahkan dana`) mengambang rapi di atas bilah navigasi dengan gradasi bawah halus; kartu saldo ringkas + kartu **Akun | Dana** 2 kolom sehingga daftar catatan langsung tampil.
+    - **Catat:** pemilih jenis 3 segmen horizontal + tombol penuh `Simpan catatan` di dock bawah.
+    - **Laporan:** 3 tombol ekspor (`Salin teks`, `Unduh CSV`, `Cetak / Simpan PDF`) sejajar di dock bawah.
+    - **Onboarding & Data:** layar buat buku terpusat ala Todoist dengan tombol pil lebar penuh, dan tab Data bergaya kartu grup putih iOS/Todoist Browse.
+  - **Perlindungan Zoom & Aksesibilitas:** pada layar pendek / zoom 200% (`max-height: 460px`), dock bawah otomatis mengalir statis agar tidak menghalangi konten; 0 overflow pada 360px/390px/1280px, target sentuh ≥44px, `impeccable detect` 0 temuan, 16/16 kontras WCAG AA, 1.560/1.560 unit/integration test, `verify:artifacts` exit 0 (`masjid-lokal-offline.html` 474.778 byte), dan 105/105 E2E Windows Chrome 159 lolos.
+
 ## 2026-12-17 — Rombak struktural tampilan Open-Canvas Forest & Stone (v0.5)
 
 - Perombakan tata letak dan hierarki visual penuh tanpa mengubah kontrak data/storage/keamanan dan tetap 0 aset/font eksternal, mengacu pola Mobbin (Wise, Mercury, Monzo, N26, Origin, Monarch, Revolut Business, QuickBooks) dan audit `impeccable`/`antislop`/`ui-motion`:

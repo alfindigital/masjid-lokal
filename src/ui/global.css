@@ -1,223 +1,233 @@
-/* Layout and components (DESIGN_SPEC §2–§6, v0.5 Open-Canvas Forest & Stone).
-   Synthesized from Mobbin references (Wise Web/iOS, Mercury, N26, Monzo, YNAB,
-   QuickBooks, Monarch) + impeccable & mobile-native craft rules. */
-
-html {
-  /* Keep focused controls clear of fixed mobile bottom bar (WCAG 2.4.11). */
-  scroll-padding-bottom: 92px;
-}
-
-/* ---- Inputs & controls ---- */
-
-input[type='text'],
-input[type='date'],
-select {
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 14px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-input);
-  background: var(--surface-raised);
-  color: var(--text);
-  font: inherit;
-  font-size: 15px;
-  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-}
-
-@media (pointer: coarse) {
-  input[type='text'],
-  input[type='date'],
-  textarea,
-  select {
-    font-size: 16px;
-  }
-}
-
-input[type='text']:focus,
-input[type='date']:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--primary);
-}
-
-input[type='file'] {
-  padding: 8px 10px;
-  font-size: 14px;
-  background: var(--surface-raised);
-  cursor: pointer;
-}
-
-input[type='file']::file-selector-button {
-  margin-right: 12px;
-  padding: 7px 14px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-input[aria-invalid='true'],
-textarea[aria-invalid='true'],
-select[aria-invalid='true'] {
-  border: 2px solid var(--danger);
-  background: var(--danger-soft);
-}
-
-input[type='checkbox'],
-input[type='radio'] {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--primary);
-  flex: none;
-}
-
-button {
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out), transform 110ms var(--ease-out);
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.button-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  background: var(--surface-raised);
-  color: var(--primary);
-  border: 1px solid var(--control-border);
-}
-
-.button-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  background: var(--danger);
-  color: var(--on-primary);
-}
-
-.button-primary:active:not(:disabled),
-.button-secondary:active:not(:disabled),
-.button-danger:active:not(:disabled),
-.quick-btn:active:not(:disabled),
-.action-pill:active {
-  transform: scale(0.975);
-}
-
-.link-button {
-  min-height: 44px;
-  min-width: 44px;
-  padding: var(--space-2) 0;
-  background: none;
-  border: none;
-  border-radius: 6px;
-  color: var(--focus);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-align: left;
-}
-
-/* ---- Forms & YNAB-style Segmented Switcher ---- */
+/* Masjid Lokal — Todoist-inspired Mobile-App Layout & Bottom-Anchored Actions (v0.6)
+ * Centered 480px mobile-app viewport across desktop and phone, floating frosted-glass
+ * pill bottom tab bar, sticky thumb-zone bottom action docks, and pure-white iOS grouped cards.
+ * Print rules stay in src/ui/print.css.
+ */
 
 .form {
   display: grid;
-  gap: 16px;
-}
-
-.field {
-  display: grid;
-  gap: 6px;
+  gap: 14px;
   min-width: 0;
 }
 
-.field-amount input[type='text'] {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  padding: 12px 16px;
-  min-height: 60px;
-}
-
-.field-hint,
-.field-error {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  max-width: 65ch;
-}
-
 .field-hint {
+  margin: 4px 0 0;
   color: var(--muted-text);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .field-error {
+  margin: 4px 0 0;
   color: var(--danger);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.field-error::before {
-  content: '⚠ ';
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Prominent Rupiah amount field */
+
+.field-amount input {
+  min-height: 54px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--danger);
 }
 
 .field-check {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
+  gap: 10px;
+}
+
+.field-check input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .field-check label {
   margin: 0;
-  font-size: 15px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
   font-weight: 500;
+  cursor: pointer;
 }
 
 .field-check .field-hint {
-  flex-basis: 100%;
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 
-.field-row {
+/* ---- Buttons ---- */
+
+.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--control-border);
+}
+
+.button-danger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  background: var(--danger);
+  color: var(--on-primary);
+}
+
+.link-button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--focus);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  justify-self: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.modal .actions button {
+  width: auto;
+  flex: 1 1 120px;
+}
+
+/* ---- File Input ---- */
+
+input[type='file'] {
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+input[type='file']::file-selector-button {
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+/* ---- Alerts & Banners ---- */
+
+.form-alert {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-size: 13.5px;
   display: grid;
-  gap: 12px;
+  gap: 6px;
 }
 
-fieldset {
+.form-alert-title {
   margin: 0;
-  padding: 16px;
+  font-weight: 700;
+}
+
+.form-alert ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.form-alert a {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.banner-success {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.banner-info {
+  background: var(--surface);
+  color: var(--muted-text);
+  border: 1px solid var(--border);
+}
+
+.status-region {
+  min-height: 1px;
+}
+
+/* ---- Segmented Kind Chooser (Catat) ---- */
+
+.fieldset {
+  margin: 0;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  min-width: 0;
+  display: grid;
+  gap: 10px;
 }
 
-legend {
+.fieldset legend {
   padding: 0 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted-text);
 }
 
 .choice {
+  margin: 0;
   padding: 0;
   border: none;
+  display: grid;
+  gap: 6px;
 }
 
 .choice legend {
   padding: 0;
-  margin-bottom: var(--space-2);
-  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-text);
 }
 
 .choice-track {
@@ -225,7 +235,7 @@ legend {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  background: var(--surface-hover);
+  background: var(--surface-subtle);
   border-radius: 14px;
 }
 
@@ -249,16 +259,16 @@ legend {
 .choice-item label {
   margin: 0;
   width: 100%;
-  min-height: 52px;
-  padding: 8px 6px;
+  min-height: 50px;
+  padding: 7px 4px;
   border-radius: 11px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 12.5px;
-  line-height: 1.2;
+  font-size: 12px;
+  line-height: 1.15;
   font-weight: 600;
   color: var(--muted-text);
   text-align: center;
@@ -269,13 +279,14 @@ legend {
 }
 
 .choice-item label .icon {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .choice-item:has(input:checked) label {
-  background: var(--surface-raised);
+  background: var(--surface);
   color: var(--primary);
+  box-shadow: 0 1px 3px rgb(28 28 26 / 8%);
 }
 
 .choice-item.choice-expense:has(input:checked) label {
@@ -292,240 +303,232 @@ legend {
 }
 
 .internal {
-  background: var(--surface-raised);
+  background: var(--background);
   border-style: dashed;
 }
 
-/* Clean alert without decorative thick left-stripe */
-
-.form-alert {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--danger-border);
-  border-radius: 14px;
-  background: var(--danger-soft);
-  color: var(--text);
-  font-size: 14px;
-}
-
-.form-alert ul {
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-5);
-}
-
-.form-alert-title {
-  margin: 0;
-  font-weight: 700;
-  color: var(--danger);
-}
-
-.status-region:empty {
-  display: none;
-}
-
-.banner-success {
-  background: var(--primary-soft);
-  border: 1px solid var(--primary);
-  color: var(--text);
-}
-
-.banner-success::before {
-  content: '✓ ';
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.banner-info {
+.table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
   background: var(--surface);
-  color: var(--muted-text);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
+.mapping-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.mapping-table th,
+.mapping-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.mapping-table tr:last-child td {
+  border-bottom: none;
+}
+
+.mapping-table th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted-text);
+  background: var(--surface-subtle);
+}
+
+.mapping-table select {
+  min-width: 135px;
+}
+
+/* ---- Mobile-App Frame (Centered 480px Everywhere, Zero Sidebar!) ---- */
+
+.layout {
+  width: 100%;
+  max-width: var(--app-max);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 12px 14px calc(164px + env(safe-area-inset-bottom, 0px));
+  background: var(--background);
+  display: grid;
+  align-content: start;
   gap: 10px;
 }
 
-.actions .button-primary {
-  justify-self: auto;
+.layout::after {
+  content: '';
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, var(--app-max));
+  height: calc(144px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+  z-index: 15;
+  background: linear-gradient(
+    to top,
+    var(--background) 54%,
+    rgb(246 245 243 / 88%) 78%,
+    rgb(246 245 243 / 0%) 100%
+  );
 }
 
-.amount {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Main App Workspace (Open White Canvas + Left Sidebar on Desktop) ---- */
-
-.layout {
-  min-height: 100dvh;
-  margin: 0 auto;
-  padding: 14px 16px 96px;
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  background: var(--background);
-}
-
-/* Open-Canvas Wise-style Home Header (no heavy repeating box) */
+/* ---- Minimal Todoist-Style Top Header ---- */
 
 .book-header {
   display: grid;
-  gap: 8px;
-  padding: 6px 0 4px;
+  gap: 10px;
 }
 
 .book-header-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
+  padding: 0 2px;
 }
 
 .book-brand-row {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .book-header .brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
 }
 
 .brand {
   margin: 0;
   color: var(--muted-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .book-version-pill {
   margin: 0;
-  padding: 3px 10px;
+  padding: 2px 9px;
+  flex-shrink: 0;
   border-radius: var(--radius-pill);
   background: var(--surface);
+  border: 1px solid var(--border);
   color: var(--muted-text);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
-.book-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
+/* Ringkasan Home Header: clean pure-white Balance Hero Card */
+
+.layout-home .book-header-main {
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
 }
 
-.book-header h1 {
-  font-size: 24px;
+.layout-home .book-header h1 {
+  font-size: 17px;
+  font-weight: 700;
   color: var(--text);
 }
 
 .balance {
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   display: grid;
-  gap: 2px;
+  gap: 1px;
 }
 
 .balance-label {
-  color: var(--muted-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
+  color: var(--muted-text);
 }
 
 .balance-value {
-  font-size: 38px;
-  line-height: 1.08;
+  font-size: 33px;
   font-weight: 800;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Compact 1-row Context Header on non-Home tabs (Catat / Laporan / Data):
-   keeps h1 & total-balance visible while putting the active screen immediately at the top! */
-
-.layout-subpage .book-header {
-  padding: 4px 0 12px;
-  border-bottom: 1px solid var(--border);
-  gap: 6px;
-}
+/* Compact 1-row Context Header on Catat / Laporan / Data */
 
 .layout-subpage .book-header-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 6px 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .layout-subpage .book-header h1 {
-  font-size: 19px;
+  font-size: 17px;
+  color: var(--text);
 }
 
 .layout-subpage .balance {
   margin: 0;
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 5px 14px;
+  gap: 6px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   background: var(--primary-soft);
 }
 
 .layout-subpage .balance-label {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--primary);
   font-weight: 600;
 }
 
 .layout-subpage .balance-value {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: -0.015em;
   color: var(--primary);
 }
 
-/* ---- Wise-style High-Clarity Status Bar + Quiet Metadata Strip ---- */
+/* ---- Compact Todoist Notice & Status Strip ---- */
 
 .layout-banners {
   display: grid;
-  gap: 8px;
-}
-
-.layout-banners:empty {
-  display: none;
+  gap: 6px;
 }
 
 .storage-status {
   display: grid;
-  gap: 8px;
-}
-
-.storage-bar {
-  display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .status-stack {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .layout-banners .banner-info {
-  padding: 0;
+  padding: 0 4px;
   background: transparent;
   border: none;
   color: var(--muted-text);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 11.5px;
+  line-height: 1.38;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .layout-banners .banner-info::before {
@@ -537,23 +540,20 @@ legend {
   background: var(--primary);
 }
 
-.layout-subpage .storage-callout {
-  padding: 10px 14px;
-}
-
 .storage-callout {
-  padding: 12px 16px;
+  padding: 8px 10px 8px 12px;
   border-radius: 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 8px 10px;
 }
 
 .storage-callout-warning {
   background: var(--warning-surface);
   color: var(--warning-text);
+  border: 1px solid var(--warning-border);
 }
 
 .storage-callout-success {
@@ -570,14 +570,16 @@ legend {
   padding: 0;
   border: none;
   background: transparent;
-  flex: 1 1 220px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  flex: 1 1 170px;
 }
 
 .storage-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .action-link {
@@ -589,131 +591,406 @@ legend {
   min-width: 44px;
   padding: 0 2px;
   color: var(--focus);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-/* Wise-style solid high-contrast pill CTA inside amber alert bar */
-
 .action-pill {
-  padding: 0 16px;
+  padding: 0 13px;
   border-radius: var(--radius-pill);
   background: var(--text);
   color: var(--on-primary);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease-out), transform 110ms var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .layout-banners > .status-region {
   padding: 0;
 }
 
-/* ---- Navigation: Native Mobile Tab Bar + Wise/Mercury Left Sidebar ---- */
-
-.nav {
-  position: fixed;
-  inset: auto 0 0 0;
-  z-index: 20;
-  background: var(--background);
-  box-shadow: var(--shadow-nav);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.nav-brand {
-  display: none;
-}
-
-.nav ul {
-  margin: 0;
-  padding: 6px 8px;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.nav a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 54px;
-  padding: 6px 4px;
-  border-radius: 12px;
-  color: var(--muted-text);
-  text-decoration: none;
-  font-size: 12px;
-  font-weight: 600;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.nav a .icon {
-  width: 21px;
-  height: 21px;
-}
-
-.nav a[aria-current='page'] {
-  color: var(--primary);
-  background: var(--primary-soft);
-}
+/* ---- Main Content ---- */
 
 .content {
   display: grid;
-  gap: 24px;
+  gap: 14px;
   min-width: 0;
   align-content: start;
 }
 
-/* ---- Open-Canvas Sections on Ringkasan (ZERO nested boxes!) ---- */
-
 .home-section {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
 }
 
-.home-section-head {
+.section-label {
+  padding: 0 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted-text);
+}
+
+/* ---- Todoist iOS Grouped Akun & Dana Card ---- */
+
+.balance-card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.balance-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.balance-group + .balance-group {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.balance-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted-text);
+}
+
+.balance-group-title .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--primary);
+}
+
+.balance-card ul,
+.masters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.balance-item {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-/* Wise-style inline pill quick actions directly under the balance */
+.balance-item:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
 
-.quick-actions {
+.balance-item:last-child {
+  padding-bottom: 1px;
+}
+
+.balance-item-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-text);
+}
+
+.balance-item-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ---- Compact 2x2 Filter Strip ---- */
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.filters label {
+  font-size: 12px;
+  margin-bottom: 4px;
+  color: var(--muted-text);
+}
+
+.filters input,
+.filters select {
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+/* ---- Todoist Today-Style Crisp Grouped Transaction List ---- */
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.empty-card {
+  padding: 18px 16px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.entry {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.quick-btn {
+.entry:not(:has(.entry-main)) {
+  display: grid;
+  gap: 4px;
+}
+
+.preview {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.entry:last-child {
+  border-bottom: none;
+}
+
+.entry-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  margin-top: 1px;
+}
+
+.entry-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.entry-icon-income {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.entry-icon-expense {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.entry-icon-transfer {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.entry-icon-opening {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.entry-icon-reversal,
+.entry-icon-adjustment {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+}
+
+.entry-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.entry-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 10px;
+}
+
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.entry-kind {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.entry-category {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted-text);
+}
+
+.entry-amount {
+  margin: 0;
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.entry-amount-income {
+  color: var(--primary);
+}
+
+.entry-amount-expense {
+  color: var(--danger);
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-cells,
+.entry-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-text);
+  overflow-wrap: anywhere;
+}
+
+.entry-note {
+  color: var(--text);
+}
+
+.entry-corrected {
+  background: var(--surface-subtle);
+}
+
+.entry-corrected .entry-amount {
+  text-decoration: line-through;
+  color: var(--muted-text);
+}
+
+.entry-reversal {
+  background: var(--surface-subtle);
+}
+
+.entry-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.entry-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 170px;
+}
+
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.entry-actions .button-secondary {
+  padding: 0 12px;
+  font-size: 12.5px;
+  background: var(--background);
+  color: var(--text);
+  border-color: var(--control-border);
+}
+
+.badge {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ledger-window {
+  display: grid;
   gap: 8px;
+  justify-items: center;
+  padding-top: 4px;
+}
+
+/* ---- STICKY BOTTOM ACTION DOCKS (Thumb-Zone Buttons Right Above Nav!) ---- */
+
+.bottom-dock {
+  position: sticky;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-dock-sm);
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.quick-btn {
+  width: 100%;
+  min-width: 0;
   min-height: 46px;
-  padding: 10px 18px;
+  padding: 6px 6px;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .quick-btn .icon {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
 }
 
 .quick-income {
@@ -728,91 +1005,106 @@ legend {
 }
 
 .quick-transfer {
-  background: var(--surface);
+  background: var(--surface-subtle);
   color: var(--text);
   border-color: var(--border);
 }
 
-/* Tactile soft-stone Account & Fund Tiles (directly on white canvas, ZERO nesting!) */
+/* Report bottom dock: 3 export buttons in one thumb-zone row */
 
-.balance-groups {
+.report-dock {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 
-.balance-group-card {
-  padding: 18px 20px;
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  display: grid;
-  gap: 10px;
-  align-content: start;
+.report-dock button {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px 6px;
+  font-size: 12px;
+  line-height: 1.15;
+  gap: 4px;
 }
 
-.balance-group-title {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
+.report-dock .icon {
+  width: 14px;
+  height: 14px;
 }
 
-.balance-group-title .icon {
-  width: 18px;
-  height: 18px;
-  color: var(--primary);
+/* ---- Todoist 2026 Floating Frosted-Glass Pill Bottom Navigation Bar ---- */
+
+.nav {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 20px), 452px);
+  z-index: 30;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-dock);
 }
 
-.balance-groups ul,
-.masters {
+.nav ul {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
 }
 
-.balance-item {
+.nav a {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.balance-item:first-child {
-  border-top: none;
-  padding-top: 4px;
-}
-
-.balance-item:last-child {
-  padding-bottom: 2px;
-}
-
-.balance-item-name {
-  font-size: 14.5px;
-  font-weight: 500;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 5px 4px;
+  border-radius: var(--radius-pill);
   color: var(--muted-text);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
-.balance-item-amount {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
+.nav a .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.nav a[aria-current='page'] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* ---- Todoist Browse / Settings Style Data Stack ---- */
+
+.data-stack {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
 
 .masters li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
+  gap: 10px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 .masters li:last-child {
@@ -831,242 +1123,22 @@ legend {
 
 .masters button {
   flex-shrink: 0;
-}
-
-/* ---- Filters & Open-Canvas Ledger List (Wise / N26 / Monzo crispness) ---- */
-
-.filters {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.entries {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  border-top: 1px solid var(--border);
-}
-
-.ledger-window {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-}
-
-.entry {
-  padding: 16px 8px;
-  border-bottom: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-  overflow-wrap: anywhere;
-  border-radius: 0;
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-
-.entry-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-pill);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 1px;
-}
-
-.entry-icon .icon {
-  width: 19px;
-  height: 19px;
-}
-
-.entry-icon-income {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.entry-icon-expense {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-.entry-icon-transfer {
-  background: var(--transfer-soft);
-  color: var(--transfer-text);
-}
-
-.entry-icon-opening {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.entry-icon-reversal,
-.entry-icon-adjustment {
-  background: var(--warning-surface);
-  color: var(--warning-text);
-}
-
-.entry-main {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.entry-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.entry p {
-  margin: 0;
-}
-
-.entry-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 15px;
-}
-
-.entry-date {
-  color: var(--muted-text);
+  padding: 0 13px;
   font-size: 13px;
 }
 
-.entry-kind {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.entry-category {
-  color: var(--muted-text);
-  font-weight: 500;
-}
-
-.entry-amount {
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.entry-amount-income {
-  color: var(--primary);
-}
-
-.entry-amount-expense {
-  color: var(--danger);
-}
-
-.entry-cells {
-  color: var(--muted-text);
-  font-size: 13.5px;
-}
-
-.entry-note {
-  font-size: 14px;
-  color: var(--text);
-}
-
-.entry-corrected {
-  background: var(--surface);
-  padding-inline: 12px;
-}
-
-.entry-corrected .entry-amount {
-  text-decoration: line-through;
-  color: var(--muted-text);
-}
-
-.entry-reversal {
-  background: var(--surface);
-  padding-inline: 12px;
-}
-
-.entry-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px 14px;
-}
-
-.entry-meta {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  flex: 1 1 220px;
-}
-
-.entry-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
-.entry-actions .button-secondary {
-  padding: 0 14px;
-  font-size: 13px;
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--control-border);
-}
-
-.badge {
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  border: 1px solid var(--control-border);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* ---- Focused Entry Page (Catat) ---- */
-
-.entry-page {
-  max-width: 680px;
-}
-
-/* ---- Data Workbench (2 columns on wide desktop) ---- */
-
-.data-hub {
-  display: grid;
-  gap: 18px;
-  align-items: start;
-}
-
-.data-column {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-  align-content: start;
-}
-
-/* ---- Report Statement Sheet (QuickBooks / Origin pattern) ---- */
+/* ---- Report Statement Sheet ---- */
 
 .report {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   background: transparent;
   padding: 0;
 }
 
 .report h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .report > p {
@@ -1078,39 +1150,39 @@ legend {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  padding: 0 2px;
 }
 
 .report-proposal {
   margin: 0;
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: var(--primary-soft);
   color: var(--primary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .report-statement {
-  padding: 20px;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .report-statement-head {
   display: grid;
-  gap: 4px;
-  padding-bottom: 12px;
+  gap: 3px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
 }
 
 .report-period {
-  font-size: 19px;
+  font-size: 17px;
   letter-spacing: -0.02em;
 }
 
@@ -1127,11 +1199,11 @@ legend {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  padding: 11px 16px;
+  gap: 4px 10px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 15px;
-  background: var(--surface-raised);
+  font-size: 14px;
+  background: var(--surface);
 }
 
 .report-summary > div:last-child {
@@ -1159,7 +1231,15 @@ legend {
 .report-total dd {
   color: var(--primary);
   font-weight: 800;
-  font-size: 19px;
+  font-size: 17px;
+}
+
+.report-csv-setting {
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
 }
 
 .report-text {
@@ -1167,32 +1247,28 @@ legend {
   font-size: 13px;
 }
 
-.report-actions .field {
-  max-width: 380px;
-}
-
-/* ---- Dialog / Modal ---- */
+/* ---- Dialog / Bottom-Sheet-Style Modal ---- */
 
 .modal {
-  width: min(540px, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100dvh - 2 * var(--space-4));
+  width: min(448px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 24px;
+  padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface-raised);
+  border-radius: 22px;
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-modal);
   animation: modal-open var(--dur-mid) var(--ease-out);
 }
 
 .modal::backdrop {
-  background: rgb(14 31 26 / 44%);
+  background: rgb(28 28 26 / 44%);
 }
 
 .modal > * + * {
-  margin-top: var(--space-4);
+  margin-top: 14px;
 }
 
 .modal-body p,
@@ -1202,24 +1278,25 @@ legend {
 
 .preview ul {
   margin: 0;
-  padding-left: var(--space-5);
+  padding-left: 18px;
   display: grid;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 @keyframes modal-open {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: translateY(12px) scale(0.985);
   }
 }
 
-/* ---- Pointer-gated hover states (no sticky hover on Android/iOS touch!) ---- */
+/* ---- Pointer-gated hover states ---- */
 
 @media (hover: hover) and (pointer: fine) {
   .button-secondary:hover:not(:disabled) {
     background: var(--primary-soft);
     border-color: var(--primary);
+    color: var(--primary);
   }
 
   .button-danger:hover:not(:disabled) {
@@ -1233,7 +1310,7 @@ legend {
   }
 
   .nav a:hover {
-    background: var(--surface);
+    background: var(--surface-subtle);
     color: var(--text);
   }
 
@@ -1247,7 +1324,7 @@ legend {
   }
 
   .quick-expense:hover:not(:disabled) {
-    background: #fde4e2;
+    background: var(--danger-hover);
   }
 
   .quick-transfer:hover:not(:disabled) {
@@ -1260,7 +1337,7 @@ legend {
   }
 
   .entry:hover {
-    background: var(--surface);
+    background: var(--background);
   }
 
   .entry-actions .button-secondary:hover:not(:disabled) {
@@ -1270,179 +1347,45 @@ legend {
   }
 }
 
-/* ---- Small tablet (≥480px) ---- */
+/* ---- Desktop centered mobile-app frame (>= 520px) ---- */
 
-@media (min-width: 480px) {
-  .field-row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .filters {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .choice-item label {
-    flex-direction: row;
-    min-height: 44px;
-    padding: 8px 10px;
-    gap: 6px;
-    font-size: 14px;
+@media (min-width: 520px) {
+  .layout {
+    padding: 18px 20px calc(168px + env(safe-area-inset-bottom, 0px));
+    border-inline: 1px solid var(--frame-border);
+    box-shadow: var(--shadow-frame);
   }
 }
 
-/* ---- Desktop (≥768px): Wise / Mercury Open-Canvas Workbench + Docked Left Rail ---- */
+/* ---- Short viewport / 200% zoom guard: release sticky dock so content never gets boxed in ---- */
 
-@media (min-width: 768px) {
-  .layout {
-    margin: 0;
-    padding: 0;
-    grid-template-columns: 248px minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      'nav header'
-      'nav banners'
-      'nav content';
-    gap: 0;
-    align-items: stretch;
-  }
-
-  html {
-    scroll-padding-bottom: 0;
-  }
-
-  .nav {
-    grid-area: nav;
-    position: relative;
-    inset: auto;
-    height: auto;
-    box-shadow: none;
-    border-right: 1px solid var(--border);
-    background: var(--surface);
-    padding: 0;
-  }
-
-  .nav-inner {
-    position: sticky;
-    top: 0;
-    padding: 24px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .nav-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 2px 10px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .nav-brand-name {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--text);
-  }
-
-  .nav-brand-mode {
-    margin: 0;
-    font-size: 12px;
-    color: var(--muted-text);
-  }
-
-  .nav ul {
-    padding: 0;
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
-  .nav a {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 10px;
-    min-height: 46px;
-    padding: 10px 14px;
-    font-size: 14.5px;
-    border-radius: var(--radius-pill);
-  }
-
-  .nav a .icon {
-    width: 19px;
-    height: 19px;
-  }
-
-  .nav a[aria-current='page'] {
-    background: var(--primary-soft);
-    color: var(--primary);
-  }
-
-  .book-brand-row .brand-mark,
-  .book-brand-app {
+@media (max-height: 460px) {
+  .layout::after {
     display: none;
   }
 
-  .book-header {
-    grid-area: header;
-    width: min(var(--content-max), calc(100% - 64px));
-    margin: 32px auto 0;
-    padding: 0 0 8px;
+  .bottom-dock {
+    position: static;
   }
 
-  .layout-home .book-header h1 {
-    font-size: 26px;
+  .layout {
+    padding-bottom: 84px;
   }
 
-  .layout-home .balance-value {
-    font-size: 44px;
+  .nav {
+    bottom: 4px;
+    padding: 3px;
   }
 
-  .layout-subpage .book-header {
-    margin-top: 24px;
-    padding-bottom: 16px;
-  }
-
-  .layout-banners {
-    grid-area: banners;
-    width: min(var(--content-max), calc(100% - 64px));
-    margin: 12px auto 0;
-  }
-
-  .content {
-    grid-area: content;
-    width: min(var(--content-max), calc(100% - 64px));
-    margin: 18px auto 56px;
-    gap: 28px;
-  }
-
-  .panel {
-    padding: 24px;
-  }
-
-  .balance-groups {
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .entry {
-    padding: 16px 12px;
-  }
-}
-
-@media (min-width: 1080px) {
-  .data-hub {
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
+  .nav a {
+    min-height: 44px;
   }
 }
 
 @media print {
+  .layout::after,
   .nav,
+  .bottom-dock,
   .actions,
   .entry-actions,
   .layout-banners {

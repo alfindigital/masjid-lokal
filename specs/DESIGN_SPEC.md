@@ -6,29 +6,29 @@ Proposal 0.2, 2026-10-23; belum mockup atau hasil audit aksesibilitas.
 
 Pengurus fokus pada mencatat dan menghasilkan laporan. Tidak ada landing marketing di antara membuka aplikasi dan buku. Bahasa Indonesia sederhana: Dana, Akun kas/bank, Uang masuk, Uang keluar, Pindahkan dana, Laporan Jumat, Simpan cadangan, Pulihkan. Kata teknis IndexedDB/revision hanya di diagnostik; layar utama memakai "versi buku" bila perlu.
 
-UI React + CSS variables, semantic native form/dialog; system font tanpa download font; ikon SVG inline dekoratif (`aria-hidden="true"`) tanpa aset eksternal. Hindari ornamen kubah, grafik berlebihan, dark mode dan animasi halaman pada MVP. Kanvas putih terbuka (open-canvas) dengan permukaan batu-sage lembut (`#F4F6F4`); pada Ringkasan saldo besar + aksi cepat menjadi fokus utama, sedangkan pada Catat/Laporan/Data header menyusut menjadi satu baris ringkas.
+UI React + CSS variables, semantic native form/dialog; system font tanpa download font; ikon SVG inline dekoratif (`aria-hidden="true"`) tanpa aset eksternal. Hindari ornamen kubah, grafik berlebihan, dark mode dan animasi halaman pada MVP. Shell bergaya aplikasi mobile (`max-width: 480px` terpusat di desktop, penuh di ponsel) dengan kanvas alabaster hangat (`#F6F5F3`) + kartu grup putih murni (`#FFFFFF`), bilah navigasi pil kaca mengambang di bawah bergaya Todoist, serta tombol aksi utama yang menempel di area ibu jari bawah pada setiap layar.
 
 ## 2. Token proposal
 
 | Token | Nilai | Fungsi |
 |---|---|---|
-| --background | #FFFFFF | Kanvas utama bersih |
-| --surface | #F4F6F4 | Permukaan panel/kartu/sidebar batu-sage |
-| --text | #0E1F1A | Teks utama (charcoal-forest) |
-| --muted-text | #45524D | Teks pendukung |
-| --primary | #145A45 | Aksi utama & aksen brand |
-| --on-primary | #FFFFFF | Teks tombol utama / aside onboarding |
-| --border | #DCE2DE | Batas dekoratif (<3:1 — tidak dipakai untuk kontrol form) |
-| --control-border | #6F7A75 | Batas input/kontrol (≥3:1 pada background & surface; diukur otomatis di `tests/unit/contrast.test.ts`) |
+| --background | #F6F5F3 | Kanvas aplikasi mobile alabaster hangat |
+| --surface | #FFFFFF | Kartu grup & lembar putih murni |
+| --text | #1C1C1A | Teks utama (charcoal hangat) |
+| --muted-text | #595854 | Teks pendukung |
+| --primary | #145A45 | Aksi utama & aksen brand Masjid |
+| --on-primary | #FFFFFF | Teks tombol utama |
+| --border | #E8E6E2 | Garis pemisah dekoratif (<3:1 — tidak dipakai untuk kontrol form) |
+| --control-border | #767470 | Batas input/kontrol (≥3:1 pada background & surface; diukur otomatis di `tests/unit/contrast.test.ts`) |
 | --danger | #B42318 | Error/koreksi/uang keluar |
-| --warning-text | #6B4200 | Peringatan pada #FEF0C7 |
+| --warning-text | #6B4200 | Peringatan pada #FEF3D6 |
 | --focus | #0D50A8 | Focus ring & tautan |
 
-Body 15px/1.5 (input 16px pada pointer sentuh agar tidak auto-zoom); label 14px/1.4; caption minimum 13px/1.45; heading 26px/1.2. Saldo beranda 38–44px tabular numerals (header ringkas 16px pada sub-halaman). Spacing 4/8/12/16/24/32px; radius input 12px/panel 16px/tombol pil; focus ring 3px offset 2px. Bayangan hanya pada permukaan mengambang (dialog & tab bar bawah). Kontras wajib lulus `tests/unit/contrast.test.ts` sebelum menerima perubahan token.
+Body 15px/1.48 (input 16px pada pointer sentuh agar tidak auto-zoom); label 13.5px; heading 17–24px. Saldo beranda 33px tabular numerals (header ringkas 14px pada sub-halaman). Spacing 4/8/12/16/20/24px; radius input 12px/kartu 18px/tombol & bilah bawah pil; focus ring 3px offset 2px. Bayangan hanya pada permukaan mengambang (dialog, bilah tombol bawah, bilah navigasi pil bawah, bingkai mobile di desktop). Kontras wajib lulus `tests/unit/contrast.test.ts` sebelum menerima perubahan token.
 
 ## 3. Navigasi dan komponen
 
-Mobile bottom navigation: Ringkasan, Catat, Laporan, Data. Desktop sidebar sama. Data berisi master, impor, cadangan, pulihkan, bantuan. Ledger dari Ringkasan punya filter tanggal/dana/akun; tampilkan reversal dengan label "Dikoreksi" dan tautan pasangan.
+Floating pill bottom navigation pada semua ukuran layar (terpusat dalam bingkai aplikasi mobile `480px` di desktop): Ringkasan, Catat, Laporan, Data. Aksi utama setiap layar (Catat cepat di Ringkasan, Simpan catatan di Catat, ekspor di Laporan) ditempatkan pada dock bawah tepat di atas navigasi pil (otomatis mengalir statis pada viewport pendek/zoom 200%). Data berisi master, impor, cadangan, pulihkan, bantuan. Ledger dari Ringkasan punya filter tanggal/dana/akun; tampilkan reversal dengan label "Dikoreksi" dan tautan pasangan.
 
 Form catat: jenis→tanggal→nominal→dana/akun→kategori→keterangan publik; catatan internal dalam section terpisah. Transfer menampilkan sumber/tujuan dan alasan. Setelah simpan, konfirmasi singkat dan entry tersimpan terlihat; jangan reset form sebelum commit berhasil.
 

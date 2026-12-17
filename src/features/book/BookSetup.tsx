@@ -96,7 +96,9 @@ export function BookSetup({ portable, onCreate }: BookSetupProps) {
         <TextField id={fieldId('opening')} label={LABELS.opening} inputMode="numeric" value={draft.opening} required error={errors.opening}
           hint="Saldo kas dana Operasional saat ini, contoh 1.000.000. Isi 0 bila belum ada." onChange={(opening) => { change({ opening }); }} />
         <CheckboxField id={`${prefix}-negative`} label="Nilai minus (di bawah nol)" checked={draft.negative} onChange={(negative) => { change({ negative }); }} />
-        <button type="submit" className="button-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Buat buku'}</button>
+        <div className="setup-submit">
+          <button type="submit" className="button-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Buat buku'}</button>
+        </div>
       </form>
       {pending === null ? null : (
         <ConfirmDialog

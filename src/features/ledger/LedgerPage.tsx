@@ -148,23 +148,12 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
 
   return (
     <>
-      <section className="home-section" aria-labelledby={`${prefix}-actions`}>
-        <h2 id={`${prefix}-actions`} className="sr-only">Catat cepat</h2>
-        <StatusBanner message={status} />
-        {capacity.message === null ? null : <p className="banner banner-warning">{capacity.message}</p>}
-        <div className="quick-actions">
-          {KIND_CHOICES.map((choice) => (
-            <button key={choice.kind} type="button" className={`quick-btn quick-${choice.kind}`} disabled={!capacity.intakeOpen} onClick={() => { onRecord(choice.kind); }}>
-              <KindIcon kind={choice.kind} />
-              <span>{choice.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <StatusBanner message={status} />
+      {capacity.message === null ? null : <p className="banner banner-warning">{capacity.message}</p>}
       <section className="home-section" aria-labelledby={`${prefix}-balances`}>
-        <h2 id={`${prefix}-balances`}>Saldo per akun dan dana</h2>
-        <div className="balance-groups">
-          <div className="balance-group-card">
+        <h2 id={`${prefix}-balances`} className="section-label">Saldo per akun dan dana</h2>
+        <div className="balance-card">
+          <div className="balance-group">
             <h3 className="balance-group-title"><WalletIcon /> Akun</h3>
             <ul aria-label="Saldo per akun">
               {view.accounts.map((line) => (
@@ -175,7 +164,7 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
               ))}
             </ul>
           </div>
-          <div className="balance-group-card">
+          <div className="balance-group">
             <h3 className="balance-group-title"><LayersIcon /> Dana</h3>
             <ul aria-label="Saldo per dana">
               {view.funds.map((line) => (
@@ -189,7 +178,7 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
         </div>
       </section>
       <section className="home-section" aria-labelledby={`${prefix}-ledger`}>
-        <h2 id={`${prefix}-ledger`}>Daftar catatan</h2>
+        <h2 id={`${prefix}-ledger`} className="section-label">Daftar catatan</h2>
         <div className="filters">
           <TextField id={`${prefix}-from`} label="Dari tanggal" type="date" value={filter.from ?? ''} onChange={(value) => { setFilterValue('from', value); }} />
           <TextField id={`${prefix}-to`} label="Sampai tanggal" type="date" value={filter.to ?? ''} onChange={(value) => { setFilterValue('to', value); }} />
@@ -198,7 +187,7 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
           <SelectField id={`${prefix}-account`} label="Tampilkan akun" value={filter.accountId ?? ''} options={masterOptions(data.accounts, 'Semua akun')}
             onChange={(value) => { setFilterValue('accountId', value); }} />
         </div>
-        {rows.length === 0 ? <p className="muted">Tidak ada catatan untuk filter ini.</p> : (
+        {rows.length === 0 ? <p className="muted empty-card">Tidak ada catatan untuk filter ini.</p> : (
           <ol aria-label="Daftar catatan" className="entries">
             {shown.map((row) => <EntryItem key={row.id} row={row} onDialog={setDialog} onPair={showPair} />)}
           </ol>
@@ -211,6 +200,17 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
             ) : null}
           </div>
         ) : null}
+      </section>
+      <section className="bottom-dock quick-dock" aria-labelledby={`${prefix}-actions`}>
+        <h2 id={`${prefix}-actions`} className="sr-only">Catat cepat</h2>
+        <div className="quick-actions">
+          {KIND_CHOICES.map((choice) => (
+            <button key={choice.kind} type="button" className={`quick-btn quick-${choice.kind}`} disabled={!capacity.intakeOpen} onClick={() => { onRecord(choice.kind); }}>
+              <KindIcon kind={choice.kind} />
+              <span>{choice.label}</span>
+            </button>
+          ))}
+        </div>
       </section>
       {dialog?.type === 'correct' && target !== undefined ? (
         <CorrectionDialog data={data} target={target} onClose={() => { setDialog(null); }} onCorrect={onCorrect} onSaved={saved} onReload={onReload} />
