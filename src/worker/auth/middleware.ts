@@ -1,0 +1,94 @@
+import type { Context, MiddlewareHandler, Next } from 'hono';
+import type { UserDto } from '../../shared/contracts';
+import { canPerform, isRole, type Permission, type Role } from '../../shared/rbac';
+import type { WorkerEnv } from '../env';
+import { errorJson } from '../lib/response';
+import { findSessionUser, readSessionCookie } from './session';
+
+export interface WorkerVars {
+  user: UserDto;
+  sessionId: string;
+  masjidId: string;
+  memberRole: Role;
+}
+
+export interface WorkerAppEnv {
+  Bindings: WorkerEnv;
+  Variables: WorkerVars;
+}
+
+async function authenticateContext(c: Context<WorkerAppEnv>): Promise<UserDto | null> {
+  const vars: Partial<WorkerVars> = c.var;
+  if (vars.user !== undefined) {
+    return vars.user;
+  }
+
+  const rawToken = readSessionCookie(c.req.header('cookie'));
+  if (rawToken === null) {
+    return null;
+  }
+
+  const resolved = await findSessionUser(c.env.DB, rawToken);
+  if (resolved === null) {
+    return null;
+  }
+
+  c.set('user', resolved.user);
+  c.set('sessionId', resolved.sessionId);
+  return resolved.user;
+}
+
+export async function requireUser(
+  c: Context<WorkerAppEnv>,
+  next: Next,
+): Promise<Response | undefined> {
+  const user = await authenticateContext(c);
+  if (user === null) {
+    return errorJson(c, 401, 'UNAUTHORIZED', 'Silakan masuk terlebih dahulu.');
+  }
+  await next();
+  return undefined;
+}
+
+interface MembershipRoleRow {
+  role: string;
+  status: string;
+}
+
+export function requireMasjidRole(permission: Permission): MiddlewareHandler<WorkerAppEnv> {
+  return async (c, next) => {
+    const user = await authenticateContext(c);
+    if (user === null) {
+      return errorJson(c, 401, 'UNAUTHORIZED', 'Silakan masuk terlebih dahulu.');
+    }
+
+    const masjidId = c.req.param('id')?.trim();
+    if (masjidId === undefined || masjidId.length === 0) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'ID masjid wajib diisi.');
+    }
+
+    const row = await c.env.DB.prepare(
+      'SELECT role, status FROM memberships WHERE masjid_id = ? AND user_id = ?',
+    )
+      .bind(masjidId, user.id)
+      .first<MembershipRoleRow>();
+
+    if (row?.status !== 'active' || !isRole(row.role)) {
+      return errorJson(c, 403, 'FORBIDDEN', 'Anda tidak memiliki akses ke masjid ini.');
+    }
+
+    if (!canPerform(row.role, permission)) {
+      return errorJson(
+        c,
+        403,
+        'FORBIDDEN',
+        'Peran Anda tidak diizinkan melakukan tindakan ini.',
+      );
+    }
+
+    c.set('masjidId', masjidId);
+    c.set('memberRole', row.role);
+    await next();
+    return;
+  };
+}

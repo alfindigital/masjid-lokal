@@ -1,0 +1,39 @@
+import { Hono } from 'hono';
+import type { WorkerVars } from './auth/middleware';
+import type { WorkerEnv } from './env';
+import { errorJson, okJson } from './lib/response';
+import { createAuthRoutes } from './routes/auth';
+import { createInviteRoutes, createMasjidRoutes } from './routes/masjids';
+
+export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
+  const app = new Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }>();
+
+  app.onError((_err, c) => {
+    if (c.req.path.startsWith('/api/')) {
+      return errorJson(
+        c,
+        500,
+        'INTERNAL_ERROR',
+        'Terjadi kesalahan internal pada server. Silakan coba lagi.',
+      );
+    }
+    return c.text('Internal Server Error', 500);
+  });
+
+  app.get('/api/health', (c) => okJson(c, { status: 'ready' }, 200));
+
+  app.route('/api/auth', createAuthRoutes());
+  app.route('/api/masjids', createMasjidRoutes());
+  app.route('/api/invites', createInviteRoutes());
+
+  app.all('/api/*', (c) => errorJson(c, 404, 'NOT_FOUND', 'Endpoint API tidak ditemukan.'));
+
+  app.all('*', async (c) => {
+    if (c.env.ASSETS !== undefined) {
+      return c.env.ASSETS.fetch(c.req.raw);
+    }
+    return c.text('Not Found', 404);
+  });
+
+  return app;
+}
