@@ -109,6 +109,10 @@
     font-size: 9.5pt;
   }
 
+  .print-receipt .print-summary {
+    width: 100%;
+  }
+
   .report-filters,
   .report-actions,
   .report-reset,

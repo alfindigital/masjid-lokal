@@ -1552,8 +1552,447 @@ input[type='file']::file-selector-button {
 
 @media (max-width: 350px) {
   .ledger-filters-grid,
-  .quick-submit-actions {
+  .quick-submit-actions,
+  .report-dock-primary,
+  .report-dock-secondary {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Task 10: Reports 3-Mode, Category SVG Chart, Receipt Modal & Masjid Hub ---- */
+
+.report-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-mode-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.report-mode-btn-active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgb(28 28 26 / 8%);
+}
+
+.report-period-head {
+  display: grid;
+  gap: 3px;
+}
+
+.report-summary-list {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.report-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.report-summary-row:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.report-summary-row dt {
+  color: var(--muted-text);
+  font-weight: 500;
+}
+
+.report-summary-row dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.report-summary-total {
+  padding-top: 9px;
+  border-top: 2px solid var(--border);
+}
+
+.report-summary-total dt {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.report-summary-total dd {
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.category-chart-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.category-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-section-label {
+  fill: var(--muted-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chart-cat-name {
+  fill: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.chart-cat-value {
+  fill: var(--muted-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-track {
+  fill: var(--surface-subtle);
+}
+
+.chart-bar-income {
+  fill: var(--primary);
+}
+
+.chart-bar-expense {
+  fill: var(--danger);
+}
+
+.report-cat-block {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.report-cat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.report-cat-total {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.report-line-item {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.report-line-item:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.report-dock {
+  border-radius: 22px;
+  display: grid;
+  gap: 5px;
+}
+
+.report-dock-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.report-dock-secondary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.report-sub-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.report-sub-btn .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* Receipt Preview inside Modal */
+
+.receipt-preview {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+
+.receipt-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.receipt-eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.receipt-ref-block {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.receipt-ref-code {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.receipt-dl div {
+  display: grid;
+  gap: 1px;
+}
+
+.receipt-dl dt {
+  font-size: 12px;
+  color: var(--muted-text);
+  font-weight: 600;
+}
+
+.receipt-dl dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.receipt-amount-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  display: grid;
+  gap: 4px;
+}
+
+.receipt-amount-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.receipt-terbilang {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+
+/* Masjid Hub & Sub-Pages */
+
+.hub-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hub-page-head > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.button-compact-primary {
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+.form-section-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--background);
+  display: grid;
+  gap: 10px;
+}
+
+.media-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.masjid-media-preview {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.masjid-qris-preview {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.media-preview-meta {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.team-member-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.team-member-row:first-child {
+  padding-top: 0;
+}
+
+.team-member-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.team-member-row .hub-row {
+  padding: 0;
+  border-bottom: none;
+}
+
+.team-member-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.team-role-select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.master-icon-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.master-cat-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.import-mapping-details {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--background);
+}
+
+.import-mapping-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--focus);
+  cursor: pointer;
+}
+
+.import-mapping-body {
+  padding-top: 10px;
+}
+
+.import-warning-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: grid;
+  gap: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .report-mode-btn:hover:not(:disabled),
+  .report-sub-btn:hover:not(:disabled) {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary);
   }
 }
 

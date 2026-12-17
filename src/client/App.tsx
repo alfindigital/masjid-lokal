@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
+  EntryDto,
   MasjidDto,
   MasjidMembershipSummaryDto,
   MeDto,
@@ -19,9 +20,12 @@ import { AcceptInvitePage } from './features/auth/AcceptInvitePage';
 import { AuthPage } from './features/auth/AuthPage';
 import { QuickEntryPage, type QuickEntryKind } from './features/ledger/QuickEntryPage';
 import { SummaryPage } from './features/ledger/SummaryPage';
+import { MasjidHubPage } from './features/masjid/MasjidHubPage';
 import { CreateMasjidPage } from './features/onboarding/CreateMasjidPage';
+import { ReceiptModal } from './features/reports/ReceiptModal';
+import { ReportsPage } from './features/reports/ReportsPage';
 import { StatusBanner } from './ui/StatusBanner';
-import { formatDate, formatRoleLabel, formatRupiah, formatTimeZoneLabel } from './ui/format';
+import { formatDate, formatRoleLabel, formatRupiah } from './ui/format';
 import {
   BrandMark,
   BuildingIcon,
@@ -301,6 +305,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('ringkasan');
   const [quickKind, setQuickKind] = useState<QuickEntryKind>('income');
   const [ledgerFlash, setLedgerFlash] = useState<string | null>(null);
+  const [receiptEntry, setReceiptEntry] = useState<EntryDto | null>(null);
   const [ledgerResult, setLedgerResult] = useState<LedgerLoadResult | null>(null);
   const [targetsResult, setTargetsResult] = useState<TargetsLoadResult | null>(null);
   const [ledgerReloadCount, setLedgerReloadCount] = useState(0);
@@ -396,6 +401,34 @@ export function App() {
     setTargetsResult(targetsState);
     if (ledgerState.status === 'ready') {
       setLedgerResult(ledgerState);
+      const freshMasjid = ledgerState.data.masjid;
+      setMe((prev) => {
+        if (prev === null) return prev;
+        const freshRole = ledgerState.data.role;
+        const needsUpdate = prev.memberships.some(
+          (item) =>
+            item.masjidId === freshMasjid.id &&
+            (item.name !== freshMasjid.name ||
+              item.slug !== freshMasjid.slug ||
+              item.city !== freshMasjid.city ||
+              item.role !== freshRole),
+        );
+        if (!needsUpdate) return prev;
+        return {
+          ...prev,
+          memberships: prev.memberships.map((item) =>
+            item.masjidId === freshMasjid.id
+              ? {
+                  ...item,
+                  name: freshMasjid.name,
+                  slug: freshMasjid.slug,
+                  city: freshMasjid.city,
+                  role: freshRole,
+                }
+              : item,
+          ),
+        };
+      });
       return ledgerState.data;
     }
     return null;
@@ -419,6 +452,7 @@ export function App() {
     setActiveTab('ringkasan');
     setQuickKind('income');
     setLedgerFlash(null);
+    setReceiptEntry(null);
     setLedgerResult(null);
     setTargetsResult(null);
     setAuthState('guest');
@@ -605,6 +639,7 @@ export function App() {
     setActiveMasjidId(nextId);
     setLastMasjidId(nextId);
     setLedgerFlash(null);
+    setReceiptEntry(null);
     setQuickKind('income');
     setActiveTab('ringkasan');
   }
@@ -667,9 +702,10 @@ export function App() {
 
         <div className="book-header-main">
           <div>
-            <h1>{activeMembership.name}</h1>
-            {effectiveTab === 'ringkasan' && activeMembership.city.length > 0 ? (
-              <p className="masjid-meta-line">{activeMembership.city}</p>
+            <h1>{ledger?.masjid.name ?? activeMembership.name}</h1>
+            {effectiveTab === 'ringkasan' &&
+            (ledger?.masjid.city ?? activeMembership.city).length > 0 ? (
+              <p className="masjid-meta-line">{ledger?.masjid.city ?? activeMembership.city}</p>
             ) : null}
           </div>
           <p className="balance">
@@ -713,6 +749,9 @@ export function App() {
               flashMessage={ledgerFlash}
               onQuickCreate={handleQuickCreate}
               onReloadLedger={reloadActiveWorkspace}
+              onOpenReceipt={(entry) => {
+                setReceiptEntry(entry);
+              }}
             />
           ) : activeLedgerState?.status === 'error' ? null : (
             <section className="panel" aria-label="Memuat ringkasan kas">
@@ -753,88 +792,57 @@ export function App() {
         ) : null}
 
         {effectiveTab === 'laporan' ? (
-          <section className="panel" aria-label="Slot laporan kas">
-            <h2>Laporan Kas Masjid</h2>
-            <p className="muted">
-              Mode Pekan Jumat, Per Kategori, Bulanan, dan Poster WA siap terpasang di tahap
-              berikutnya.
-            </p>
-          </section>
+          ledger !== null ? (
+            <ReportsPage
+              key={ledger.masjid.id}
+              ledger={ledger}
+              onOpenReceipt={(entry) => {
+                setReceiptEntry(entry);
+              }}
+            />
+          ) : (
+            <section className="panel" aria-label="Memuat laporan kas">
+              <h2>Laporan Kas Masjid</h2>
+              <p className="muted">
+                {activeLedgerState?.status === 'error'
+                  ? 'Data kas belum berhasil dimuat.'
+                  : 'Memuat data kas untuk laporan...'}
+              </p>
+            </section>
+          )
         ) : null}
 
         {effectiveTab === 'masjid' ? (
-          <div className="data-stack">
-            <section className="panel" aria-label="Informasi masjid aktif">
-              <h2>Profil Masjid Aktif</h2>
-              <ul className="hub-list">
-                <li className="hub-row">
-                  <div className="hub-row-main">
-                    <span className="hub-row-title">{activeMembership.name}</span>
-                    <span className="hub-row-sub">
-                      {activeMembership.city.length > 0 ? activeMembership.city : 'Kota belum diisi'}
-                      {ledger !== null ? ` - ${formatTimeZoneLabel(ledger.masjid.timeZone)}` : ''}
-                    </span>
-                  </div>
-                  <span className="role-pill">{formatRoleLabel(activeMembership.role)}</span>
-                </li>
-                <li className="hub-row">
-                  <div className="hub-row-main">
-                    <span className="hub-row-title">Halaman Publik Jamaah</span>
-                    <span className="hub-row-sub">/m/{activeMembership.slug}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="button-secondary button-compact"
-                    onClick={() => {
-                      navigatePath(`/m/${encodeURIComponent(activeMembership.slug)}`);
-                    }}
-                  >
-                    Lihat halaman publik
-                  </button>
-                </li>
-              </ul>
-            </section>
-
-            <section className="panel" aria-label="Kelola masjid dan akun">
-              <h2>Akun & Pengurus</h2>
-              <ul className="hub-list">
-                <li className="hub-row">
-                  <div className="hub-row-main">
-                    <span className="hub-row-title">{me.user.name}</span>
-                    <span className="hub-row-sub">{me.user.email}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="button-secondary button-compact"
-                    onClick={() => {
-                      void handleLogout();
-                    }}
-                  >
-                    Keluar
-                  </button>
-                </li>
-                <li className="hub-row">
-                  <div className="hub-row-main">
-                    <span className="hub-row-title">Tambah masjid baru</span>
-                    <span className="hub-row-sub">
-                      Kelola lebih dari satu masjid atau musala dari satu akun.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="button-secondary button-compact"
-                    onClick={() => {
-                      setCreatingMasjid(true);
-                    }}
-                  >
-                    + Buat masjid baru
-                  </button>
-                </li>
-              </ul>
-            </section>
-          </div>
+          <MasjidHubPage
+            key={activeMembership.masjidId}
+            me={me}
+            activeMembership={activeMembership}
+            ledger={ledger}
+            targets={activeTargets}
+            onReloadWorkspace={reloadActiveWorkspace}
+            onOpenPublicPage={(slug) => {
+              navigatePath(`/m/${encodeURIComponent(slug)}`);
+            }}
+            onCreateMasjid={() => {
+              setCreatingMasjid(true);
+            }}
+            onLogout={handleLogout}
+          />
         ) : null}
       </main>
+
+      {receiptEntry !== null && ledger !== null ? (
+        <ReceiptModal
+          masjid={ledger.masjid}
+          entry={receiptEntry}
+          funds={ledger.funds}
+          accounts={ledger.accounts}
+          categories={ledger.categories}
+          onClose={() => {
+            setReceiptEntry(null);
+          }}
+        />
+      ) : null}
 
       <nav className={canWriteLedger ? 'nav' : 'nav nav-3'} aria-label="Navigasi utama">
         <ul>
