@@ -24,11 +24,19 @@ import { StorageStatus } from '../features/status/StorageStatus';
 import { storageStatusView, type StorageIssue } from '../features/status/storage-status';
 import type { OfflineController } from '../offline/register';
 import { formatRupiah } from '../ui/format';
+import { BrandMark, DatabaseIcon, FileTextIcon, HomeIcon, PlusCircleIcon } from '../ui/icons';
 import type { Basis } from './application';
 import { nowIso } from './boundary';
 import type { DistributionMode } from './mode';
 import { useBook, type BookActions } from './useBook';
 import { ROUTES, routeHref, useRoute, type Route } from './useRoute';
+
+const ROUTE_ICON: Record<Route, () => ReactNode> = {
+  ringkasan: () => <HomeIcon />,
+  catat: () => <PlusCircleIcon />,
+  laporan: () => <FileTextIcon />,
+  data: () => <DatabaseIcon />,
+};
 
 const MODE_LABEL: Record<DistributionMode, string> = {
   portable: 'Mode portable',
@@ -175,13 +183,18 @@ function Workspace(props: WorkspaceProps) {
   return (
     <div className="layout">
       <header className="book-header">
-        <p className="brand">Masjid Lokal · {MODE_LABEL[mode]}</p>
+        <div className="book-header-top">
+          <div className="book-brand-row">
+            <BrandMark />
+            <p className="brand">Masjid Lokal · {MODE_LABEL[mode]}</p>
+          </div>
+          <p className="book-version-pill">Versi buku {data.revision}</p>
+        </div>
         <h1>{data.book.name}</h1>
         <p className="balance">
           <span className="balance-label">Saldo semua catatan</span>
           <span className="balance-value" data-testid="total-balance">{formatRupiah(balances(data).total)}</span>
         </p>
-        <p className="muted">Versi buku {data.revision}</p>
       </header>
       <div className="layout-banners">
         <MismatchBanner mode={mode} mismatch={mismatch} />
@@ -191,13 +204,25 @@ function Workspace(props: WorkspaceProps) {
         <RestoreNotice notice={notice} onDismiss={onDismissNotice} />
       </div>
       <nav className="nav" aria-label="Menu utama">
-        <ul>
-          {ROUTES.map((item) => (
-            <li key={item.route}>
-              <a href={routeHref(item.route)} aria-current={item.route === route ? 'page' : undefined}>{item.label}</a>
-            </li>
-          ))}
-        </ul>
+        <div className="nav-inner">
+          <div className="nav-brand" aria-hidden="true">
+            <BrandMark />
+            <div>
+              <p className="nav-brand-name">Masjid Lokal</p>
+              <p className="nav-brand-mode">Buku kas lokal</p>
+            </div>
+          </div>
+          <ul>
+            {ROUTES.map((item) => (
+              <li key={item.route}>
+                <a href={routeHref(item.route)} aria-current={item.route === route ? 'page' : undefined}>
+                  {ROUTE_ICON[item.route]()}
+                  <span>{item.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </nav>
       <main className="content">{pages[route]()}</main>
     </div>
@@ -249,8 +274,11 @@ function AppBody({ mode, mismatch, repository, offline, editorDirty }: AppProps 
   return (
     <main className="shell">
       <header className="shell-header">
-        <h1>Masjid Lokal</h1>
-        <p className="mode-label">{MODE_LABEL[mode]}</p>
+        <BrandMark />
+        <div className="shell-title-group">
+          <h1>Masjid Lokal</h1>
+          <p className="mode-label">{MODE_LABEL[mode]}</p>
+        </div>
       </header>
       <MismatchBanner mode={mode} mismatch={mismatch} />
       {portable ? <p className="banner banner-warning" data-testid="portable-banner">Perubahan ada di sesi ini. Simpan cadangan sebelum menutup.</p> : null}

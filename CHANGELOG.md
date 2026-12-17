@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-17 — Redesain UI berbasis referensi Mobbin
+
+- Redesain tampilan menyeluruh tanpa mengubah kontrak data/storage/keamanan dan tanpa aset/font eksternal (referensi pola layout Mobbin: Mercury, N26, Monzo, YNAB, GoPay, QuickBooks, Revolut Business):
+  - **Shell & Navigasi:** sidebar kiri penuh berikon pada desktop (`≥768px`, sticky), tab bar bawah berikon + pill aktif pada mobile (`<768px`), serta layar onboarding terpusat dengan emblem `BrandMark` inline SVG (`src/ui/icons.tsx`).
+  - **Ringkasan:** kartu saldo hero emerald (`header.book-header`) dengan badge versi buku, strip status penyimpanan/cadangan menyatu dengan tombol pill `Simpan cadangan`, aksi cepat 3 kolom berikon (`Uang masuk`, `Uang keluar`, `Pindahkan dana`), kartu pecahan **Akun** & **Dana** sejajar tabular, serta baris transaksi bergaya aplikasi perbankan dengan ikon bulat berwarna & tombol `Koreksi` ringkas.
+  - **Catat & Laporan:** kontrol pilihan jenis catatan tersegmentasi tetap berbasis radio aksesibel + input nominal menonjol; lembar **Laporan Jumat** terstruktur dengan sorotan baris **Saldo akhir** dan tombol aksi berikon.
+  - **Token & Spesifikasi:** pembaruan token warna hangat + elevasi halus di `src/ui/tokens.css`, `src/ui/global.css`, dan `specs/DESIGN_SPEC.md` (16/16 tes kontras WCAG AA lolos, 1.560 unit/integration test lolos, 105/105 E2E Chrome lolos termasuk 360px & zoom 200%).
+
 ## 2026-12-17 — Kandidat rilis v0.1.0
 
 - Naikkan versi aplikasi dari `0.0.0` ke `0.1.0` (`package.json` dan `src/app/version.ts`).

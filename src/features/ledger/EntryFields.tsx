@@ -1,5 +1,6 @@
 import type { Dataset, Master } from '../../domain/model';
 import { SelectField, TextField, type Option, type SummaryItem } from '../../ui/fields';
+import { ArrowDownLeftIcon, ArrowLeftRightIcon, ArrowUpRightIcon } from '../../ui/icons';
 import type { DraftField, EntryChoice, EntryDraft, FieldErrors } from './entry-draft';
 
 // Fields of one income/expense/transfer, shared by the entry form and the
@@ -39,23 +40,34 @@ export function summaryItems(prefix: string, kind: EntryChoice, errors: FieldErr
 
 interface KindChoiceProps { prefix: string; legend: string; kind: EntryChoice; onChange: (kind: EntryChoice) => void }
 
+function ChoiceIcon({ kind }: { kind: EntryChoice }) {
+  if (kind === 'income') return <ArrowDownLeftIcon />;
+  if (kind === 'expense') return <ArrowUpRightIcon />;
+  return <ArrowLeftRightIcon />;
+}
+
 export function KindChoice({ prefix, legend, kind, onChange }: KindChoiceProps) {
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
-      {KIND_CHOICES.map((choice) => (
-        <div className="choice-item" key={choice.kind}>
-          <input
-            id={`${prefix}-kind-${choice.kind}`}
-            type="radio"
-            name={`${prefix}-kind`}
-            value={choice.kind}
-            checked={kind === choice.kind}
-            onChange={() => { onChange(choice.kind); }}
-          />
-          <label htmlFor={`${prefix}-kind-${choice.kind}`}>{choice.label}</label>
-        </div>
-      ))}
+      <div className="choice-track">
+        {KIND_CHOICES.map((choice) => (
+          <div className={`choice-item choice-${choice.kind}`} key={choice.kind}>
+            <input
+              id={`${prefix}-kind-${choice.kind}`}
+              type="radio"
+              name={`${prefix}-kind`}
+              value={choice.kind}
+              checked={kind === choice.kind}
+              onChange={() => { onChange(choice.kind); }}
+            />
+            <label htmlFor={`${prefix}-kind-${choice.kind}`}>
+              <ChoiceIcon kind={choice.kind} />
+              <span>{choice.label}</span>
+            </label>
+          </div>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -81,8 +93,10 @@ export function EntryFields({ prefix, data, draft, errors, onChange }: EntryFiel
     <>
       <TextField id={id('date')} label={FIELD_LABELS.date} type="date" value={draft.date} required error={errors.date}
         onChange={(date) => { onChange({ date }); }} />
-      <TextField id={id('amount')} label={FIELD_LABELS.amount} inputMode="numeric" value={draft.amount} required error={errors.amount}
-        hint="Rupiah tanpa koma, contoh 200000 atau 200.000." onChange={(amount) => { onChange({ amount }); }} />
+      <div className="field-amount">
+        <TextField id={id('amount')} label={FIELD_LABELS.amount} inputMode="numeric" value={draft.amount} required error={errors.amount}
+          hint="Rupiah tanpa koma, contoh 200000 atau 200.000." onChange={(amount) => { onChange({ amount }); }} />
+      </div>
       <div className="field-row">
         {select('fundId', funds)}
         {select('accountId', accounts)}

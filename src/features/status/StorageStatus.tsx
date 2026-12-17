@@ -34,17 +34,23 @@ export function StorageStatus({ view, onReload, onDiscard }: StorageStatusProps)
   const { storage, backup, issue, note, loadNote, portable } = view;
   return (
     <section className="storage-status" aria-label="Status penyimpanan dan cadangan">
-      <div role="status" className="status-stack">
-        <p className={`banner banner-${storage.tone}`} data-testid={portable === null ? 'storage-line' : 'portable-banner'}>{storage.text}</p>
-        <p className={`banner banner-${backup.tone}`} data-testid="backup-reminder">{backup.text}</p>
-        {note === null ? null : <p className="banner banner-warning" data-testid="backup-persist-note">{note}</p>}
-        {loadNote === null ? null : <p className="banner banner-warning" data-testid="backup-load-note">{loadNote}</p>}
+      <div className="storage-bar">
+        <div role="status" className="status-stack">
+          <p className={`banner banner-${storage.tone}`} data-testid={portable === null ? 'storage-line' : 'portable-banner'}>{storage.text}</p>
+          <p className={`banner banner-${backup.tone}`} data-testid="backup-reminder">{backup.text}</p>
+          {note === null ? null : <p className="banner banner-warning" data-testid="backup-persist-note">{note}</p>}
+          {loadNote === null ? null : <p className="banner banner-warning" data-testid="backup-load-note">{loadNote}</p>}
+        </div>
+        {backup.tone !== 'success' || portable?.canDiscard === true ? (
+          <div className="storage-actions">
+            {backup.tone === 'success' ? null : <a className="action-link action-pill" href={routeHref('data')}>Simpan cadangan</a>}
+            {portable?.canDiscard === true ? (
+              <button type="button" className="button-secondary" onClick={() => { setConfirming(true); }}>Buang perubahan</button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {issue === null ? null : <IssueAlert issue={issue} onReload={onReload} />}
-      {backup.tone === 'success' ? null : <a className="action-link" href={routeHref('data')}>Simpan cadangan</a>}
-      {portable?.canDiscard === true ? (
-        <button type="button" className="button-secondary" onClick={() => { setConfirming(true); }}>Buang perubahan</button>
-      ) : null}
       {confirming ? (
         <ConfirmDialog title="Buang perubahan sesi ini?" confirmLabel="Ya, buang perubahan" destructive
           onCancel={() => { setConfirming(false); }}

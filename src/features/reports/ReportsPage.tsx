@@ -5,6 +5,7 @@ import { writeClipboard } from '../../ui/clipboard';
 import { startDownload } from '../../ui/download';
 import { SelectField, TextField, type Option } from '../../ui/fields';
 import { formatDate, formatRupiah } from '../../ui/format';
+import { ArrowDownLeftIcon, ArrowLeftRightIcon, ArrowUpRightIcon, CopyIcon, DownloadIcon, FlagIcon, PrinterIcon, RotateCcwIcon } from '../../ui/icons';
 import { Modal } from '../../ui/Modal';
 import { StatusBanner, type StatusTone } from '../../ui/StatusBanner';
 import { masterName } from '../ledger/ledger-view';
@@ -30,17 +31,41 @@ function masterOptions(list: Dataset['funds'], all: string): Option[] {
   return [{ value: '', label: all }, ...list.map((item) => ({ value: item.id, label: masterName(list, item.id) }))];
 }
 
+function ReportLineIcon({ kind }: { kind: ReportLine['kind'] }) {
+  if (kind === 'income') return <ArrowDownLeftIcon />;
+  if (kind === 'expense') return <ArrowUpRightIcon />;
+  if (kind === 'transfer') return <ArrowLeftRightIcon />;
+  if (kind === 'opening') return <FlagIcon />;
+  return <RotateCcwIcon />;
+}
+
+function reportAmountTone(line: ReportLine): string {
+  if (line.kind === 'income') return ' entry-amount-income';
+  if (line.kind === 'expense') return ' entry-amount-expense';
+  return '';
+}
+
 function LineItem({ line }: { line: ReportLine }) {
   return (
     <li className="entry">
-      <div className="entry-head">
-        <span className="entry-date">{formatDate(line.date)}</span>
-        <span className="entry-kind">{lineLabel(line)}</span>
-        {line.category === '' ? null : <span>{line.category}</span>}
+      <span className={`entry-icon entry-icon-${line.kind}`} aria-hidden="true">
+        <ReportLineIcon kind={line.kind} />
+      </span>
+      <div className="entry-main">
+        <div className="entry-top">
+          <div className="entry-head">
+            <span className="entry-kind">{lineLabel(line)}</span>
+            {line.category === '' ? null : <span className="entry-category">{line.category}</span>}
+          </div>
+          <p className={`entry-amount${reportAmountTone(line)}`}>{lineAmountText(line)}</p>
+        </div>
+        <p className="entry-cells">
+          <span className="entry-date">{formatDate(line.date)}</span>
+          {' · '}
+          {`${line.fund} / ${line.account}`}
+        </p>
+        {line.publicNote === '' ? null : <p className="entry-note">Keterangan: {line.publicNote}</p>}
       </div>
-      <p className="entry-amount">{lineAmountText(line)}</p>
-      <p className="entry-cells">{`${line.fund} / ${line.account}`}</p>
-      {line.publicNote === '' ? null : <p>Keterangan: {line.publicNote}</p>}
     </li>
   );
 }
@@ -129,8 +154,10 @@ export function ReportsPage({ data }: ReportsPageProps) {
 
   return (
     <section className="panel report" aria-labelledby={`${prefix}-title`}>
-      <h2 id={`${prefix}-title`}>Laporan Jumat</h2>
-      <p className="report-proposal">{proposalLabel(selection, proposal)}</p>
+      <div className="report-proposal-row">
+        <h2 id={`${prefix}-title`}>Laporan Jumat</h2>
+        <p className="report-proposal">{proposalLabel(selection, proposal)}</p>
+      </div>
       <div className="filters report-filters">
         <TextField id={`${prefix}-from`} label="Dari tanggal" type="date" value={selection.from} onChange={(value) => { update('from', value); }} />
         <TextField id={`${prefix}-to`} label="Sampai tanggal" type="date" value={selection.to} onChange={(value) => { update('to', value); }} />
@@ -146,9 +173,11 @@ export function ReportsPage({ data }: ReportsPageProps) {
         </button>
       )}
       {report.ok ? (
-        <>
-          <h3 className="report-period">{`Periode: ${periodLabel(report.value.period)}`}</h3>
-          <p className="muted">{`Dana: ${report.value.fundLabel} | Akun: ${report.value.accountLabel}`}</p>
+        <div className="report-statement">
+          <div className="report-statement-head">
+            <h3 className="report-period">{`Periode: ${periodLabel(report.value.period)}`}</h3>
+            <p className="muted">{`Dana: ${report.value.fundLabel} | Akun: ${report.value.accountLabel}`}</p>
+          </div>
           <dl className="report-summary" aria-label="Ringkasan laporan">
             {SUMMARY_FIELDS.map((field) => (
               <div key={field.key} className={field.key === 'closingBalance' ? 'report-total' : undefined}>
@@ -166,7 +195,7 @@ export function ReportsPage({ data }: ReportsPageProps) {
           )}
           {correctedLabel(report.value) === null ? null : <p className="muted">{correctedLabel(report.value)}</p>}
           <p className="muted">{versionLabel(report.value, {})}</p>
-        </>
+        </div>
       ) : (
         <div role="alert" className="form-alert">
           <p className="form-alert-title">{report.error.message}</p>
@@ -180,9 +209,18 @@ export function ReportsPage({ data }: ReportsPageProps) {
           onChange={(value) => { setDelimiter(value === ',' ? ',' : ';'); }} />
       </div>
       <div className="actions report-actions">
-        <button type="button" className="button-primary" disabled={!report.ok} onClick={() => { void copy(); }}>Salin teks</button>
-        <button type="button" className="button-secondary" disabled={!report.ok} onClick={downloadCsv}>Unduh CSV</button>
-        <button type="button" className="button-secondary" disabled={!report.ok} onClick={print} aria-describedby={`${prefix}-print-hint`}>Cetak / Simpan PDF</button>
+        <button type="button" className="button-primary" disabled={!report.ok} onClick={() => { void copy(); }}>
+          <CopyIcon />
+          <span>Salin teks</span>
+        </button>
+        <button type="button" className="button-secondary" disabled={!report.ok} onClick={downloadCsv}>
+          <DownloadIcon />
+          <span>Unduh CSV</span>
+        </button>
+        <button type="button" className="button-secondary" disabled={!report.ok} onClick={print} aria-describedby={`${prefix}-print-hint`}>
+          <PrinterIcon />
+          <span>Cetak / Simpan PDF</span>
+        </button>
       </div>
       <p id={`${prefix}-print-hint`} className="field-hint">
         Cetak membuka dialog cetak browser; untuk PDF pilih &quot;Simpan sebagai PDF&quot; di dialog itu. Catatan internal dan alasan tidak ikut dicetak atau disalin.

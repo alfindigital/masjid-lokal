@@ -6,25 +6,25 @@ Proposal 0.2, 2026-10-23; belum mockup atau hasil audit aksesibilitas.
 
 Pengurus fokus pada mencatat dan menghasilkan laporan. Tidak ada landing marketing di antara membuka aplikasi dan buku. Bahasa Indonesia sederhana: Dana, Akun kas/bank, Uang masuk, Uang keluar, Pindahkan dana, Laporan Jumat, Simpan cadangan, Pulihkan. Kata teknis IndexedDB/revision hanya di diagnostik; layar utama memakai "versi buku" bila perlu.
 
-UI React + CSS variables, semantic native form/dialog; system font tanpa download font. Hindari ornamen kubah, grafik berlebihan, dark mode dan animasi halaman pada MVP. Nama masjid, saldo, aksi catat dan status cadangan menjadi hierarki utama.
+UI React + CSS variables, semantic native form/dialog; system font tanpa download font; ikon SVG inline dekoratif (`aria-hidden="true"`) tanpa aset eksternal. Hindari ornamen kubah, grafik berlebihan, dark mode dan animasi halaman pada MVP. Nama masjid, saldo dalam kartu hero, aksi catat cepat dan status cadangan menjadi hierarki utama.
 
 ## 2. Token proposal
 
 | Token | Nilai | Fungsi |
 |---|---|---|
-| --background | #F7F8FA | Latar |
-| --surface | #FFFFFF | Panel |
-| --text | #17202A | Teks utama |
-| --muted-text | #52606D | Teks pendukung |
-| --primary | #145A45 | Aksi utama |
-| --on-primary | #FFFFFF | Teks tombol |
-| --border | #CBD2D9 | Batas panel dekoratif (1,53:1 — tidak dipakai untuk kontrol) |
-| --control-border | #7B8794 | Batas input/kontrol (v0.3, diukur T09: 3,66:1 pada surface, 3,45:1 pada background; memenuhi 3:1) |
-| --danger | #A61B1B | Error/koreksi |
-| --warning-text | #784B00 | Peringatan pada #FFF4CE |
-| --focus | #005FCC | Focus ring |
+| --background | #F4F6F4 | Latar kanvas |
+| --surface | #FFFFFF | Kartu/panel |
+| --text | #111827 | Teks utama |
+| --muted-text | #4B5563 | Teks pendukung |
+| --primary | #145A45 | Aksi utama & kartu saldo hero |
+| --on-primary | #FFFFFF | Teks tombol / kartu hero |
+| --border | #DCE2DE | Batas panel dekoratif (<3:1 — tidak dipakai untuk kontrol form) |
+| --control-border | #76808A | Batas input/kontrol (≥3:1 pada surface & background; diukur otomatis di `tests/unit/contrast.test.ts`) |
+| --danger | #B42318 | Error/koreksi/uang keluar |
+| --warning-text | #784B00 | Peringatan pada #FEF3C7 |
+| --focus | #0F56B3 | Focus ring & tautan |
 
-Body 18px/1.5; label 16px/1.4; caption minimum 14px/1.5; heading 28px/1.25. Saldo 32px tabular numerals. Spacing 4/8/12/16/24/32px; radius input 6px/panel 10px; focus ring 3px offset 2px. Bayangan hanya dialog. Kontras wajib diukur sebelum menerima token final.
+Body 16px/1.5; label 14px/1.4; caption minimum 13px/1.45; heading 26px/1.22. Saldo hero 34–38px tabular numerals. Spacing 4/8/12/16/24/32px; radius input 10px/panel 16px; focus ring 3px offset 2px. Elevasi bayangan halus untuk kartu/hero/navigasi bawah dan bayangan tegas untuk dialog. Kontras wajib lulus `tests/unit/contrast.test.ts` sebelum menerima perubahan token.
 
 ## 3. Navigasi dan komponen
 

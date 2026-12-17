@@ -4,6 +4,7 @@ import type { Result } from '../../domain/errors';
 import type { AdjustOpeningInput, CorrectInput, Dataset, Id } from '../../domain/model';
 import { SelectField, TextField, type Option } from '../../ui/fields';
 import { formatDate, formatRupiah, formatSignedRupiah } from '../../ui/format';
+import { ArrowDownLeftIcon, ArrowLeftRightIcon, ArrowUpRightIcon, FlagIcon, LayersIcon, RotateCcwIcon, WalletIcon } from '../../ui/icons';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { CorrectionDialog } from './CorrectionDialog';
 import type { EntryChoice } from './entry-draft';
@@ -42,28 +43,59 @@ function focusEntry(id: Id): void {
   document.getElementById(`entry-${id}`)?.focus();
 }
 
+function KindIcon({ kind }: { kind: LedgerRow['kind'] }) {
+  if (kind === 'income') return <ArrowDownLeftIcon />;
+  if (kind === 'expense') return <ArrowUpRightIcon />;
+  if (kind === 'transfer') return <ArrowLeftRightIcon />;
+  if (kind === 'opening') return <FlagIcon />;
+  return <RotateCcwIcon />;
+}
+
+function amountTone(row: LedgerRow): string {
+  if (row.status === 'corrected') return '';
+  if (row.kind === 'income') return ' entry-amount-income';
+  if (row.kind === 'expense') return ' entry-amount-expense';
+  return '';
+}
+
 function EntryItem({ row, onDialog, onPair }: { row: LedgerRow; onDialog: (dialog: Dialog) => void; onPair: (id: Id) => void }) {
   const badge = BADGE[row.status];
   const pairLabel = PAIR_LABEL[row.status];
   return (
     <li id={`entry-${row.id}`} tabIndex={-1} className={`entry entry-${row.status}`}>
-      <div className="entry-head">
-        <span className="entry-date">{formatDate(row.date)}</span>
-        <span className="entry-kind">{KIND_LABEL[row.kind]}</span>
-        {row.category === '' ? null : <span>{row.category}</span>}
-        {badge === undefined ? null : <span className="badge">{badge}</span>}
-      </div>
-      <p className="entry-amount">{amountText(row)}</p>
-      <p className="entry-cells">{row.cells}</p>
-      {row.publicNote === '' ? null : <p>Keterangan: {row.publicNote}</p>}
-      {row.privateNote === '' ? null : <p className="muted">Catatan internal: {row.privateNote}</p>}
-      {row.reason === null ? null : <p className="muted">Alasan: {row.reason}</p>}
-      <div className="entry-actions">
-        {row.pairId === null || pairLabel === undefined ? null : (
-          <button type="button" className="link-button" onClick={() => { if (row.pairId !== null) onPair(row.pairId); }}>{pairLabel}</button>
-        )}
-        {row.correctable ? <button type="button" className="button-secondary" onClick={() => { onDialog({ type: 'correct', id: row.id }); }}>Koreksi</button> : null}
-        {row.openingAdjustable ? <button type="button" className="button-secondary" onClick={() => { onDialog({ type: 'opening', id: row.id }); }}>Koreksi saldo awal</button> : null}
+      <span className={`entry-icon entry-icon-${row.kind}`} aria-hidden="true">
+        <KindIcon kind={row.kind} />
+      </span>
+      <div className="entry-main">
+        <div className="entry-top">
+          <div className="entry-head">
+            <span className="entry-kind">{KIND_LABEL[row.kind]}</span>
+            {row.category === '' ? null : <span className="entry-category">{row.category}</span>}
+            {badge === undefined ? null : <span className="badge">{badge}</span>}
+          </div>
+          <p className={`entry-amount${amountTone(row)}`}>{amountText(row)}</p>
+        </div>
+        <div className="entry-bottom">
+          <div className="entry-meta">
+            <p className="entry-cells">
+              <span className="entry-date">{formatDate(row.date)}</span>
+              {' · '}
+              {row.cells}
+            </p>
+            {row.publicNote === '' ? null : <p className="entry-note">Keterangan: {row.publicNote}</p>}
+            {row.privateNote === '' ? null : <p className="muted">Catatan internal: {row.privateNote}</p>}
+            {row.reason === null ? null : <p className="muted">Alasan: {row.reason}</p>}
+          </div>
+          {(row.pairId !== null && pairLabel !== undefined) || row.correctable || row.openingAdjustable ? (
+            <div className="entry-actions">
+              {row.pairId === null || pairLabel === undefined ? null : (
+                <button type="button" className="link-button" onClick={() => { if (row.pairId !== null) onPair(row.pairId); }}>{pairLabel}</button>
+              )}
+              {row.correctable ? <button type="button" className="button-secondary" onClick={() => { onDialog({ type: 'correct', id: row.id }); }}>Koreksi</button> : null}
+              {row.openingAdjustable ? <button type="button" className="button-secondary" onClick={() => { onDialog({ type: 'opening', id: row.id }); }}>Koreksi saldo awal</button> : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </li>
   );
@@ -116,14 +148,17 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
 
   return (
     <>
-      <section className="panel" aria-labelledby={`${prefix}-actions`}>
+      <section className="panel quick-actions-panel" aria-labelledby={`${prefix}-actions`}>
         <h2 id={`${prefix}-actions`}>Catat cepat</h2>
         <StatusBanner message={status} />
         {capacity.message === null ? null : <p className="banner banner-warning">{capacity.message}</p>}
-        <div className="actions">
+        <div className="quick-actions">
           {KIND_CHOICES.map((choice) => (
-            <button key={choice.kind} type="button" className="button-primary" disabled={!capacity.intakeOpen} onClick={() => { onRecord(choice.kind); }}>
-              {choice.label}
+            <button key={choice.kind} type="button" className={`quick-btn quick-${choice.kind}`} disabled={!capacity.intakeOpen} onClick={() => { onRecord(choice.kind); }}>
+              <span className="quick-icon" aria-hidden="true">
+                <KindIcon kind={choice.kind} />
+              </span>
+              <span>{choice.label}</span>
             </button>
           ))}
         </div>
@@ -131,8 +166,28 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
       <section className="panel" aria-labelledby={`${prefix}-balances`}>
         <h2 id={`${prefix}-balances`}>Saldo per akun dan dana</h2>
         <div className="balance-groups">
-          <ul aria-label="Saldo per akun">{view.accounts.map((line) => <li key={line.id}>{`${masterName(data.accounts, line.id)}: ${formatRupiah(line.amount)}`}</li>)}</ul>
-          <ul aria-label="Saldo per dana">{view.funds.map((line) => <li key={line.id}>{`${masterName(data.funds, line.id)}: ${formatRupiah(line.amount)}`}</li>)}</ul>
+          <div className="balance-group-card">
+            <h3 className="balance-group-title"><WalletIcon /> Akun</h3>
+            <ul aria-label="Saldo per akun">
+              {view.accounts.map((line) => (
+                <li key={line.id} className="balance-item">
+                  <span className="balance-item-name">{masterName(data.accounts, line.id)}<span className="sr-only">: </span></span>
+                  <span className="amount balance-item-amount">{formatRupiah(line.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="balance-group-card">
+            <h3 className="balance-group-title"><LayersIcon /> Dana</h3>
+            <ul aria-label="Saldo per dana">
+              {view.funds.map((line) => (
+                <li key={line.id} className="balance-item">
+                  <span className="balance-item-name">{masterName(data.funds, line.id)}<span className="sr-only">: </span></span>
+                  <span className="amount balance-item-amount">{formatRupiah(line.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
       <section className="panel" aria-labelledby={`${prefix}-ledger`}>
