@@ -66,9 +66,11 @@ export function MasterSection({ collection, title, items, onAdd, onArchive, onSt
       <ul aria-label={`Daftar ${noun}`} className="masters">
         {items.map((item) => (
           <li key={item.id}>
-            <span>{item.name}</span>
-            {kindLabel(item) === null ? null : <span className="muted"> · {kindLabel(item)}</span>}
-            <span className="muted"> · {item.archived ? 'Diarsipkan' : 'Aktif'}</span>
+            <span className="master-meta">
+              <span className="master-name">{item.name}</span>
+              {kindLabel(item) === null ? null : <span className="muted"> · {kindLabel(item)}</span>}
+              <span className="muted"> · {item.archived ? 'Diarsipkan' : 'Aktif'}</span>
+            </span>
             {item.archived ? null : (
               <button type="button" className="button-secondary" aria-label={`Arsipkan ${noun} ${item.name}`} onClick={() => { onArchive(item); }}>
                 Arsipkan

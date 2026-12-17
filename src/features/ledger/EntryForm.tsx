@@ -112,7 +112,7 @@ export function EntryForm({ data, state, onState, onPost, onReload }: EntryFormP
   ];
 
   return (
-    <section className="panel" aria-labelledby={`${prefix}-heading`}>
+    <section className="panel entry-page" aria-labelledby={`${prefix}-heading`}>
       <h2 id={`${prefix}-heading`}>Catat</h2>
       <StatusBanner message={status} />
       {capacity.message === null ? null : <p className="banner banner-warning" id={`${prefix}-capacity`}>{capacity.message}</p>}

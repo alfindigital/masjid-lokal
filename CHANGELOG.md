@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-17 — Rombak struktural tampilan Open-Canvas Forest & Stone (v0.5)
+
+- Perombakan tata letak dan hierarki visual penuh tanpa mengubah kontrak data/storage/keamanan dan tetap 0 aset/font eksternal, mengacu pola Mobbin (Wise, Mercury, Monzo, N26, Origin, Monarch, Revolut Business, QuickBooks) dan audit `impeccable`/`antislop`/`ui-motion`:
+  - **Kanvas & Permukaan (`src/ui/tokens.css`, `src/ui/global.css`, `index.html`, `public/manifest.webmanifest`):** pembalikan kanvas ke putih murni (`#ffffff`) dengan ubin batu lembut (`#f4f6f4`) dan tinta forest-charcoal (`#0e1f1a`); menghapus kotak berlapis tiga dan *ghost card* (bayangan hanya pada modal mengambang & bilah tab bawah mobile), serta menambahkan dasar sentuh native mobile (`viewport-fit=cover`, `overscroll-behavior-y: none`, hover terpagar `@media (hover: hover)`, input 16px pada pointer sentuh).
+  - **Onboarding Split-Screen (`src/app/App.tsx`):** panel editorial forest gelap di kiri (desktop `≥900px`) dengan daftar nilai inti bercentang dan formulir buat buku/pulihkan di kanan.
+  - **Ringkasan & Subhalaman (`src/app/App.tsx`, `src/features/ledger/LedgerPage.tsx`, `src/features/status/StorageStatus.tsx`):** angka saldo besar langsung di kanvas putih + aksi cepat pill bergaya Wise + strip peringatan cadangan amber bertombol pill gelap kontras tinggi; pada tab `Catat`, `Laporan`, dan `Data`, header mengerucut menjadi 1 baris ringkas tanpa logo ganda di desktop, dan pindah tab otomatis kembali ke puncak halaman.
+  - **Workbench Tab Data & Keterbacaan (`src/app/App.tsx`, `src/features/book/MasterSection.tsx`, `src/features/ledger/EntryForm.tsx`):** tata letak 2 kolom seimbang di desktop (`≥1080px`: Cadangan/Pulihkan/Riwayat/Impor/Kosongkan di kiri; Dana/Akun/Kategori/Saldo awal di kanan), baris master antikerut pada layar sempit, radio jenis catatan aksesibel langsung, dan dropdown pemisah CSV proporsional.
+  - **Verifikasi:** `impeccable detect` 0 temuan, 16/16 tes kontras WCAG AA, 1.560/1.560 unit/integration test, `verify:artifacts` exit 0 (`masjid-lokal-offline.html` 475.750 byte), dan 105/105 E2E Windows Chrome 159 lolos (0 overflow pada 360px/390px/1280px & zoom 200%).
+
 ## 2026-12-17 — Redesain UI berbasis referensi Mobbin
 
 - Redesain tampilan menyeluruh tanpa mengubah kontrak data/storage/keamanan dan tanpa aset/font eksternal (referensi pola layout Mobbin: Mercury, N26, Monzo, YNAB, GoPay, QuickBooks, Revolut Business):

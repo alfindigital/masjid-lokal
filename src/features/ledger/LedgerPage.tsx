@@ -148,22 +148,20 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
 
   return (
     <>
-      <section className="panel quick-actions-panel" aria-labelledby={`${prefix}-actions`}>
-        <h2 id={`${prefix}-actions`}>Catat cepat</h2>
+      <section className="home-section" aria-labelledby={`${prefix}-actions`}>
+        <h2 id={`${prefix}-actions`} className="sr-only">Catat cepat</h2>
         <StatusBanner message={status} />
         {capacity.message === null ? null : <p className="banner banner-warning">{capacity.message}</p>}
         <div className="quick-actions">
           {KIND_CHOICES.map((choice) => (
             <button key={choice.kind} type="button" className={`quick-btn quick-${choice.kind}`} disabled={!capacity.intakeOpen} onClick={() => { onRecord(choice.kind); }}>
-              <span className="quick-icon" aria-hidden="true">
-                <KindIcon kind={choice.kind} />
-              </span>
+              <KindIcon kind={choice.kind} />
               <span>{choice.label}</span>
             </button>
           ))}
         </div>
       </section>
-      <section className="panel" aria-labelledby={`${prefix}-balances`}>
+      <section className="home-section" aria-labelledby={`${prefix}-balances`}>
         <h2 id={`${prefix}-balances`}>Saldo per akun dan dana</h2>
         <div className="balance-groups">
           <div className="balance-group-card">
@@ -190,7 +188,7 @@ export function LedgerPage({ data, onRecord, onCorrect, onAdjust, onReload }: Le
           </div>
         </div>
       </section>
-      <section className="panel" aria-labelledby={`${prefix}-ledger`}>
+      <section className="home-section" aria-labelledby={`${prefix}-ledger`}>
         <h2 id={`${prefix}-ledger`}>Daftar catatan</h2>
         <div className="filters">
           <TextField id={`${prefix}-from`} label="Dari tanggal" type="date" value={filter.from ?? ''} onChange={(value) => { setFilterValue('from', value); }} />

@@ -37,18 +37,20 @@ export function StorageStatus({ view, onReload, onDiscard }: StorageStatusProps)
       <div className="storage-bar">
         <div role="status" className="status-stack">
           <p className={`banner banner-${storage.tone}`} data-testid={portable === null ? 'storage-line' : 'portable-banner'}>{storage.text}</p>
-          <p className={`banner banner-${backup.tone}`} data-testid="backup-reminder">{backup.text}</p>
+          <div className={`storage-callout storage-callout-${backup.tone}`}>
+            <p className={`banner banner-${backup.tone}`} data-testid="backup-reminder">{backup.text}</p>
+            {backup.tone !== 'success' || portable?.canDiscard === true ? (
+              <div className="storage-actions">
+                {backup.tone === 'success' ? null : <a className="action-link action-pill" href={routeHref('data')}>Simpan cadangan</a>}
+                {portable?.canDiscard === true ? (
+                  <button type="button" className="button-secondary" onClick={() => { setConfirming(true); }}>Buang perubahan</button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
           {note === null ? null : <p className="banner banner-warning" data-testid="backup-persist-note">{note}</p>}
           {loadNote === null ? null : <p className="banner banner-warning" data-testid="backup-load-note">{loadNote}</p>}
         </div>
-        {backup.tone !== 'success' || portable?.canDiscard === true ? (
-          <div className="storage-actions">
-            {backup.tone === 'success' ? null : <a className="action-link action-pill" href={routeHref('data')}>Simpan cadangan</a>}
-            {portable?.canDiscard === true ? (
-              <button type="button" className="button-secondary" onClick={() => { setConfirming(true); }}>Buang perubahan</button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
       {issue === null ? null : <IssueAlert issue={issue} onReload={onReload} />}
       {confirming ? (

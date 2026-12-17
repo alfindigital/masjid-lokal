@@ -132,6 +132,7 @@ interface WorkspaceProps {
 function Workspace(props: WorkspaceProps) {
   const { mode, mismatch, data, actions, offline, session, onSession, persistFailed, loadFailed, issue, pageDirty, notice, onDismissNotice, onRestored, onReset } = props;
   const [route, navigate] = useRoute();
+  useEffect(() => { window.scrollTo(0, 0); }, [route]);
   // The entry draft belongs to one book: after a restore of another book it is not offered.
   const [draft, setDraft] = useState<{ bookId: string; state: EntryState } | null>(null);
   const entry = draft?.bookId === data.book.id ? draft.state : null;
@@ -163,38 +164,44 @@ function Workspace(props: WorkspaceProps) {
     // Keyed by book: a restored other book starts a fresh report page (proposal, filters, delimiter, messages).
     laporan: () => <ReportsPage key={data.book.id} data={data} />,
     data: () => (
-      <>
-        <BackupPage data={data} session={session} onSession={onSession} />
-        <RestorePage data={data} portable={portable} onRestored={onRestored} onReload={reload}
-          onRestore={(text, basis, stamp, digest) => run((app) => app.restoreBackup(text, basis, stamp, digest))} />
-        {/* Keyed by book: a restored other book starts a fresh import (file, mapping, preview). */}
-        <ImportPage key={data.book.id} data={data} portable={portable} onReload={reload}
-          onImport={(preview, basis, confirmation) => run((app) => app.importCsv(preview, basis, confirmation))} />
-        <SnapshotsPage data={data} portable={portable} actions={snapshotActions} onRestored={onRestored} onReload={reload} />
-        <Masters data={data}
-          onAdd={(input, basis) => run((app) => app.addMaster(input, basis))}
-          onArchive={(input, basis) => run((app) => app.archiveMaster(input, basis))}
-          onOpening={(input, basis) => run((app) => app.postOpening(input, basis))} />
-        <ResetBook key={data.book.id} data={data} session={session} portable={portable} onReset={onReset} />
-      </>
+      <div className="data-hub">
+        <div className="data-column">
+          <BackupPage data={data} session={session} onSession={onSession} />
+          <RestorePage data={data} portable={portable} onRestored={onRestored} onReload={reload}
+            onRestore={(text, basis, stamp, digest) => run((app) => app.restoreBackup(text, basis, stamp, digest))} />
+          <SnapshotsPage data={data} portable={portable} actions={snapshotActions} onRestored={onRestored} onReload={reload} />
+          {/* Keyed by book: a restored other book starts a fresh import (file, mapping, preview). */}
+          <ImportPage key={data.book.id} data={data} portable={portable} onReload={reload}
+            onImport={(preview, basis, confirmation) => run((app) => app.importCsv(preview, basis, confirmation))} />
+          <ResetBook key={data.book.id} data={data} session={session} portable={portable} onReset={onReset} />
+        </div>
+        <div className="data-column">
+          <Masters data={data}
+            onAdd={(input, basis) => run((app) => app.addMaster(input, basis))}
+            onArchive={(input, basis) => run((app) => app.archiveMaster(input, basis))}
+            onOpening={(input, basis) => run((app) => app.postOpening(input, basis))} />
+        </div>
+      </div>
     ),
   };
 
   return (
-    <div className="layout">
+    <div className={`layout ${route === 'ringkasan' ? 'layout-home' : 'layout-subpage'}`}>
       <header className="book-header">
         <div className="book-header-top">
           <div className="book-brand-row">
             <BrandMark />
-            <p className="brand">Masjid Lokal · {MODE_LABEL[mode]}</p>
+            <p className="brand"><span className="book-brand-app">Masjid Lokal · </span>{MODE_LABEL[mode]}</p>
           </div>
           <p className="book-version-pill">Versi buku {data.revision}</p>
         </div>
-        <h1>{data.book.name}</h1>
-        <p className="balance">
-          <span className="balance-label">Saldo semua catatan</span>
-          <span className="balance-value" data-testid="total-balance">{formatRupiah(balances(data).total)}</span>
-        </p>
+        <div className="book-header-main">
+          <h1>{data.book.name}</h1>
+          <p className="balance">
+            <span className="balance-label">Saldo semua catatan</span>
+            <span className="balance-value" data-testid="total-balance">{formatRupiah(balances(data).total)}</span>
+          </p>
+        </div>
       </header>
       <div className="layout-banners">
         <MismatchBanner mode={mode} mismatch={mismatch} />
@@ -272,24 +279,36 @@ function AppBody({ mode, mismatch, repository, offline, editorDirty }: AppProps 
     );
   }
   return (
-    <main className="shell">
-      <header className="shell-header">
-        <BrandMark />
-        <div className="shell-title-group">
-          <h1>Masjid Lokal</h1>
-          <p className="mode-label">{MODE_LABEL[mode]}</p>
-        </div>
-      </header>
-      <MismatchBanner mode={mode} mismatch={mismatch} />
-      {portable ? <p className="banner banner-warning" data-testid="portable-banner">Perubahan ada di sesi ini. Simpan cadangan sebelum menutup.</p> : null}
-      {offline === null ? null : <OfflineStatus offline={offline} dirty={pageDirty} />}
-      {book.phase === 'loading' ? <p className="muted" role="status">Menyiapkan buku…</p> : null}
-      {book.phase === 'failed' ? <RecoveryScreen error={book.error} actions={actions} onRecovered={onRestored} /> : null}
-      {book.phase === 'empty' ? <BookSetup portable={portable} onCreate={actions.createBook} /> : null}
-      {book.phase === 'empty' ? (
-        <RestorePage data={null} portable={portable} onRestored={onRestored} onReload={actions.reload}
-          onRestore={(text, basis, stamp, digest) => actions.run((app) => app.restoreBackup(text, basis, stamp, digest))} />
-      ) : null}
-    </main>
+    <div className="shell-frame">
+      <aside className="shell-aside">
+        <header className="shell-aside-brand">
+          <BrandMark />
+          <div>
+            <h1>Masjid Lokal</h1>
+            <p className="mode-label">{MODE_LABEL[mode]}</p>
+          </div>
+        </header>
+        <p className="shell-aside-lead">
+          Buku kas masjid dan musala yang bekerja langsung di perangkat pengurus. Catat pemasukan, pengeluaran, pindah dana, hingga Laporan Jumat siap cetak.
+        </p>
+        <ul className="shell-pillars">
+          <li>Tanpa login dan akun</li>
+          <li>Data tetap di perangkat ini</li>
+          <li>Cadangan file JSON terbuka</li>
+        </ul>
+      </aside>
+      <main className="shell">
+        <MismatchBanner mode={mode} mismatch={mismatch} />
+        {portable ? <p className="banner banner-warning" data-testid="portable-banner">Perubahan ada di sesi ini. Simpan cadangan sebelum menutup.</p> : null}
+        {offline === null ? null : <OfflineStatus offline={offline} dirty={pageDirty} />}
+        {book.phase === 'loading' ? <p className="muted" role="status">Menyiapkan buku…</p> : null}
+        {book.phase === 'failed' ? <RecoveryScreen error={book.error} actions={actions} onRecovered={onRestored} /> : null}
+        {book.phase === 'empty' ? <BookSetup portable={portable} onCreate={actions.createBook} /> : null}
+        {book.phase === 'empty' ? (
+          <RestorePage data={null} portable={portable} onRestored={onRestored} onReload={actions.reload}
+            onRestore={(text, basis, stamp, digest) => actions.run((app) => app.restoreBackup(text, basis, stamp, digest))} />
+        ) : null}
+      </main>
+    </div>
   );
 }
