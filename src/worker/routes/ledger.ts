@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { adjustOpening } from '../../domain/adjustments';
 import { inLedgerOrder } from '../../domain/balances';
 import { correctEntry, postEntry, postOpening } from '../../domain/commands';
+import { canonicalJson, sha256Hex } from '../../domain/digest';
 import type { DomainError } from '../../domain/errors';
 import { NAME_MAX } from '../../domain/limits';
 import { addMaster, archiveMaster, type AddMasterInput, type MasterCollection } from '../../domain/masters';
@@ -31,6 +32,7 @@ import {
   commitEntriesAtomic,
   commitUpdateMasterAtomic,
   loadMasjidDataset,
+  type CommitResult,
   type MasjidDatasetEnvelope,
 } from '../db/ledger-repo';
 import { errorJson, okJson, readJsonObject } from '../lib/response';
@@ -115,6 +117,92 @@ function restrictedFundResponse(c: Context<WorkerAppEnv>): Response {
   );
 }
 
+function conflictResponse(c: Context<WorkerAppEnv>): Response {
+  return errorJson(
+    c,
+    409,
+    'CONFLICT',
+    'ID data sudah digunakan oleh catatan lain. Gunakan ID yang berbeda atau muat ulang data terbaru.',
+  );
+}
+
+function parseCommandAndRevision(
+  body: Record<string, unknown>,
+  fieldErrors: Record<string, string>,
+): { commandId: string; expectedRevision: number } | null {
+  const commandId = body['commandId'];
+  if (typeof commandId !== 'string' || !isUuidV4(commandId)) {
+    fieldErrors['commandId'] = 'commandId wajib berformat UUID v4.';
+  }
+
+  const expectedRevision = body['expectedRevision'];
+  if (!isSafeNonNegativeInt(expectedRevision)) {
+    fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
+  }
+
+  if (typeof commandId !== 'string' || !isUuidV4(commandId) || !isSafeNonNegativeInt(expectedRevision)) {
+    return null;
+  }
+  return { commandId, expectedRevision };
+}
+
+function buildAddMasterReason(
+  type: MasterCollection,
+  itemId: string,
+  payload: {
+    explicitId: string | null;
+    name: string;
+    isRestricted: boolean;
+    sortOrderInput: number | undefined;
+    categoryKind: 'income' | 'expense' | undefined;
+    icon: string;
+    color: string;
+  },
+): string {
+  const fp = sha256Hex(
+    canonicalJson({
+      op: 'add_master',
+      type,
+      id: payload.explicitId,
+      name: payload.name,
+      isRestricted: type === 'funds' ? payload.isRestricted : null,
+      sortOrder: payload.sortOrderInput ?? null,
+      kind: type === 'categories' ? (payload.categoryKind ?? null) : null,
+      icon: type === 'categories' ? payload.icon : null,
+      color: type === 'categories' ? payload.color : null,
+    }),
+  );
+  return `add_master:${type}:${itemId}:fp=${fp}`;
+}
+
+function buildUpdateMasterReason(
+  type: MasterCollection,
+  itemId: string,
+  payload: {
+    name: string | undefined;
+    archived: boolean | undefined;
+    sortOrder: number | undefined;
+    isRestricted: boolean | undefined;
+    icon: string | undefined;
+    color: string | undefined;
+  },
+): string {
+  const fp = sha256Hex(
+    canonicalJson({
+      op: 'update_master',
+      type,
+      itemId,
+      name: payload.name ?? null,
+      archived: payload.archived ?? null,
+      sortOrder: payload.sortOrder ?? null,
+      isRestricted: payload.isRestricted ?? null,
+      icon: payload.icon ?? null,
+      color: payload.color ?? null,
+    }),
+  );
+  return `update_master:${type}:${itemId}:fp=${fp}`;
+}
+
 function parsePostingsInput(raw: unknown): Posting[] | null {
   if (!Array.isArray(raw)) return null;
   const postings: Posting[] = [];
@@ -181,6 +269,29 @@ type IdempotentLookup<T> =
   | { status: 'new' }
   | { status: 'match'; data: T }
   | { status: 'conflict' };
+
+async function handleCommitFailure<T>(
+  c: Context<WorkerAppEnv>,
+  masjidId: string,
+  committed: Extract<CommitResult, { ok: false }>,
+  recheckIdempotency: (fresh: MasjidDatasetEnvelope) => IdempotentLookup<T>,
+): Promise<Response> {
+  const fresh = await loadMasjidDataset(c.env.DB, masjidId);
+  if (fresh === null) {
+    return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
+  }
+  const recheck = recheckIdempotency(fresh);
+  if (recheck.status === 'match') {
+    return okJson(c, recheck.data, 200);
+  }
+  if (recheck.status === 'conflict') {
+    return duplicateCommandResponse(c);
+  }
+  if (committed.reason === 'unique_violation') {
+    return conflictResponse(c);
+  }
+  return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
+}
 
 function lookupEntryIdempotency(
   envelope: MasjidDatasetEnvelope,
@@ -716,15 +827,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
     const body = parsed.value;
     const fieldErrors: Record<string, string> = {};
 
-    const commandId = body['commandId'];
-    if (typeof commandId !== 'string' || !isUuidV4(commandId)) {
-      fieldErrors['commandId'] = 'commandId wajib berformat UUID v4.';
-    }
-
-    const expectedRevision = body['expectedRevision'];
-    if (!isSafeNonNegativeInt(expectedRevision)) {
-      fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
-    }
+    const cmdRev = parseCommandAndRevision(body, fieldErrors);
 
     const kind = body['kind'];
     if (kind !== 'opening' && kind !== 'income' && kind !== 'expense' && kind !== 'transfer') {
@@ -746,14 +849,14 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
 
     if (
       Object.keys(fieldErrors).length > 0 ||
-      typeof commandId !== 'string' ||
-      !isSafeNonNegativeInt(expectedRevision) ||
+      cmdRev === null ||
       (kind !== 'opening' && kind !== 'income' && kind !== 'expense' && kind !== 'transfer') ||
       entryId === null ||
       createdAt === null
     ) {
       return errorJson(c, 400, 'VALIDATION_ERROR', 'Data transaksi tidak valid.', { fieldErrors });
     }
+    const { commandId, expectedRevision } = cmdRev;
 
     const masjidId = c.get('masjidId');
     const actorUserId = c.get('user').id;
@@ -908,18 +1011,9 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
     });
 
     if (!committed.ok) {
-      const fresh = await loadMasjidDataset(c.env.DB, masjidId);
-      if (fresh === null) {
-        return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
-      }
-      const recheck = lookupEntryIdempotency(fresh, commandId, intent);
-      if (recheck.status === 'match') {
-        return okJson(c, recheck.data, 200);
-      }
-      if (recheck.status === 'conflict') {
-        return duplicateCommandResponse(c);
-      }
-      return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
+      return handleCommitFailure(c, masjidId, committed, (fresh) =>
+        lookupEntryIdempotency(fresh, commandId, intent),
+      );
     }
 
     return okJson(c, { entry: entryDto, revision: committed.revision }, 201);
@@ -938,15 +1032,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       const body = parsed.value;
       const fieldErrors: Record<string, string> = {};
 
-      const commandId = body['commandId'];
-      if (typeof commandId !== 'string' || !isUuidV4(commandId)) {
-        fieldErrors['commandId'] = 'commandId wajib berformat UUID v4.';
-      }
-
-      const expectedRevision = body['expectedRevision'];
-      if (!isSafeNonNegativeInt(expectedRevision)) {
-        fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
-      }
+      const cmdRev = parseCommandAndRevision(body, fieldErrors);
 
       const reason = body['reason'];
       if (typeof reason !== 'string') {
@@ -978,8 +1064,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
 
       if (
         Object.keys(fieldErrors).length > 0 ||
-        typeof commandId !== 'string' ||
-        !isSafeNonNegativeInt(expectedRevision) ||
+        cmdRev === null ||
         typeof reason !== 'string' ||
         at === null ||
         reversalId === null ||
@@ -991,6 +1076,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
           fieldErrors,
         });
       }
+      const { commandId, expectedRevision } = cmdRev;
 
       const replacementObj = rawReplacement as Record<string, unknown>;
       const repKind = replacementObj['kind'];
@@ -1125,24 +1211,15 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       });
 
       if (!committed.ok) {
-        const fresh = await loadMasjidDataset(c.env.DB, masjidId);
-        if (fresh === null) {
-          return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
-        }
-        const recheck = lookupCorrectionIdempotency(
-          fresh,
-          commandId,
-          entryId,
-          reason,
-          parsedReplacement.intent,
+        return handleCommitFailure(c, masjidId, committed, (fresh) =>
+          lookupCorrectionIdempotency(
+            fresh,
+            commandId,
+            entryId,
+            reason,
+            parsedReplacement.intent,
+          ),
         );
-        if (recheck.status === 'match') {
-          return okJson(c, recheck.data, 200);
-        }
-        if (recheck.status === 'conflict') {
-          return duplicateCommandResponse(c);
-        }
-        return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
       }
 
       return okJson(
@@ -1170,15 +1247,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       const body = parsed.value;
       const fieldErrors: Record<string, string> = {};
 
-      const commandId = body['commandId'];
-      if (typeof commandId !== 'string' || !isUuidV4(commandId)) {
-        fieldErrors['commandId'] = 'commandId wajib berformat UUID v4.';
-      }
-
-      const expectedRevision = body['expectedRevision'];
-      if (!isSafeNonNegativeInt(expectedRevision)) {
-        fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
-      }
+      const cmdRev = parseCommandAndRevision(body, fieldErrors);
 
       const correctOpeningAmount = body['correctOpeningAmount'];
       if (typeof correctOpeningAmount !== 'number' || !Number.isSafeInteger(correctOpeningAmount)) {
@@ -1197,8 +1266,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
 
       if (
         Object.keys(fieldErrors).length > 0 ||
-        typeof commandId !== 'string' ||
-        !isSafeNonNegativeInt(expectedRevision) ||
+        cmdRev === null ||
         typeof correctOpeningAmount !== 'number' ||
         !Number.isSafeInteger(correctOpeningAmount) ||
         typeof reason !== 'string' ||
@@ -1209,6 +1277,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
           fieldErrors,
         });
       }
+      const { commandId, expectedRevision } = cmdRev;
 
       const masjidId = c.get('masjidId');
       const actorUserId = c.get('user').id;
@@ -1277,24 +1346,15 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       });
 
       if (!committed.ok) {
-        const fresh = await loadMasjidDataset(c.env.DB, masjidId);
-        if (fresh === null) {
-          return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
-        }
-        const recheck = lookupAdjustmentIdempotency(
-          fresh,
-          commandId,
-          openingId,
-          correctOpeningAmount,
-          reason,
+        return handleCommitFailure(c, masjidId, committed, (fresh) =>
+          lookupAdjustmentIdempotency(
+            fresh,
+            commandId,
+            openingId,
+            correctOpeningAmount,
+            reason,
+          ),
         );
-        if (recheck.status === 'match') {
-          return okJson(c, recheck.data, 200);
-        }
-        if (recheck.status === 'conflict') {
-          return duplicateCommandResponse(c);
-        }
-        return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
       }
 
       return okJson(c, { entry: adjustmentDto, revision: committed.revision }, 201);
@@ -1320,19 +1380,11 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       fieldErrors['name'] = 'Nama master wajib berupa teks.';
     }
 
-    const commandId = parseOptionalUuid(body['commandId'], fieldErrors, 'commandId');
+    const cmdRev = parseCommandAndRevision(body, fieldErrors);
+    const explicitId = typeof body['id'] === 'string' ? body['id'] : null;
     const masterId = parseOptionalUuid(body['id'], fieldErrors, 'id');
     const nowIso = new Date().toISOString();
     const at = parseOptionalTimestamp(body['at'], fieldErrors, 'at', nowIso);
-
-    let expectedRevisionInput: number | undefined;
-    if (body['expectedRevision'] !== undefined) {
-      if (!isSafeNonNegativeInt(body['expectedRevision'])) {
-        fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
-      } else {
-        expectedRevisionInput = body['expectedRevision'];
-      }
-    }
 
     let isRestricted = false;
     if (body['isRestricted'] !== undefined) {
@@ -1381,12 +1433,13 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       Object.keys(fieldErrors).length > 0 ||
       !isMasterCollection(rawType) ||
       typeof nameRaw !== 'string' ||
-      commandId === null ||
+      cmdRev === null ||
       masterId === null ||
       at === null
     ) {
       return errorJson(c, 400, 'VALIDATION_ERROR', 'Data master kas tidak valid.', { fieldErrors });
     }
+    const { commandId, expectedRevision } = cmdRev;
 
     const masjidId = c.get('masjidId');
     const actorUserId = c.get('user').id;
@@ -1396,6 +1449,15 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
     }
 
     const trimmedName = nameRaw.trim();
+    const fingerprintPayload = {
+      explicitId,
+      name: trimmedName,
+      isRestricted,
+      sortOrderInput,
+      categoryKind,
+      icon,
+      color,
+    };
 
     const checkMasterAddIdempotency = (
       env: MasjidDatasetEnvelope,
@@ -1410,21 +1472,16 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         return { status: 'conflict' };
       }
       const existingId = existingAudit.entityIds[0];
-      if (existingId === undefined || existingAudit.reason !== `${rawType}:${existingId}`) {
+      if (existingId === undefined) {
+        return { status: 'conflict' };
+      }
+      const expectedReason = buildAddMasterReason(rawType, existingId, fingerprintPayload);
+      if (existingAudit.reason !== expectedReason) {
         return { status: 'conflict' };
       }
       const existingItem = findMasterDto(env, rawType, existingId);
-      if (existingItem?.name !== trimmedName) {
+      if (existingItem === undefined) {
         return { status: 'conflict' };
-      }
-      if (rawType === 'funds' && (existingItem as FundDto).isRestricted !== isRestricted) {
-        return { status: 'conflict' };
-      }
-      if (rawType === 'categories') {
-        const cat = existingItem as CategoryDto;
-        if (cat.kind !== categoryKind || cat.icon !== icon || cat.color !== color) {
-          return { status: 'conflict' };
-        }
       }
       return {
         status: 'match',
@@ -1444,7 +1501,6 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       return duplicateCommandResponse(c);
     }
 
-    const expectedRevision = expectedRevisionInput ?? envelope.masjid.ledgerRevision;
     if (expectedRevision !== envelope.masjid.ledgerRevision) {
       return staleRevisionResponse(c, envelope.masjid.ledgerRevision);
     }
@@ -1477,6 +1533,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       return errorJson(c, 500, 'INTERNAL_ERROR', 'Gagal menyusun penambahan master.');
     }
 
+    const auditReason = buildAddMasterReason(rawType, masterId, fingerprintPayload);
     const sortOrder = sortOrderInput ?? nextSortOrder(envelope, rawType);
     let committed;
     let createdItem: FundDto | AccountDto | CategoryDto;
@@ -1497,6 +1554,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         auditId: newAudit.id,
         commandId,
         createdAt: at,
+        reason: auditReason,
         collection: 'funds',
         item: fund,
       });
@@ -1515,6 +1573,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         auditId: newAudit.id,
         commandId,
         createdAt: at,
+        reason: auditReason,
         collection: 'accounts',
         item: account,
       });
@@ -1536,24 +1595,14 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         auditId: newAudit.id,
         commandId,
         createdAt: at,
+        reason: auditReason,
         collection: 'categories',
         item: category,
       });
     }
 
     if (!committed.ok) {
-      const fresh = await loadMasjidDataset(c.env.DB, masjidId);
-      if (fresh === null) {
-        return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
-      }
-      const recheck = checkMasterAddIdempotency(fresh);
-      if (recheck.status === 'match') {
-        return okJson(c, recheck.data, 200);
-      }
-      if (recheck.status === 'conflict') {
-        return duplicateCommandResponse(c);
-      }
-      return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
+      return handleCommitFailure(c, masjidId, committed, checkMasterAddIdempotency);
     }
 
     return okJson(c, { type: rawType, item: createdItem, revision: committed.revision }, 201);
@@ -1582,18 +1631,9 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       const body = parsed.value;
       const fieldErrors: Record<string, string> = {};
 
-      const commandId = parseOptionalUuid(body['commandId'], fieldErrors, 'commandId');
+      const cmdRev = parseCommandAndRevision(body, fieldErrors);
       const nowIso = new Date().toISOString();
       const at = parseOptionalTimestamp(body['at'], fieldErrors, 'at', nowIso);
-
-      let expectedRevisionInput: number | undefined;
-      if (body['expectedRevision'] !== undefined) {
-        if (!isSafeNonNegativeInt(body['expectedRevision'])) {
-          fieldErrors['expectedRevision'] = 'expectedRevision wajib bilangan bulat minimal 0.';
-        } else {
-          expectedRevisionInput = body['expectedRevision'];
-        }
-      }
 
       let namePatch: string | undefined;
       if (body['name'] !== undefined) {
@@ -1665,11 +1705,12 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         fieldErrors['kind'] = 'Jenis kategori tidak dapat diubah setelah dibuat.';
       }
 
-      if (Object.keys(fieldErrors).length > 0 || commandId === null || at === null) {
+      if (Object.keys(fieldErrors).length > 0 || cmdRev === null || at === null) {
         return errorJson(c, 400, 'VALIDATION_ERROR', 'Perubahan master kas tidak valid.', {
           fieldErrors,
         });
       }
+      const { commandId, expectedRevision } = cmdRev;
 
       const hasChange =
         namePatch !== undefined ||
@@ -1690,6 +1731,15 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
       }
 
+      const expectedReason = buildUpdateMasterReason(rawType, itemId, {
+        name: namePatch,
+        archived: archivedPatch,
+        sortOrder: sortOrderPatch,
+        isRestricted: isRestrictedPatch,
+        icon: iconPatch,
+        color: colorPatch,
+      });
+
       const checkMasterPatchIdempotency = (
         env: MasjidDatasetEnvelope,
       ): IdempotentLookup<{ type: MasterCollection; item: FundDto | AccountDto | CategoryDto; revision: number }> => {
@@ -1701,31 +1751,14 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         }
         if (
           (existingAudit.action !== 'archive_master' && existingAudit.action !== 'update_master') ||
-          existingAudit.reason !== `${rawType}:${itemId}`
+          existingAudit.entityIds.length !== 1 ||
+          existingAudit.entityIds[0] !== itemId ||
+          existingAudit.reason !== expectedReason
         ) {
           return { status: 'conflict' };
         }
         const current = findMasterDto(env, rawType, itemId);
         if (current === undefined) return { status: 'conflict' };
-        if (namePatch !== undefined && current.name !== namePatch) return { status: 'conflict' };
-        if (archivedPatch !== undefined && current.archived !== archivedPatch) {
-          return { status: 'conflict' };
-        }
-        if (sortOrderPatch !== undefined && current.sortOrder !== sortOrderPatch) {
-          return { status: 'conflict' };
-        }
-        if (
-          rawType === 'funds' &&
-          isRestrictedPatch !== undefined &&
-          (current as FundDto).isRestricted !== isRestrictedPatch
-        ) {
-          return { status: 'conflict' };
-        }
-        if (rawType === 'categories') {
-          const cat = current as CategoryDto;
-          if (iconPatch !== undefined && cat.icon !== iconPatch) return { status: 'conflict' };
-          if (colorPatch !== undefined && cat.color !== colorPatch) return { status: 'conflict' };
-        }
         return {
           status: 'match',
           data: {
@@ -1744,7 +1777,6 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         return duplicateCommandResponse(c);
       }
 
-      const expectedRevision = expectedRevisionInput ?? envelope.masjid.ledgerRevision;
       if (expectedRevision !== envelope.masjid.ledgerRevision) {
         return staleRevisionResponse(c, envelope.masjid.ledgerRevision);
       }
@@ -1828,6 +1860,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         action: isArchiving ? ('archive_master' as const) : ('update_master' as const),
         commandId,
         createdAt: at,
+        reason: expectedReason,
       };
       if (rawType === 'funds') {
         const current = existing as FundDto;
@@ -1877,18 +1910,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       }
 
       if (!committed.ok) {
-        const fresh = await loadMasjidDataset(c.env.DB, masjidId);
-        if (fresh === null) {
-          return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
-        }
-        const recheck = checkMasterPatchIdempotency(fresh);
-        if (recheck.status === 'match') {
-          return okJson(c, recheck.data, 200);
-        }
-        if (recheck.status === 'conflict') {
-          return duplicateCommandResponse(c);
-        }
-        return staleRevisionResponse(c, fresh.masjid.ledgerRevision);
+        return handleCommitFailure(c, masjidId, committed, checkMasterPatchIdempotency);
       }
 
       return okJson(c, { type: rawType, item: updatedItem, revision: committed.revision }, 200);

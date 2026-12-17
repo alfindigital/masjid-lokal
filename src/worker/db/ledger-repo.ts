@@ -653,37 +653,22 @@ export async function commitEntriesAtomic(
   return executeCasBatch(db, statements, nextRevision);
 }
 
-export type CommitAddMasterInput =
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      commandId: string;
-      createdAt: string;
-      collection: 'funds';
-      item: FundDto;
-    }
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      commandId: string;
-      createdAt: string;
-      collection: 'accounts';
-      item: AccountDto;
-    }
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      commandId: string;
-      createdAt: string;
-      collection: 'categories';
-      item: CategoryDto;
-    };
+interface CommitMasterBase {
+  masjidId: string;
+  actorUserId: string;
+  expectedRevision: number;
+  auditId: string;
+  commandId: string;
+  createdAt: string;
+  reason: string;
+}
+
+export type CommitAddMasterInput = CommitMasterBase &
+  (
+    | { collection: 'funds'; item: FundDto }
+    | { collection: 'accounts'; item: AccountDto }
+    | { collection: 'categories'; item: CategoryDto }
+  );
 
 export async function commitAddMasterAtomic(
   db: D1Database,
@@ -697,7 +682,7 @@ export async function commitAddMasterAtomic(
     module: 'masters',
     action: 'add_master',
     entityIds: [input.item.id],
-    reason: `${input.collection}:${input.item.id}`,
+    reason: input.reason,
     commandId: input.commandId,
     createdAt: input.createdAt,
   });
@@ -775,40 +760,13 @@ export async function commitAddMasterAtomic(
   return executeCasBatch(db, statements, nextRevision);
 }
 
-export type CommitUpdateMasterInput =
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      action: 'archive_master' | 'update_master';
-      commandId: string;
-      createdAt: string;
-      collection: 'funds';
-      item: FundDto;
-    }
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      action: 'archive_master' | 'update_master';
-      commandId: string;
-      createdAt: string;
-      collection: 'accounts';
-      item: AccountDto;
-    }
-  | {
-      masjidId: string;
-      actorUserId: string;
-      expectedRevision: number;
-      auditId: string;
-      action: 'archive_master' | 'update_master';
-      commandId: string;
-      createdAt: string;
-      collection: 'categories';
-      item: CategoryDto;
-    };
+export type CommitUpdateMasterInput = CommitMasterBase & {
+  action: 'archive_master' | 'update_master';
+} & (
+    | { collection: 'funds'; item: FundDto }
+    | { collection: 'accounts'; item: AccountDto }
+    | { collection: 'categories'; item: CategoryDto }
+  );
 
 export async function commitUpdateMasterAtomic(
   db: D1Database,
@@ -822,7 +780,7 @@ export async function commitUpdateMasterAtomic(
     module: 'masters',
     action: input.action,
     entityIds: [input.item.id],
-    reason: `${input.collection}:${input.item.id}`,
+    reason: input.reason,
     commandId: input.commandId,
     createdAt: input.createdAt,
   });

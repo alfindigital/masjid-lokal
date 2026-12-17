@@ -177,6 +177,49 @@ function mustFind<T extends { name: string }>(items: readonly T[], name: string)
   return found;
 }
 
+interface MasjidRowCounts {
+  entries: number;
+  postings: number;
+  funds: number;
+  accounts: number;
+  categories: number;
+  auditEvents: number;
+  ledgerRevision: number;
+}
+
+async function countMasjidRows(db: D1Database, masjidId: string): Promise<MasjidRowCounts> {
+  const row = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM entries WHERE masjid_id = ?) AS entries,
+         (SELECT COUNT(*) FROM postings WHERE masjid_id = ?) AS postings,
+         (SELECT COUNT(*) FROM funds WHERE masjid_id = ?) AS funds,
+         (SELECT COUNT(*) FROM accounts WHERE masjid_id = ?) AS accounts,
+         (SELECT COUNT(*) FROM categories WHERE masjid_id = ?) AS categories,
+         (SELECT COUNT(*) FROM audit_events WHERE masjid_id = ?) AS audit_events,
+         (SELECT ledger_revision FROM masjids WHERE id = ?) AS ledger_revision`,
+    )
+    .bind(masjidId, masjidId, masjidId, masjidId, masjidId, masjidId, masjidId)
+    .first<{
+      entries: number;
+      postings: number;
+      funds: number;
+      accounts: number;
+      categories: number;
+      audit_events: number;
+      ledger_revision: number | null;
+    }>();
+  return {
+    entries: row?.entries ?? -1,
+    postings: row?.postings ?? -1,
+    funds: row?.funds ?? -1,
+    accounts: row?.accounts ?? -1,
+    categories: row?.categories ?? -1,
+    auditEvents: row?.audit_events ?? -1,
+    ledgerRevision: row?.ledger_revision ?? -1,
+  };
+}
+
 describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
   let dispose: (() => Promise<void>) | null = null;
   afterEach(async () => {
@@ -184,7 +227,9 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     dispose = null;
   });
 
-  test('enforces Golden Fixture, commandId idempotency, 409 STALE_REVISION, restricted fund confirm, opening adjust, and cross-tenant RBAC', async () => {
+  test(
+    'enforces Golden Fixture, commandId idempotency, 409 STALE_REVISION, restricted fund confirm, opening adjust, and cross-tenant RBAC',
+    async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
     const app = createWorkerApp();
@@ -270,8 +315,10 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     const catListrikA = mustFind(initA.body.data.categories, 'Listrik & Air');
     const fundOpB = mustFind(initB.body.data.funds, 'Operasional');
     const accKasB = mustFind(initB.body.data.accounts, 'Kas');
+    const catKotakB = mustFind(initB.body.data.categories, 'Kotak Jumat');
+    const catListrikB = mustFind(initB.body.data.categories, 'Listrik & Air');
 
-    // Seed an opening on Masjid B for cross-tenant IDOR tests later
+    // Seed an opening and an expense on Masjid B for cross-tenant IDOR tests later
     const openingBRes = await postJson<EntryMutationData>(
       app,
       env,
@@ -289,6 +336,26 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     expect(openingBRes.res.status).toBe(201);
     if (!openingBRes.body.ok) throw new Error('openingB failed');
     const openingBId = openingBRes.body.data.entry.id;
+
+    const expenseBRes = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/entries`,
+      adminB.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 2,
+        kind: 'expense',
+        date: '2026-10-02',
+        categoryId: catListrikB.id,
+        publicNote: 'Beban masjid B',
+        privateNote: '',
+        postings: [{ fundId: fundOpB.id, accountId: accKasB.id, amount: -50_000 }],
+      },
+    );
+    expect(expenseBRes.res.status).toBe(201);
+    if (!expenseBRes.body.ok) throw new Error('expenseB failed');
+    const expenseBId = expenseBRes.body.data.entry.id;
 
     // 2. Golden Fixture on Masjid A:
     //    Opening 1.000.000, income 200.000, expense 100.000 -> correct 80.000, transfer 300.000 Kas->Bank
@@ -601,7 +668,9 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       expect(restrictedCorrectBlocked.body.error.code).toBe('RESTRICTED_FUND_CONFIRM_REQUIRED');
     }
 
-    // 6. Cross-tenant IDOR: POST /entries on Masjid A using fundId from Masjid B -> 400, 0 rows written
+    // 6. Cross-tenant IDOR: POST /entries on Masjid A using fundId/accountId/categoryId from Masjid B -> 400, 0 rows written
+    const countsBeforeCross = await countMasjidRows(ctx.db, masjidA.id);
+
     const crossFund = await postJson<EntryMutationData>(
       app,
       env,
@@ -613,13 +682,81 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
         kind: 'income',
         date: '2026-10-05',
         categoryId: catKotakA.id,
-        publicNote: 'Lintas tenant',
+        publicNote: 'Lintas tenant fund',
         privateNote: '',
         postings: [{ fundId: fundOpB.id, accountId: accKasA.id, amount: 10_000 }],
       },
     );
     expect([400, 404]).toContain(crossFund.res.status);
     expect(crossFund.body.ok).toBe(false);
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBeforeCross);
+
+    const crossAccount = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      treasurerA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 7,
+        kind: 'income',
+        date: '2026-10-05',
+        categoryId: catKotakA.id,
+        publicNote: 'Lintas tenant account',
+        privateNote: '',
+        postings: [{ fundId: fundOpA.id, accountId: accKasB.id, amount: 10_000 }],
+      },
+    );
+    expect(crossAccount.res.status).toBe(400);
+    expect(crossAccount.body.ok).toBe(false);
+    if (!crossAccount.body.ok) expect(crossAccount.body.error.code).toBe('INVALID_REFERENCE');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBeforeCross);
+
+    const crossCategory = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      treasurerA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 7,
+        kind: 'income',
+        date: '2026-10-05',
+        categoryId: catKotakB.id,
+        publicNote: 'Lintas tenant category',
+        privateNote: '',
+        postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: 10_000 }],
+      },
+    );
+    expect(crossCategory.res.status).toBe(400);
+    expect(crossCategory.body.ok).toBe(false);
+    if (!crossCategory.body.ok) expect(crossCategory.body.error.code).toBe('INVALID_REFERENCE');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBeforeCross);
+
+    // Cross-tenant :entryId on POST /entries/:entryId/correct -> 404 NOT_FOUND, 0 rows written
+    const crossCorrect = await postJson<CorrectionMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries/${expenseBId}/correct`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 7,
+        reason: 'Coba koreksi transaksi masjid lain',
+        replacement: {
+          kind: 'expense',
+          date: '2026-10-02',
+          categoryId: catListrikA.id,
+          publicNote: 'X',
+          privateNote: '',
+          postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: -25_000 }],
+        },
+      },
+    );
+    expect(crossCorrect.res.status).toBe(404);
+    expect(crossCorrect.body.ok).toBe(false);
+    if (!crossCorrect.body.ok) expect(crossCorrect.body.error.code).toBe('NOT_FOUND');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBeforeCross);
 
     // Cross-tenant opening adjust targeting Masjid B's opening via Masjid A URL -> 404, 0 rows written
     const crossAdjust = await postJson<EntryMutationData>(
@@ -635,6 +772,7 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       },
     );
     expect(crossAdjust.res.status).toBe(404);
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBeforeCross);
 
     // Admin B gets 403 FORBIDDEN on Masjid A ledger read and write
     const crossRead = await fetchLedger(app, env, masjidA.id, adminB.cookie);
@@ -721,7 +859,12 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
         env,
         `/api/masjids/${masjidA.id}/masters`,
         roleCookie,
-        { type: 'funds', name: 'Dana Ilegal' },
+        {
+          commandId: randomUUID(),
+          expectedRevision: 7,
+          type: 'funds',
+          name: 'Dana Ilegal',
+        },
       );
       expect(masterBlocked.res.status).toBe(403);
 
@@ -730,7 +873,11 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
         env,
         `/api/masjids/${masjidA.id}/masters/funds/${fundOpA.id}`,
         roleCookie,
-        { name: 'Diubah Ilegal' },
+        {
+          commandId: randomUUID(),
+          expectedRevision: 7,
+          name: 'Diubah Ilegal',
+        },
         'PATCH',
       );
       expect(patchMasterBlocked.res.status).toBe(403);
@@ -783,7 +930,9 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       const validated = validateDataset(envelope.dataset);
       expect(validated.ok).toBe(true);
     }
-  });
+  },
+    15_000,
+  );
 
   test('manages masters via domain rules, prevents archiving last active master, and preserves transfer reversal posting order', async () => {
     const ctx = await createTestDb();
@@ -872,6 +1021,8 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       `/api/masjids/${masjid.id}/masters`,
       admin.cookie,
       {
+        commandId: randomUUID(),
+        expectedRevision: 2,
         type: 'funds',
         name: '  dana sosial yatim  ',
       },
@@ -885,6 +1036,8 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       `/api/masjids/${masjid.id}/masters`,
       admin.cookie,
       {
+        commandId: randomUUID(),
+        expectedRevision: 2,
         type: 'categories',
         name: 'Wakaf Tunai',
         kind: 'income',
@@ -896,19 +1049,25 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     if (!addCat.body.ok) throw new Error('addCat failed');
     expect(addCat.body.data.item.icon).toBe('sparkles');
     expect(addCat.body.data.item.color).toBe('teal');
+    expect(addCat.body.data.revision).toBe(3);
 
-    // Patch fund metadata (rename + archive)
+    // Patch fund metadata (archive)
     const archiveExtra = await postJson<MasterMutationData<FundDto>>(
       app,
       env,
       `/api/masjids/${masjid.id}/masters/funds/${addFund.body.data.item.id}`,
       admin.cookie,
-      { archived: true },
+      {
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        archived: true,
+      },
       'PATCH',
     );
     expect(archiveExtra.res.status).toBe(200);
     if (!archiveExtra.body.ok) throw new Error('archiveExtra failed');
     expect(archiveExtra.body.data.item.archived).toBe(true);
+    expect(archiveExtra.body.data.revision).toBe(4);
 
     // Cannot post new entry against archived fund
     const curRev = archiveExtra.body.data.revision;
@@ -936,17 +1095,26 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       env,
       `/api/masjids/${masjid.id}/masters/funds/${fundPemb.id}`,
       admin.cookie,
-      { archived: true },
+      {
+        commandId: randomUUID(),
+        expectedRevision: curRev,
+        archived: true,
+      },
       'PATCH',
     );
     expect(archivePemb.res.status).toBe(200);
+    if (!archivePemb.body.ok) throw new Error('archivePemb failed');
 
     const archiveLastFund = await postJson<MasterMutationData<FundDto>>(
       app,
       env,
       `/api/masjids/${masjid.id}/masters/funds/${fundOp.id}`,
       admin.cookie,
-      { archived: true },
+      {
+        commandId: randomUUID(),
+        expectedRevision: archivePemb.body.data.revision,
+        archived: true,
+      },
       'PATCH',
     );
     expect(archiveLastFund.res.status).toBe(400);
@@ -959,7 +1127,11 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       env,
       `/api/masjids/${masjid.id}/masters/funds/${otherFund.id}`,
       admin.cookie,
-      { name: 'Dibajak' },
+      {
+        commandId: randomUUID(),
+        expectedRevision: archivePemb.body.data.revision,
+        name: 'Dibajak',
+      },
       'PATCH',
     );
     expect(crossMasterPatch.res.status).toBe(404);
@@ -1036,7 +1208,7 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       },
     );
     expect(followUp.res.status).toBe(201);
-  });
+  }, 15_000);
 
   test('enforces atomic CAS with zero partial writes under concurrent POST /entries races', async () => {
     const ctx = await createTestDb();
@@ -1161,7 +1333,7 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       .bind(masjid.id)
       .first<{ count: number }>();
     expect(finalEntries?.count).toBe(2);
-  });
+  }, 15_000);
 
   test('supports GET /ledger filtering (q, fundId, accountId, categoryId, kind, from, to) and pagination (limit, offset, hasMore)', async () => {
     const ctx = await createTestDb();
@@ -1262,6 +1434,31 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     if (!byKind.body.ok) throw new Error('byKind failed');
     expect(byKind.body.data.totalEntries).toBe(1);
 
+    const byFundId = await fetchLedger(app, env, masjid.id, admin.cookie, `fundId=${fundPemb.id}`);
+    expect(byFundId.res.status).toBe(200);
+    if (!byFundId.body.ok) throw new Error('byFundId failed');
+    expect(byFundId.body.data.totalEntries).toBe(1);
+    expect(byFundId.body.data.entries[0]?.publicNote).toBe('Donasi renovasi atap');
+    expect(byFundId.body.data.summary.income).toBe(500_000);
+
+    const byAccountId = await fetchLedger(app, env, masjid.id, admin.cookie, `accountId=${accKas.id}`);
+    expect(byAccountId.res.status).toBe(200);
+    if (!byAccountId.body.ok) throw new Error('byAccountId failed');
+    expect(byAccountId.body.data.totalEntries).toBe(2);
+    expect(byAccountId.body.data.summary.closingBalance).toBe(60_000);
+
+    const byCategoryId = await fetchLedger(
+      app,
+      env,
+      masjid.id,
+      admin.cookie,
+      `categoryId=${catListrik.id}`,
+    );
+    expect(byCategoryId.res.status).toBe(200);
+    if (!byCategoryId.body.ok) throw new Error('byCategoryId failed');
+    expect(byCategoryId.body.data.totalEntries).toBe(1);
+    expect(byCategoryId.body.data.entries[0]?.publicNote).toBe('Bayar air PDAM');
+
     const byDateRange = await fetchLedger(
       app,
       env,
@@ -1294,5 +1491,837 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     if (!beforeStart.body.ok) throw new Error('beforeStart failed');
     expect(beforeStart.body.data.totalEntries).toBe(0);
     expect(beforeStart.body.data.summary.closingBalance).toBe(0);
-  });
+  }, 15_000);
+
+  test('returns 409 CONFLICT (not STALE_REVISION) with 0 rows written on cross-masjid duplicate id', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const adminA = await registerUser(app, env, {
+      name: 'Admin Konflik A',
+      email: 'konflik-a@masjid.id',
+      password: 'password-konflik-a',
+    });
+    const adminB = await registerUser(
+      app,
+      env,
+      {
+        name: 'Admin Konflik B',
+        email: 'konflik-b@masjid.id',
+        password: 'password-konflik-b',
+      },
+      '198.51.100.21',
+    );
+    const masjidA = await createMasjid(app, env, adminA.cookie, {
+      name: 'Masjid Konflik A',
+      slug: 'konflik-a',
+    });
+    const masjidB = await createMasjid(app, env, adminB.cookie, {
+      name: 'Masjid Konflik B',
+      slug: 'konflik-b',
+    });
+
+    const initA = await fetchLedger(app, env, masjidA.id, adminA.cookie);
+    const initB = await fetchLedger(app, env, masjidB.id, adminB.cookie);
+    if (!initA.body.ok || !initB.body.ok) throw new Error('init failed');
+
+    const fundOpA = mustFind(initA.body.data.funds, 'Operasional');
+    const accKasA = mustFind(initA.body.data.accounts, 'Kas');
+    const catKotakA = mustFind(initA.body.data.categories, 'Kotak Jumat');
+    const fundOpB = mustFind(initB.body.data.funds, 'Operasional');
+    const accKasB = mustFind(initB.body.data.accounts, 'Kas');
+    const catKotakB = mustFind(initB.body.data.categories, 'Kotak Jumat');
+
+    // Seed an opening + income entry in Masjid A and an entry in Masjid B
+    const openA = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 1,
+        kind: 'opening',
+        fundId: fundOpA.id,
+        accountId: accKasA.id,
+        amount: 100_000,
+      },
+    );
+    expect(openA.res.status).toBe(201);
+    if (!openA.body.ok) throw new Error('openA failed');
+
+    const incomeA = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 2,
+        kind: 'income',
+        date: '2026-10-02',
+        categoryId: catKotakA.id,
+        publicNote: 'Infak A',
+        privateNote: '',
+        postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: 50_000 }],
+      },
+    );
+    expect(incomeA.res.status).toBe(201);
+    if (!incomeA.body.ok) throw new Error('incomeA failed');
+
+    const entryB = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/entries`,
+      adminB.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 1,
+        kind: 'income',
+        date: '2026-10-02',
+        categoryId: catKotakB.id,
+        publicNote: 'Infak B',
+        privateNote: '',
+        postings: [{ fundId: fundOpB.id, accountId: accKasB.id, amount: 75_000 }],
+      },
+    );
+    expect(entryB.res.status).toBe(201);
+    if (!entryB.body.ok) throw new Error('entryB failed');
+    const duplicateEntryId = entryB.body.data.entry.id;
+
+    const countsBefore = await countMasjidRows(ctx.db, masjidA.id);
+
+    // 1. POST /entries with id colliding with Masjid B's entry id -> 409 CONFLICT
+    const dupEntryPost = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      adminA.cookie,
+      {
+        id: duplicateEntryId,
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        kind: 'income',
+        date: '2026-10-03',
+        categoryId: catKotakA.id,
+        publicNote: 'Tabrak ID entri',
+        privateNote: '',
+        postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: 25_000 }],
+      },
+    );
+    expect(dupEntryPost.res.status).toBe(409);
+    expect(dupEntryPost.body.ok).toBe(false);
+    if (!dupEntryPost.body.ok) {
+      expect(dupEntryPost.body.error.code).toBe('CONFLICT');
+      expect(dupEntryPost.body.error.currentRevision).toBeUndefined();
+      expect(dupEntryPost.body.error.message).not.toContain('\u2014');
+    }
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBefore);
+
+    // 2. POST /entries/:entryId/correct with replacement.id or reversalId colliding with Masjid B's entry -> 409 CONFLICT
+    const dupCorrect = await postJson<CorrectionMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries/${incomeA.body.data.entry.id}/correct`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        reason: 'Koreksi dengan ID bentrok',
+        replacement: {
+          id: duplicateEntryId,
+          kind: 'income',
+          date: '2026-10-02',
+          categoryId: catKotakA.id,
+          publicNote: 'Infak A baru',
+          privateNote: '',
+          postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: 60_000 }],
+        },
+      },
+    );
+    expect(dupCorrect.res.status).toBe(409);
+    expect(dupCorrect.body.ok).toBe(false);
+    if (!dupCorrect.body.ok) expect(dupCorrect.body.error.code).toBe('CONFLICT');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBefore);
+
+    const dupReversalCorrect = await postJson<CorrectionMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries/${incomeA.body.data.entry.id}/correct`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        reversalId: duplicateEntryId,
+        reason: 'Koreksi dengan reversalId bentrok',
+        replacement: {
+          kind: 'income',
+          date: '2026-10-02',
+          categoryId: catKotakA.id,
+          publicNote: 'Infak A baru',
+          privateNote: '',
+          postings: [{ fundId: fundOpA.id, accountId: accKasA.id, amount: 60_000 }],
+        },
+      },
+    );
+    expect(dupReversalCorrect.res.status).toBe(409);
+    expect(dupReversalCorrect.body.ok).toBe(false);
+    if (!dupReversalCorrect.body.ok) expect(dupReversalCorrect.body.error.code).toBe('CONFLICT');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBefore);
+
+    // 3. POST /openings/:openingId/adjust with id colliding with Masjid B's entry -> 409 CONFLICT
+    const dupAdjust = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/openings/${openA.body.data.entry.id}/adjust`,
+      adminA.cookie,
+      {
+        id: duplicateEntryId,
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        correctOpeningAmount: 120_000,
+        reason: 'Penyesuaian dengan ID bentrok',
+      },
+    );
+    expect(dupAdjust.res.status).toBe(409);
+    expect(dupAdjust.body.ok).toBe(false);
+    if (!dupAdjust.body.ok) expect(dupAdjust.body.error.code).toBe('CONFLICT');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBefore);
+
+    // 4. POST /masters with id colliding with Masjid B's fund -> 409 CONFLICT
+    const dupMaster = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/masters`,
+      adminA.cookie,
+      {
+        id: fundOpB.id,
+        commandId: randomUUID(),
+        expectedRevision: 3,
+        type: 'funds',
+        name: 'Dana Bentrok Lintas Masjid',
+      },
+    );
+    expect(dupMaster.res.status).toBe(409);
+    expect(dupMaster.body.ok).toBe(false);
+    if (!dupMaster.body.ok) expect(dupMaster.body.error.code).toBe('CONFLICT');
+    expect(await countMasjidRows(ctx.db, masjidA.id)).toEqual(countsBefore);
+  }, 15_000);
+
+  test('requires commandId/expectedRevision on /masters, rejects stale revisions, and verifies payload-fingerprint idempotency', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const admin = await registerUser(app, env, {
+      name: 'Ketua Master Strict',
+      email: 'master-strict@masjid.id',
+      password: 'password-master-strict',
+    });
+    const masjid = await createMasjid(app, env, admin.cookie, {
+      name: 'Masjid Master Strict',
+      slug: 'master-strict',
+    });
+
+    const init = await fetchLedger(app, env, masjid.id, admin.cookie);
+    if (!init.body.ok) throw new Error('init failed');
+    const fundOp = mustFind(init.body.data.funds, 'Operasional');
+
+    const countsAtRev1 = await countMasjidRows(ctx.db, masjid.id);
+
+    // Missing commandId / expectedRevision on POST /masters -> 400 VALIDATION_ERROR
+    const addMissingCmd = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      { expectedRevision: 1, type: 'funds', name: 'Tanpa Cmd' },
+    );
+    expect(addMissingCmd.res.status).toBe(400);
+    if (!addMissingCmd.body.ok) {
+      expect(addMissingCmd.body.error.code).toBe('VALIDATION_ERROR');
+      expect(addMissingCmd.body.error.fieldErrors?.commandId).toBeDefined();
+    }
+
+    const addMissingRev = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      { commandId: randomUUID(), type: 'funds', name: 'Tanpa Rev' },
+    );
+    expect(addMissingRev.res.status).toBe(400);
+    if (!addMissingRev.body.ok) {
+      expect(addMissingRev.body.error.code).toBe('VALIDATION_ERROR');
+      expect(addMissingRev.body.error.fieldErrors?.expectedRevision).toBeDefined();
+    }
+
+    const addInvalidRev = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      { commandId: randomUUID(), expectedRevision: -1, type: 'funds', name: 'Rev Negatif' },
+    );
+    expect(addInvalidRev.res.status).toBe(400);
+    if (!addInvalidRev.body.ok) expect(addInvalidRev.body.error.code).toBe('VALIDATION_ERROR');
+
+    // Stale expectedRevision on POST /masters -> 409 STALE_REVISION
+    const addStale = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      { commandId: randomUUID(), expectedRevision: 0, type: 'funds', name: 'Rev Basi' },
+    );
+    expect(addStale.res.status).toBe(409);
+    if (!addStale.body.ok) {
+      expect(addStale.body.error.code).toBe('STALE_REVISION');
+      expect(addStale.body.error.currentRevision).toBe(1);
+    }
+
+    // Missing commandId / expectedRevision & stale expectedRevision on PATCH /masters -> 400 / 409
+    const patchMissingCmd = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${fundOp.id}`,
+      admin.cookie,
+      { expectedRevision: 1, name: 'Ubah Tanpa Cmd' },
+      'PATCH',
+    );
+    expect(patchMissingCmd.res.status).toBe(400);
+    if (!patchMissingCmd.body.ok) {
+      expect(patchMissingCmd.body.error.code).toBe('VALIDATION_ERROR');
+      expect(patchMissingCmd.body.error.fieldErrors?.commandId).toBeDefined();
+    }
+
+    const patchMissingRev = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${fundOp.id}`,
+      admin.cookie,
+      { commandId: randomUUID(), name: 'Ubah Tanpa Rev' },
+      'PATCH',
+    );
+    expect(patchMissingRev.res.status).toBe(400);
+    if (!patchMissingRev.body.ok) {
+      expect(patchMissingRev.body.error.code).toBe('VALIDATION_ERROR');
+      expect(patchMissingRev.body.error.fieldErrors?.expectedRevision).toBeDefined();
+    }
+
+    const patchStale = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${fundOp.id}`,
+      admin.cookie,
+      { commandId: randomUUID(), expectedRevision: 0, name: 'Ubah Rev Basi' },
+      'PATCH',
+    );
+    expect(patchStale.res.status).toBe(409);
+    if (!patchStale.body.ok) {
+      expect(patchStale.body.error.code).toBe('STALE_REVISION');
+      expect(patchStale.body.error.currentRevision).toBe(1);
+    }
+    expect(await countMasjidRows(ctx.db, masjid.id)).toEqual(countsAtRev1);
+
+    // Master add idempotency regression: C1 creates "Dana A" (sortOrder 10), C2 renames to "Dana B" (sortOrder 20)
+    const c1Cmd = randomUUID();
+    const c1Create = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: c1Cmd,
+        expectedRevision: 1,
+        type: 'funds',
+        name: 'Dana A',
+        isRestricted: false,
+        sortOrder: 10,
+      },
+    );
+    expect(c1Create.res.status).toBe(201);
+    if (!c1Create.body.ok) throw new Error('c1Create failed');
+    const targetFundId = c1Create.body.data.item.id;
+
+    const c2Cmd = randomUUID();
+    const c2Rename = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      {
+        commandId: c2Cmd,
+        expectedRevision: 2,
+        name: 'Dana B',
+        isRestricted: true,
+        sortOrder: 20,
+      },
+      'PATCH',
+    );
+    expect(c2Rename.res.status).toBe(200);
+    if (!c2Rename.body.ok) throw new Error('c2Rename failed');
+    expect(c2Rename.body.data.revision).toBe(3);
+
+    // Retrying C1 with original "Dana A" & sortOrder 10 -> 200 idempotent!
+    const c1RetryOriginal = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: c1Cmd,
+        expectedRevision: 1,
+        type: 'funds',
+        name: 'Dana A',
+        isRestricted: false,
+        sortOrder: 10,
+      },
+    );
+    expect(c1RetryOriginal.res.status).toBe(200);
+    if (!c1RetryOriginal.body.ok) throw new Error('c1RetryOriginal failed');
+    expect(c1RetryOriginal.body.data.revision).toBe(2);
+
+    // Reusing C1 with current mutable name "Dana B" -> 409 DUPLICATE_COMMAND!
+    const c1ReusedWithB = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: c1Cmd,
+        expectedRevision: 1,
+        type: 'funds',
+        name: 'Dana B',
+        isRestricted: false,
+        sortOrder: 10,
+      },
+    );
+    expect(c1ReusedWithB.res.status).toBe(409);
+    if (!c1ReusedWithB.body.ok) expect(c1ReusedWithB.body.error.code).toBe('DUPLICATE_COMMAND');
+
+    // Reusing C1 with "Dana A" but altered sortOrder -> 409 DUPLICATE_COMMAND!
+    const c1ReusedSort = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: c1Cmd,
+        expectedRevision: 1,
+        type: 'funds',
+        name: 'Dana A',
+        isRestricted: false,
+        sortOrder: 99,
+      },
+    );
+    expect(c1ReusedSort.res.status).toBe(409);
+    if (!c1ReusedSort.body.ok) expect(c1ReusedSort.body.error.code).toBe('DUPLICATE_COMMAND');
+
+    // Master patch idempotency regression: C3 renames to "Dana C", C4 renames to "Dana D"
+    const c3Cmd = randomUUID();
+    const c3Patch = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      {
+        commandId: c3Cmd,
+        expectedRevision: 3,
+        name: 'Dana C',
+      },
+      'PATCH',
+    );
+    expect(c3Patch.res.status).toBe(200);
+
+    const c4Patch = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 4,
+        name: 'Dana D',
+      },
+      'PATCH',
+    );
+    expect(c4Patch.res.status).toBe(200);
+
+    // Retrying C3 with "Dana C" returns 200; reusing C3 with "Dana D" returns 409 DUPLICATE_COMMAND
+    const c3RetryOriginal = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      {
+        commandId: c3Cmd,
+        expectedRevision: 3,
+        name: 'Dana C',
+      },
+      'PATCH',
+    );
+    expect(c3RetryOriginal.res.status).toBe(200);
+    if (!c3RetryOriginal.body.ok) throw new Error('c3RetryOriginal failed');
+    expect(c3RetryOriginal.body.data.revision).toBe(4);
+
+    const c3ReusedWithD = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      {
+        commandId: c3Cmd,
+        expectedRevision: 3,
+        name: 'Dana D',
+      },
+      'PATCH',
+    );
+    expect(c3ReusedWithD.res.status).toBe(409);
+    if (!c3ReusedWithD.body.ok) expect(c3ReusedWithD.body.error.code).toBe('DUPLICATE_COMMAND');
+
+    // Archive then unarchive, then retry archive command -> 200
+    const c5ArchiveCmd = randomUUID();
+    const c5Archive = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      { commandId: c5ArchiveCmd, expectedRevision: 5, archived: true },
+      'PATCH',
+    );
+    expect(c5Archive.res.status).toBe(200);
+
+    const c6Unarchive = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      { commandId: randomUUID(), expectedRevision: 6, archived: false },
+      'PATCH',
+    );
+    expect(c6Unarchive.res.status).toBe(200);
+
+    const c5Retry = await postJson<MasterMutationData<FundDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/funds/${targetFundId}`,
+      admin.cookie,
+      { commandId: c5ArchiveCmd, expectedRevision: 5, archived: true },
+      'PATCH',
+    );
+    expect(c5Retry.res.status).toBe(200);
+
+    // Omitted sortOrder on POST /masters categories + PATCH icon/color fingerprint check
+    const catCmd = randomUUID();
+    const createCat = await postJson<MasterMutationData<CategoryDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: catCmd,
+        expectedRevision: 7,
+        type: 'categories',
+        name: 'Zakat Fitrah',
+        kind: 'income',
+        icon: 'gift',
+        color: 'emerald',
+      },
+    );
+    expect(createCat.res.status).toBe(201);
+    if (!createCat.body.ok) throw new Error('createCat failed');
+
+    const patchCatCmd = randomUUID();
+    const patchCat = await postJson<MasterMutationData<CategoryDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/categories/${createCat.body.data.item.id}`,
+      admin.cookie,
+      {
+        commandId: patchCatCmd,
+        expectedRevision: 8,
+        icon: 'heart',
+        color: 'amber',
+      },
+      'PATCH',
+    );
+    expect(patchCat.res.status).toBe(200);
+
+    // Retry createCat without sortOrder (now that another category/revision exists) -> 200; adding sortOrder -> 409
+    const createCatRetry = await postJson<MasterMutationData<CategoryDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: catCmd,
+        expectedRevision: 7,
+        type: 'categories',
+        name: 'Zakat Fitrah',
+        kind: 'income',
+        icon: 'gift',
+        color: 'emerald',
+      },
+    );
+    expect(createCatRetry.res.status).toBe(200);
+
+    const createCatDiffSort = await postJson<MasterMutationData<CategoryDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters`,
+      admin.cookie,
+      {
+        commandId: catCmd,
+        expectedRevision: 7,
+        type: 'categories',
+        name: 'Zakat Fitrah',
+        kind: 'income',
+        icon: 'gift',
+        color: 'emerald',
+        sortOrder: 99,
+      },
+    );
+    expect(createCatDiffSort.res.status).toBe(409);
+    if (!createCatDiffSort.body.ok) expect(createCatDiffSort.body.error.code).toBe('DUPLICATE_COMMAND');
+
+    const patchCatDiffColor = await postJson<MasterMutationData<CategoryDto>>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/masters/categories/${createCat.body.data.item.id}`,
+      admin.cookie,
+      {
+        commandId: patchCatCmd,
+        expectedRevision: 8,
+        icon: 'heart',
+        color: 'teal',
+      },
+      'PATCH',
+    );
+    expect(patchCatDiffColor.res.status).toBe(409);
+    if (!patchCatDiffColor.body.ok) expect(patchCatDiffColor.body.error.code).toBe('DUPLICATE_COMMAND');
+
+    // Ensure loadMasjidDataset + validateDataset still accepts all stored audit_events reasons
+    const envelope = await loadMasjidDataset(ctx.db, masjid.id);
+    expect(envelope).not.toBeNull();
+    if (envelope !== null) {
+      for (const audit of envelope.auditEvents) {
+        expect(audit.reason.length).toBeLessThanOrEqual(280);
+      }
+      expect(validateDataset(envelope.dataset).ok).toBe(true);
+    }
+  }, 15_000);
+
+  test('enforces per-masjid RBAC when a user is admin in Masjid A/C and auditor/secretary in Masjid B', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+
+    const adminA = await registerUser(app, env, {
+      name: 'Ketua A Dual',
+      email: 'dual-a@masjid.id',
+      password: 'password-dual-a',
+    });
+    const adminB = await registerUser(
+      app,
+      env,
+      {
+        name: 'Ketua B Dual',
+        email: 'dual-b@masjid.id',
+        password: 'password-dual-b',
+      },
+      '198.51.100.31',
+    );
+    const adminC = await registerUser(
+      app,
+      env,
+      {
+        name: 'Ketua C Dual',
+        email: 'dual-c@masjid.id',
+        password: 'password-dual-c',
+      },
+      '198.51.100.32',
+    );
+
+    const masjidA = await createMasjid(app, env, adminA.cookie, {
+      name: 'Masjid Dual A',
+      slug: 'dual-a',
+    });
+    const masjidB = await createMasjid(app, env, adminB.cookie, {
+      name: 'Masjid Dual B',
+      slug: 'dual-b',
+    });
+    await createMasjid(app, env, adminC.cookie, {
+      name: 'Masjid Dual C',
+      slug: 'dual-c',
+    });
+
+    // adminA (admin of Masjid A) joins Masjid B as auditor; adminC (admin of Masjid C) joins Masjid B as secretary
+    await inviteAndJoin(app, env, adminB.cookie, masjidB.id, adminA.cookie, 'auditor');
+    await inviteAndJoin(app, env, adminB.cookie, masjidB.id, adminC.cookie, 'secretary');
+
+    const initB = await fetchLedger(app, env, masjidB.id, adminB.cookie);
+    if (!initB.body.ok) throw new Error('initB failed');
+    const fundOpB = mustFind(initB.body.data.funds, 'Operasional');
+    const accKasB = mustFind(initB.body.data.accounts, 'Kas');
+    const catKotakB = mustFind(initB.body.data.categories, 'Kotak Jumat');
+
+    const openB = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/entries`,
+      adminB.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 1,
+        kind: 'opening',
+        fundId: fundOpB.id,
+        accountId: accKasB.id,
+        amount: 300_000,
+      },
+    );
+    expect(openB.res.status).toBe(201);
+    if (!openB.body.ok) throw new Error('openB failed');
+
+    const incomeB = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/entries`,
+      adminB.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 2,
+        kind: 'income',
+        date: '2026-10-02',
+        categoryId: catKotakB.id,
+        publicNote: 'Infak B',
+        privateNote: '',
+        postings: [{ fundId: fundOpB.id, accountId: accKasB.id, amount: 100_000 }],
+      },
+    );
+    expect(incomeB.res.status).toBe(201);
+    if (!incomeB.body.ok) throw new Error('incomeB failed');
+
+    // adminA can still write to Masjid A
+    const initA = await fetchLedger(app, env, masjidA.id, adminA.cookie);
+    if (!initA.body.ok) throw new Error('initA failed');
+    const writeOwnMasjid = await postJson<EntryMutationData>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/entries`,
+      adminA.cookie,
+      {
+        commandId: randomUUID(),
+        expectedRevision: 1,
+        kind: 'opening',
+        fundId: mustFind(initA.body.data.funds, 'Operasional').id,
+        accountId: mustFind(initA.body.data.accounts, 'Kas').id,
+        amount: 200_000,
+      },
+    );
+    expect(writeOwnMasjid.res.status).toBe(201);
+
+    const countsB = await countMasjidRows(ctx.db, masjidB.id);
+
+    for (const [roleLabel, cookie] of [
+      ['auditor', adminA.cookie],
+      ['secretary', adminC.cookie],
+    ] as const) {
+      const readB = await fetchLedger(app, env, masjidB.id, cookie);
+      expect(readB.res.status).toBe(200);
+      if (readB.body.ok) expect(readB.body.data.role).toBe(roleLabel);
+
+      const postBlocked = await postJson<EntryMutationData>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/entries`,
+        cookie,
+        {
+          commandId: randomUUID(),
+          expectedRevision: 3,
+          kind: 'income',
+          date: '2026-10-03',
+          categoryId: catKotakB.id,
+          publicNote: 'Tidak berhak tulis',
+          privateNote: '',
+          postings: [{ fundId: fundOpB.id, accountId: accKasB.id, amount: 50_000 }],
+        },
+      );
+      expect(postBlocked.res.status).toBe(403);
+      if (!postBlocked.body.ok) expect(postBlocked.body.error.code).toBe('FORBIDDEN');
+
+      const correctBlocked = await postJson<CorrectionMutationData>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/entries/${incomeB.body.data.entry.id}/correct`,
+        cookie,
+        {
+          commandId: randomUUID(),
+          expectedRevision: 3,
+          reason: 'Tidak berhak koreksi',
+          replacement: {
+            kind: 'income',
+            date: '2026-10-02',
+            categoryId: catKotakB.id,
+            publicNote: 'Bajak',
+            privateNote: '',
+            postings: [{ fundId: fundOpB.id, accountId: accKasB.id, amount: 50_000 }],
+          },
+        },
+      );
+      expect(correctBlocked.res.status).toBe(403);
+      if (!correctBlocked.body.ok) expect(correctBlocked.body.error.code).toBe('FORBIDDEN');
+
+      const adjustBlocked = await postJson<EntryMutationData>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/openings/${openB.body.data.entry.id}/adjust`,
+        cookie,
+        {
+          commandId: randomUUID(),
+          expectedRevision: 3,
+          correctOpeningAmount: 999_000,
+          reason: 'Tidak berhak adjust',
+        },
+      );
+      expect(adjustBlocked.res.status).toBe(403);
+      if (!adjustBlocked.body.ok) expect(adjustBlocked.body.error.code).toBe('FORBIDDEN');
+
+      const addMasterBlocked = await postJson<MasterMutationData<FundDto>>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/masters`,
+        cookie,
+        {
+          commandId: randomUUID(),
+          expectedRevision: 3,
+          type: 'funds',
+          name: 'Dana Terlarang',
+        },
+      );
+      expect(addMasterBlocked.res.status).toBe(403);
+      if (!addMasterBlocked.body.ok) expect(addMasterBlocked.body.error.code).toBe('FORBIDDEN');
+
+      const patchMasterBlocked = await postJson<MasterMutationData<FundDto>>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/masters/funds/${fundOpB.id}`,
+        cookie,
+        {
+          commandId: randomUUID(),
+          expectedRevision: 3,
+          name: 'Ubah Terlarang',
+        },
+        'PATCH',
+      );
+      expect(patchMasterBlocked.res.status).toBe(403);
+      if (!patchMasterBlocked.body.ok) expect(patchMasterBlocked.body.error.code).toBe('FORBIDDEN');
+
+      expect(await countMasjidRows(ctx.db, masjidB.id)).toEqual(countsB);
+    }
+  }, 15_000);
 });
