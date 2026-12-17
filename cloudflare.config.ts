@@ -7,7 +7,14 @@ const config: CloudflareConfig = {
     compatibilityDate: '2026-12-01',
     assets: {
       notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*'],
+      runWorkerFirst: [
+        '/*',
+        '!/assets/*',
+        '!/icon.svg',
+        '!/icon-192.png',
+        '!/icon-512.png',
+        '!/manifest.webmanifest',
+      ],
     },
     env: {
       ASSETS: { type: 'assets' },

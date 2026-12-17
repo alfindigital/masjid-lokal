@@ -1,21 +1,12 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { postEntry } from '../../src/domain/commands';
 import type { Dataset } from '../../src/domain/model';
 import { isTrustedDataset, withRevision } from '../../src/domain/trusted';
 import * as validate from '../../src/domain/validate';
-import { prepareCandidate, prepareCommit } from '../../src/storage/policy';
-import { cashInput, goldenBook, makeBook, opCash, unwrap } from '../fixtures/book';
+import { goldenBook, makeBook, opCash, cashInput, unwrap } from '../fixtures/book';
 
 // F2 (final fix wave, NFR-02): datasets the domain validated are deep-frozen and
-// branded in a module-private WeakSet; the repository's write preparation skips
-// re-validation only for branded objects. Anything else is validated in full.
-
-vi.mock('../../src/domain/validate', async (importOriginal) => {
-  const original = await importOriginal<typeof validate>();
-  return { ...original, validateDataset: vi.fn(original.validateDataset) };
-});
-
-const validateSpy = () => vi.mocked(validate.validateDataset);
+// branded in a module-private WeakSet. Anything else is not branded.
 
 function expectDeepFrozen(data: Dataset): void {
   expect(Object.isFrozen(data)).toBe(true);
@@ -91,41 +82,5 @@ describe('trusted datasets (brand + freeze)', () => {
     expect(() => withRevision(structuredClone(data), 1)).toThrow(TypeError);
     expect(() => withRevision(data, -1)).toThrow(RangeError);
     expect(() => withRevision(data, 1.5)).toThrow(RangeError);
-  });
-});
-
-describe('repository write preparation trusts only branded datasets', () => {
-  beforeEach(() => { validateSpy().mockClear(); });
-
-  test('a branded candidate is not validated again', () => {
-    const data = goldenBook();
-    validateSpy().mockClear();
-    expect(prepareCandidate(data)).toEqual({ ok: true, value: data });
-    expect(prepareCommit(0, data)).toEqual({ ok: true, value: data });
-    expect(validateSpy()).not.toHaveBeenCalled();
-  });
-
-  test('an unbranded copy of a valid book is validated in full (once per call)', () => {
-    const copy = structuredClone(goldenBook());
-    validateSpy().mockClear();
-    const prepared = unwrap(prepareCandidate(copy));
-    expect(validateSpy()).toHaveBeenCalledTimes(1);
-    expect(isTrustedDataset(prepared)).toBe(true);
-    expect(prepared).toEqual(copy);
-  });
-
-  test('an unbranded dataset with a deep ledger defect is refused', () => {
-    const copy = structuredClone(goldenBook());
-    const income = copy.entries.find((entry) => entry.kind === 'income');
-    if (income?.postings[0] === undefined) throw new Error('fixture');
-    income.postings[0].amount = -income.postings[0].amount;
-    expect(prepareCandidate(copy)).toMatchObject({ ok: false, error: { code: 'VALIDATION_ERROR' } });
-    expect(prepareCommit(0, copy)).toMatchObject({ ok: false, error: { code: 'VALIDATION_ERROR' } });
-  });
-
-  test('a spread of a branded book with a forged entry is refused', () => {
-    const data = goldenBook();
-    const forged = { ...data, entries: [...data.entries, { ...data.entries[1], id: data.entries[2]?.id }] } as Dataset;
-    expect(prepareCandidate(forged).ok).toBe(false);
   });
 });

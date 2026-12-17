@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { todayIn } from '../../src/app/boundary';
-import { formatDate, formatDateTime, formatRupiah, formatRupiahInput, formatSignedRupiah } from '../../src/ui/format';
+import {
+  formatDate,
+  formatDateTime,
+  formatRupiah,
+  formatRupiahInput,
+  formatSignedRupiah,
+  todayIn,
+} from '../../src/client/ui/format';
 
 // Display formatting at the UI boundary (DESIGN_SPEC §1, brief T04): one IDR
 // formatter without the locale's space, so screen text is stable across ICU data.

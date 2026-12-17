@@ -2,7 +2,6 @@ import { adjustOpening } from '../../src/domain/adjustments';
 import { postEntry } from '../../src/domain/commands';
 import { addMaster, archiveMaster } from '../../src/domain/masters';
 import type { Dataset } from '../../src/domain/model';
-import type { RestoreStamp } from '../../src/features/backup/restore';
 import { cashInput, goldenBook, opCash, openingAdjustment, testUuid, unwrap } from './book';
 
 // Backup fixtures (T06). `richBook` exercises every Dataset field a backup must
@@ -29,9 +28,4 @@ export function richBook(): Dataset {
 /** A persisted copy: the repository assigns revision ≥ 1. */
 export function persisted(data: Dataset, revision: number): Dataset {
   return { ...data, revision };
-}
-
-/** Ids and time of one restore confirmation, as the UI boundary would create them. */
-export function restoreStamp(n = 0): RestoreStamp {
-  return { auditId: testUuid(0x7000 + n), commandId: testUuid(0x7100 + n), at: '2026-10-24T08:00:00.000Z' };
 }

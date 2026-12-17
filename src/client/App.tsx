@@ -4,7 +4,6 @@ import type {
   MasjidDto,
   MasjidMembershipSummaryDto,
   MeDto,
-  PublicSummaryDto,
   TargetDto,
 } from '../shared/contracts';
 import { canPerform } from '../shared/rbac';
@@ -22,10 +21,11 @@ import { QuickEntryPage, type QuickEntryKind } from './features/ledger/QuickEntr
 import { SummaryPage } from './features/ledger/SummaryPage';
 import { MasjidHubPage } from './features/masjid/MasjidHubPage';
 import { CreateMasjidPage } from './features/onboarding/CreateMasjidPage';
+import { PublicMasjidPage } from './features/public/PublicMasjidPage';
 import { ReceiptModal } from './features/reports/ReceiptModal';
 import { ReportsPage } from './features/reports/ReportsPage';
 import { StatusBanner } from './ui/StatusBanner';
-import { formatDate, formatRoleLabel, formatRupiah } from './ui/format';
+import { formatRoleLabel, formatRupiah } from './ui/format';
 import {
   BrandMark,
   BuildingIcon,
@@ -48,160 +48,6 @@ function selectPreferredMasjidId(
     return preferredId;
   }
   return active[0]?.masjidId ?? null;
-}
-
-type PublicLoadResult =
-  | { slug: string; status: 'ready'; summary: PublicSummaryDto; fromCache: boolean }
-  | { slug: string; status: 'error'; errorMessage: string };
-
-interface PublicRoutePlaceholderProps {
-  slug: string;
-  onGoHome: () => void;
-}
-
-function PublicRoutePlaceholder({ slug, onGoHome }: PublicRoutePlaceholderProps) {
-  const [result, setResult] = useState<PublicLoadResult | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void apiClient.getPublicSummary(slug).then((res) => {
-      if (!active) return;
-      if (res.ok) {
-        writeReadCache(`public:${slug}`, res.data);
-        setResult({ slug, status: 'ready', summary: res.data, fromCache: false });
-        return;
-      }
-
-      if (res.error.code === 'NETWORK_ERROR') {
-        const cached = readReadCache<PublicSummaryDto>(`public:${slug}`);
-        if (cached !== null) {
-          setResult({ slug, status: 'ready', summary: cached.data, fromCache: true });
-          return;
-        }
-      }
-
-      setResult({
-        slug,
-        status: 'error',
-        errorMessage:
-          res.error.code === 'NOT_FOUND'
-            ? 'Halaman publik masjid tidak ditemukan atau belum diaktifkan.'
-            : res.error.message,
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [slug, reloadCount]);
-
-  const activeResult = result?.slug === slug ? result : null;
-  const summary = activeResult?.status === 'ready' ? activeResult.summary : null;
-
-  return (
-    <main className="public-shell">
-      <header className="public-head">
-        <div className="public-head-brand">
-          <BrandMark />
-          <div>
-            <h1>{summary?.masjid.name ?? 'Transparansi Masjid'}</h1>
-            {summary !== null && summary.masjid.city.length > 0 ? (
-              <p className="muted">{summary.masjid.city}</p>
-            ) : null}
-          </div>
-        </div>
-        <button type="button" className="button-secondary button-compact" onClick={onGoHome}>
-          Masuk pengurus
-        </button>
-      </header>
-
-      {activeResult?.status === 'ready' && activeResult.fromCache ? (
-        <StatusBanner
-          tone="warning"
-          message="Menampilkan ringkasan publik tersimpan terakhir karena sinyal sedang terputus."
-        />
-      ) : null}
-
-      {activeResult === null ? (
-        <section className="panel" aria-live="polite">
-          <p className="muted">Memuat informasi publik masjid...</p>
-        </section>
-      ) : null}
-
-      {activeResult?.status === 'error' ? (
-        <section className="panel">
-          <p className="banner banner-danger">{activeResult.errorMessage}</p>
-          <div className="actions">
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => {
-                setResult(null);
-                setReloadCount((c) => c + 1);
-              }}
-            >
-              Coba lagi
-            </button>
-            <button type="button" className="button-secondary" onClick={onGoHome}>
-              Kembali ke beranda
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {activeResult?.status === 'ready' ? (
-        <div className="data-stack">
-          {activeResult.summary.masjid.address.length > 0 ? (
-            <section className="panel">
-              <h2>Alamat Masjid</h2>
-              <p className="muted">{activeResult.summary.masjid.address}</p>
-            </section>
-          ) : null}
-
-          {activeResult.summary.cash === null ? (
-            <section className="panel">
-              <h2>Ringkasan Kas</h2>
-              <p className="muted">Masjid tidak menampilkan ringkasan kas pada halaman publik.</p>
-            </section>
-          ) : (
-            <section className="panel">
-              <h2>Ringkasan Kas Jumat</h2>
-              <p className="muted">
-                Periode {formatDate(activeResult.summary.cash.period.from)} -{' '}
-                {formatDate(activeResult.summary.cash.period.to)}
-              </p>
-              <p className="balance-value">
-                {formatRupiah(activeResult.summary.cash.summary.closingBalance)}
-              </p>
-              <div className="summary-stats">
-                <div className="stat-card">
-                  <span className="stat-label">Uang masuk</span>
-                  <span className="stat-value stat-income">
-                    {formatRupiah(activeResult.summary.cash.summary.income)}
-                  </span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-label">Uang keluar</span>
-                  <span className="stat-value stat-expense">
-                    {formatRupiah(activeResult.summary.cash.summary.expense)}
-                  </span>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {activeResult.summary.targets.length > 0 ? (
-            <section className="panel">
-              <h2>Target Dana Aktif</h2>
-              <p className="muted">
-                {activeResult.summary.targets.length} program dana dipublikasikan.
-              </p>
-            </section>
-          ) : null}
-        </div>
-      ) : null}
-    </main>
-  );
 }
 
 type LedgerLoadResult =
@@ -521,14 +367,7 @@ export function App() {
   );
 
   if (locationState.kind === 'public') {
-    return (
-      <PublicRoutePlaceholder
-        slug={locationState.slug}
-        onGoHome={() => {
-          navigatePath('/');
-        }}
-      />
-    );
+    return <PublicMasjidPage slug={locationState.slug} />;
   }
 
   if (locationState.kind === 'invite') {

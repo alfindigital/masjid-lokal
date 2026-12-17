@@ -10,9 +10,6 @@ export default defineConfig({
       types: { generate: false },
     }),
   ],
-  define: {
-    __DISTRIBUTION__: JSON.stringify('pwa'),
-  },
   server: {
     watch: {
       ignored: ['**/.wrangler/**'],

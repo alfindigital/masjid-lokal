@@ -7,7 +7,6 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores([
     'dist/**',
-    'dist-portable/**',
     'node_modules/**',
     'test-results/**',
     'playwright-report/**',
@@ -38,7 +37,7 @@ export default defineConfig([
     languageOptions: { globals: {} },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.ts', '*.config.{js,ts}'],
+    files: ['tests/**/*.ts', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 ]);

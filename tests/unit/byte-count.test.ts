@@ -6,8 +6,6 @@ import { ENVELOPE_RESERVE_BYTES } from '../../src/domain/limits';
 import type { Dataset } from '../../src/domain/model';
 import { withRevision } from '../../src/domain/trusted';
 import { validateDataset } from '../../src/domain/validate';
-import { capacityNotice } from '../../src/features/ledger/ledger-view';
-import { createMemoryRepository } from '../../src/storage/memory';
 import { cashInput, goldenBook, opCash, unwrap } from '../fixtures/book';
 
 // F3 (final fix wave, NFR-02): the serialized size of a trusted dataset is counted
@@ -70,15 +68,14 @@ describe('byte length cache per trusted dataset', () => {
     });
   }
 
-  test('a domain command counts its candidate once; commit, capacity notice and the next budget check reuse it', async () => {
-    const repo = createMemoryRepository();
-    const book = unwrap(await repo.commit(null, goldenBook()));
+  test('a domain command counts its candidate once and withRevision preserves cached byte length', () => {
+    const book = withRevision(goldenBook(), 1);
     const stringify = vi.spyOn(JSON, 'stringify');
     const candidate = unwrap(postEntry(book, cashInput('income', 31, '2026-10-20', opCash(1000))));
     expect(stringify).toHaveBeenCalledTimes(1);
-    const saved = unwrap(await repo.commit(book.revision, candidate));
-    capacityNotice(saved);
+    const saved = withRevision(candidate, book.revision + 1);
     capacityStatus(saved);
+    checkCandidateBytes(saved, 'intake');
     expect(stringify).toHaveBeenCalledTimes(1);
     stringify.mockRestore();
     expect(serializedByteLength(saved)).toBe(fresh(saved));

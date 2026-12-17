@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-17 — Implementasi Gelombang 1 v2.0 (`2.0.0-alpha.1`): Cloud Multi-Masjid & Kas Plus
+
+- **Cloudflare Workers + D1 SQLite (`migrations/0001_wave1.sql`, `src/worker/`):**
+  - Autentikasi akun PBKDF2-SHA256 + cookie `HttpOnly; Secure; SameSite=Lax`, pembatasan laju login & pendaftaran IP, dan dukungan multi-masjid ber-slug unik dengan master bawaan.
+  - RBAC 4 peran (`admin`, `treasurer`, `secretary`, `auditor`), undangan single-use berbasis tautan WhatsApp (`/gabung/:token`), serta perlindungan admin terakhir (`409 LAST_ADMIN_REQUIRED`).
+  - API buku kas (`GET /ledger`, `POST /entries`, `POST /adjustments`, `POST /masters`) dengan CAS revisi atomik (`409 STALE_REVISION`), idempotensi `commandId` ber-fingerprint payload, dan pencatatan `audit_events`.
+  - Laporan 3 mode (`friday` `sat_fri`/`fri_thu`, `category`, `monthly`), Target Dana terhitung otomatis dari posting terkait, impor CSV atomik (umum + preset BCA/BSI/Mandiri) anti-duplikat `sourceSha256`, migrasi JSON cadangan `v0.1.0`, ekspor JSON penuh masjid, upload raster Logo/QRIS <=100 KB (tolak SVG/oversize), dan API publik `/api/public/:slug/summary` bebas PII.
+  - Header keamanan global (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control`) diterapkan juga pada rute HTML SPA melalui `runWorkerFirst` / `run_worker_first`.
+- **Aplikasi Web PWA & Halaman Publik (`src/client/`):**
+  - Shell seluler terpusat, daftar Ringkasan berkelompok harian + ikon kategori, Kas Plus (input Rupiah titik live, `+000`, kalkulator inline, saran riwayat lokal, Simpan & catat lagi, peringatan Dana Terikat, konfirmasi koreksi reversal & adjustment saldo awal).
+  - Halaman Laporan (Salin Teks, CSV anti-formula-injection, Cetak A4, Poster Kas Jumat PNG 1080×1350, Kuitansi Donasi lokal berterbilang PNG), Target Dana, Hub Pengelola Masjid, dan Halaman Publik Jamaah `/m/:slug` tanpa login yang menghormati toggle privasi.
+- **Pembersihan Legacy `v0.1.0`:**
+  - Menghapus modul offline/IndexedDB/portable legacy (`src/app/`, `src/storage/`, `src/offline/`, `src/features/`, `scripts/`, `tests/perf/`), dependensi `idb`, `fake-indexeddb`, `parse5`, serta memperbarui `AGENTS.md`, `docs/ACCEPTANCE_MATRIX.md`, dan suite E2E full-stack (`tests/e2e/support/cloud-server.ts` + 3 spec Chrome melawan Worker + Static Assets + Miniflare D1).
+  - Arsip offline/portable `v0.1.0` tetap dipertahankan pada tag git `v0.1.0`; fitur Gelombang 2 & 3 tetap berstatus `PLANNED`.
+- **Verifikasi Otomatis (2026-12-17, pasca-perubahan final):**
+  - `npm run typecheck`, `npm run lint`, `npm test` (36 file, 626 tes unit + integrasi Worker/D1), `npm run build` (Worker + Static Assets Cloudflare), dan `npm run test:e2e` (3 suite full-stack Windows Chrome melawan build nyata + Miniflare D1, 0 CSP violation, 0 horizontal overflow pada 360px/390px/1280px/683px, target sentuh >=44px). Tetap dibatasi oleh `docs/ACCEPTANCE_MATRIX.md §3` (belum diuji di perangkat Android/TV fisik maupun produksi Cloudflare).
+
 ## 2026-12-17 — Proposal Spesifikasi v2.0: Platform Cloud Multi-Masjid (5 Modul, Cloudflare Workers + D1)
 
 - Menyelesaikan riset benchmarking mendalam (Crawl 6-engine `run-d2f03cd4-f186-4c08-94d4-31cb069e271e`, 20 sumber primer, metadata GitHub open-source masjid & local-first finance, inspeksi layar referensi) dan memperbarui `docs/research/COMPETITORS.md`.

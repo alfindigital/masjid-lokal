@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { correctEntry, postEntry } from '../../src/domain/commands';
 import type { Dataset, Period, Summary } from '../../src/domain/model';
 import { countedPostings, summarize } from '../../src/domain/report';
-import { buildReport } from '../../src/features/reports/report-view';
+import { buildPublicReportLines } from '../../src/worker/routes/reports';
 import {
   BANK_ID, BUILDING_ID, CASH_ID, GOLDEN, OPERATIONAL_ID, adjustedOpeningBook, buildingCash, goldenBook, opBank, opCash,
   testUuid, transferInput, unwrap,
@@ -47,7 +47,11 @@ describe('countedPostings', () => {
   test.each(cases)('report lines are its in-period counted postings in ledger order — $name $period', ({ make, period }) => {
     const data = make();
     const counted = unwrap(countedPostings(data, period)).counted.filter((item) => item.bucket !== 'openingBalance');
-    const lines = unwrap(buildReport(data, period)).lines;
+    const lines = buildPublicReportLines(counted, {
+      funds: data.funds.map((f, idx) => ({ id: f.id, name: f.name, archived: f.archived, isRestricted: false, sortOrder: idx })),
+      accounts: data.accounts.map((a, idx) => ({ id: a.id, name: a.name, archived: a.archived, sortOrder: idx })),
+      categories: data.categories.map((c, idx) => ({ id: c.id, name: c.name, kind: c.kind, icon: 'tag', color: 'emerald', archived: c.archived, sortOrder: idx })),
+    });
     expect(lines.map((line) => [line.entryId, line.amount])).toEqual(counted.map((item) => [item.entry.id, item.posting.amount]));
   });
 

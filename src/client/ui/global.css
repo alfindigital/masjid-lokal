@@ -972,6 +972,69 @@ input[type='file']::file-selector-button {
   overflow-wrap: anywhere;
 }
 
+.public-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.public-identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.public-address {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-text);
+  overflow-wrap: anywhere;
+}
+
+.public-targets-list {
+  display: grid;
+  gap: 12px;
+}
+
+.public-target-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--background);
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.public-target-card h3 {
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+
+.public-qris-card {
+  justify-items: start;
+}
+
+.public-qris-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+
+.public-qris-img {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
 /* ---- Dialog / Modal ---- */
 
 .modal {
