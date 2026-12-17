@@ -181,6 +181,8 @@ const STORAGE_HINT: Record<string, string> = {
   quota: 'Ruang penyimpanan perangkat penuh. Kosongkan ruang, lalu coba lagi.',
   blocked: 'Penyimpanan ditahan tab Masjid Lokal lain. Tutup tab lain, lalu coba lagi.',
   closed: 'Aplikasi diperbarui di tab lain. Muat ulang halaman, lalu coba lagi.',
+  denied: 'Browser menolak penyimpanan untuk situs ini. Izinkan penyimpanan situs, lalu coba lagi.',
+  newer: 'Data di browser ini dibuat versi aplikasi yang lebih baru. Buka versi terbaru aplikasi ini (pasang pembaruan bila ditawarkan).',
   unavailable: 'Coba lagi beberapa saat lagi.',
 };
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-17 — Kandidat rilis v0.1.0
+
+- Naikkan versi aplikasi dari `0.0.0` ke `0.1.0` (`package.json` dan `src/app/version.ts`).
+- Perbaikan kerentanan keamanan devDependencies (`vite` 8.4.4, `eslint` 10.17.0, `typescript-eslint` 8.76.0, serta `cross-spawn`/`semver` transitif) hingga `npm audit` (penuh & produksi) 0 kerentanan.
+- Tambahkan ikon PWA PNG (`public/icon-192.png`, `public/icon-512.png`), tautkan di `public/manifest.webmanifest` serta `apple-touch-icon` di `index.html`.
+- Perbaikan keandalan & UX minor (TDD):
+  - Seragamkan pesan error penyimpanan `newer` (`VersionError`) dan `denied` di `src/ui/error-copy.ts`, `src/features/import/import-view.ts`, dan `src/features/backup/backup-view.ts`.
+  - Normalisasi otomatis pilihan dana/akun yang baru diarsipkan pada `OpeningForm` (`src/features/book/setup-draft.ts`, `src/features/book/Masters.tsx`) plus proteksi klik ganda (`busy` + `yieldToPaint()`).
+  - Pertahankan indikator "Membaca file cadangan…" selama uji baca-ulang di `src/features/backup/BackupPage.tsx` (`yieldToPaint()` sebelum baca dan `setChecking(false)` setelah verifikasi).
+  - Koreksi komentar upgrade `DB_VERSION` v1→v2 di `src/storage/indexed-db.ts` dan penyesuaian lint `@typescript-eslint/prefer-optional-chain`.
+- Perkuat sinkronisasi tes E2E pada Chrome 159 (menunggu region `Laporan Jumat` setelah klik tab `Laporan` dan `expect.poll(() => guarded(page))` sebelum uji `beforeunload`, tanpa mengubah ekspektasi penerimaan).
+- Sinkronisasi dokumentasi rilis & dukungan (`docs/release/support-guide.md`, `docs/release/mvp-acceptance.md`, `docs/validation/user-observations.md`, `AGENTS.md`).
+- Batas bukti tetap jujur: uji perangkat nyata Android (G-PLATFORM), Windows Edge, printer fisik, Excel/LibreOffice, putus jaringan fisik, pembaca layar, dan 3 sesi uji pengguna (G-USER) masih belum dijalankan.
+
 ## 2026-12-16 — Rilis open source (MIT License)
 
 - Publikasi source code Masjid Lokal sebagai proyek open source berlisensi MIT.

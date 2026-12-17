@@ -54,12 +54,14 @@ async function correctExpense(page: Page, amount: string): Promise<void> {
 /** The report summary values for the golden week 17–23 Oct, optionally filtered by account. */
 async function weekSummary(page: Page, account: 'Kas' | 'Bank' | null = null): Promise<string[]> {
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await page.getByLabel('Dari tanggal').fill('2026-10-17');
-  await page.getByLabel('Sampai tanggal').fill('2026-10-23');
-  const select = page.getByLabel('Akun', { exact: true });
+  const report = page.getByRole('region', { name: 'Laporan Jumat' });
+  await expect(report).toBeVisible();
+  await report.getByLabel('Dari tanggal').fill('2026-10-17');
+  await report.getByLabel('Sampai tanggal').fill('2026-10-23');
+  const select = report.getByLabel('Akun', { exact: true });
   if (account === null) await select.selectOption({ index: 0 });
   else await select.selectOption({ label: account });
-  return page.getByRole('definition').allInnerTexts();
+  return report.getByRole('definition').allInnerTexts();
 }
 
 async function envelope(path: string): Promise<BackupEnvelope> {
@@ -283,8 +285,10 @@ test('A04 archive journey: verified export, per-cell closing, explicit new book 
 
   // Closing per cell for October (the archive guide reads these from the report account filter).
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await page.getByLabel('Dari tanggal').fill('2026-10-01');
-  await page.getByLabel('Sampai tanggal').fill('2026-10-31');
+  const report = page.getByRole('region', { name: 'Laporan Jumat' });
+  await expect(report).toBeVisible();
+  await report.getByLabel('Dari tanggal').fill('2026-10-01');
+  await report.getByLabel('Sampai tanggal').fill('2026-10-31');
   const closing = page.getByRole('definition').last();
   await page.getByLabel('Akun', { exact: true }).selectOption({ label: 'Kas' });
   await expect(closing).toHaveText('Rp820.000');
@@ -318,8 +322,9 @@ test('A04 archive journey: verified export, per-cell closing, explicit new book 
   await expect(totalBalance(page)).toHaveText('Rp1.120.000');
 
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await page.getByLabel('Dari tanggal').fill('2026-11-01');
-  await page.getByLabel('Sampai tanggal').fill('2026-11-06');
+  await expect(report).toBeVisible();
+  await report.getByLabel('Dari tanggal').fill('2026-11-01');
+  await report.getByLabel('Sampai tanggal').fill('2026-11-06');
   await expect(page.getByRole('definition')).toHaveText(['Rp0', 'Rp1.120.000', 'Rp0', 'Rp0', 'Rp0', 'Rp0', 'Rp0', 'Rp1.120.000']);
 
   // The old archive is untouched by the new book and still decodes to the October book.

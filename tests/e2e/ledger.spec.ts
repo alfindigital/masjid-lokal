@@ -271,6 +271,19 @@ test('masters: an archived category is not offered for new entries but stays in 
   await expect(ledgerItems(page).filter({ hasText: 'Donasi' })).toHaveCount(1);
 });
 
+test('masters: OpeningForm switches away from a newly archived account without failing', async ({ page }) => {
+  await createBook(page);
+  await page.getByRole('link', { name: 'Data' }).click();
+  // Default selection in OpeningForm starts on Kas; archiving Kas must fall back to Bank.
+  await page.getByRole('button', { name: 'Arsipkan akun Kas' }).click();
+  await page.getByRole('dialog', { name: 'Arsipkan akun Kas?' }).getByRole('button', { name: 'Arsipkan' }).click();
+  await expect(page.getByRole('list', { name: 'Daftar akun' }).getByRole('listitem').filter({ hasText: 'Kas' })).toContainText('Diarsipkan');
+  await page.getByLabel('Jumlah saldo awal').fill('250.000');
+  await page.getByRole('button', { name: 'Simpan saldo awal' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saldo awal tersimpan' })).toBeVisible();
+  await expect(totalBalance(page)).toHaveText('Rp1.250.000');
+});
+
 test('FR-04: the correction dialog previews original, reversal, replacement and reason', async ({ page }) => {
   await createBook(page);
   await recordIncome(page, '2026-10-17', '200.000');

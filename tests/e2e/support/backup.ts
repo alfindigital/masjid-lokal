@@ -103,11 +103,13 @@ export async function ledgerState(page: Page) {
 /** The public report for 1–31 Oct 2026 (summary and lines; issue revision/time excluded). */
 export async function reportState(page: Page) {
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await page.getByLabel('Dari tanggal').fill('2026-10-01');
-  await page.getByLabel('Sampai tanggal').fill('2026-10-31');
+  const report = page.getByRole('region', { name: 'Laporan Jumat' });
+  await expect(report).toBeVisible();
+  await report.getByLabel('Dari tanggal').fill('2026-10-01');
+  await report.getByLabel('Sampai tanggal').fill('2026-10-31');
   return {
-    period: await page.getByRole('heading', { name: /^Periode:/ }).innerText(),
-    summary: await page.getByLabel('Ringkasan laporan').innerText(),
-    lines: await page.getByRole('list', { name: 'Rincian laporan' }).innerText(),
+    period: await report.getByRole('heading', { name: /^Periode:/ }).innerText(),
+    summary: await report.getByLabel('Ringkasan laporan').innerText(),
+    lines: await report.getByRole('list', { name: 'Rincian laporan' }).innerText(),
   };
 }

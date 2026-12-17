@@ -1,6 +1,6 @@
-# Panduan dukungan — Masjid Lokal (kandidat rilis T10)
+# Panduan dukungan — Masjid Lokal (kandidat rilis 0.1.0)
 
-Status: draf untuk review owner. Bukan janji layanan dan belum ada kanal dukungan publik (SECURITY §9). Semua batas di bawah berlaku untuk build `0.0.0` di branch `feat/m0-distribution`.
+Status: draf untuk review owner. Bukan janji layanan dan belum ada kanal dukungan publik (SECURITY §9). Semua batas di bawah berlaku untuk build `0.1.0` di branch `main`.
 
 ## 1. Di mana data dan cadangan berada
 
@@ -58,4 +58,4 @@ File cadangan memuat seluruh buku, **termasuk catatan internal, alasan koreksi d
 
 ## 7. Batas kapasitas
 
-10.000 transaksi biasa per buku (koreksi, saldo awal dan koreksi saldo awal di luar kuota); file cadangan ≤20 MiB; pencatatan baru berhenti pada 18 MiB agar koreksi masih muat. Pada buku sangat besar penyimpanan terasa lambat: pengukuran T10 mencatat simpan p95 di atas target 500 ms pada buku 10.000 transaksi (lihat `docs/release/mvp-acceptance.md`). Saat kuota penuh, ikuti `docs/release/archive-guide.md`.
+10.000 transaksi biasa per buku (koreksi, saldo awal dan koreksi saldo awal di luar kuota); file cadangan ≤20 MiB; pencatatan baru berhenti pada 18 MiB agar koreksi masih muat. Di Chrome desktop headless pada buku maksimum 10.000 transaksi, simpan p95 tercatat 195 ms dan buka Ringkasan p95 63 ms (memenuhi target NFR-02; laporan setahun 1,1 s); perangkat Android atau PC lemah belum diukur (lihat `docs/release/mvp-acceptance.md`). Saat kuota penuh, ikuti `docs/release/archive-guide.md`.

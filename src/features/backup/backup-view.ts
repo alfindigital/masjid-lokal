@@ -65,7 +65,7 @@ export function buildRestorePreview(text: string, active: Dataset | null): Resul
   const { dataset, exportedAt, appVersion } = decoded.value;
   const source: SourceFacts = { ...bookFacts(dataset), exportedAt, appVersion };
   const current = active === null ? null : bookFacts(active);
-  const sameBook = current !== null && current.bookId === source.bookId;
+  const sameBook = current?.bookId === source.bookId;
   const notices: string[] = [];
   if (current !== null && !sameBook) notices.push('Buku di file berbeda dengan buku aktif. Buku aktif akan diganti seluruhnya, tidak digabung.');
   if (current !== null && sameBook && source.revision < current.revision) {
@@ -83,6 +83,7 @@ const STORAGE_HINT: Record<string, string> = {
   blocked: 'Penyimpanan ditahan tab Masjid Lokal lain. Tutup tab lain, lalu coba lagi.',
   closed: 'Aplikasi diperbarui di tab lain. Muat ulang halaman, lalu coba lagi.',
   denied: 'Browser menolak penyimpanan untuk situs ini. Izinkan penyimpanan situs, lalu coba lagi.',
+  newer: 'Data di browser ini dibuat versi aplikasi yang lebih baru. Buka versi terbaru aplikasi ini (pasang pembaruan bila ditawarkan).',
   unavailable: 'Coba lagi beberapa saat lagi.',
 };
 

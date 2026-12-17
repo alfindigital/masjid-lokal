@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { emptySetup, setupDraftDirty, setupToForm, type SetupDraft } from '../../src/features/book/setup-draft';
+import { activeSelection, emptySetup, setupDraftDirty, setupToForm, type SetupDraft } from '../../src/features/book/setup-draft';
 import { errorCopy } from '../../src/ui/error-copy';
 
 // Book setup parsing (FR-01: opening may be zero or negative with confirmation)
@@ -59,6 +59,13 @@ describe('errorCopy (DESIGN_SPEC §6)', () => {
     expect(errorCopy({ code: 'STORAGE_FAILED', message: 'x', fields: { storage: 'unavailable' } })).toContain('Catatanmu masih di formulir.');
   });
 
+  test('newer-version storage failure names the newer app version, keeps the form and never advises reload', () => {
+    const copy = errorCopy({ code: 'STORAGE_FAILED', message: 'raw', fields: { storage: 'newer' } });
+    expect(copy).toContain('versi aplikasi yang lebih baru');
+    expect(copy).toContain('Catatanmu masih di formulir.');
+    expect(copy).not.toMatch(/muat ulang/i);
+  });
+
   test('other errors keep the domain message', () => {
     expect(errorCopy({ code: 'VALIDATION_ERROR', message: 'Tanggal tidak valid.' })).toBe('Tanggal tidak valid.');
   });
@@ -80,5 +87,27 @@ describe('setupDraftDirty', () => {
   });
   test('only spaces in the name stay clean', () => {
     expect(setupDraftDirty({ ...emptySetup(), name: '   ' })).toBe(false);
+  });
+});
+
+describe('activeSelection (OpeningForm master normalization)', () => {
+  const items = [
+    { id: 'a', name: 'Kas', archived: true },
+    { id: 'b', name: 'Bank', archived: false },
+    { id: 'c', name: 'Bank 2', archived: false },
+  ];
+
+  test('keeps an active selection', () => {
+    expect(activeSelection(items, 'c')).toBe('c');
+  });
+
+  test('replaces an archived or unknown selection with the first active master', () => {
+    expect(activeSelection(items, 'a')).toBe('b');
+    expect(activeSelection(items, 'missing')).toBe('b');
+    expect(activeSelection(items, '')).toBe('b');
+  });
+
+  test('returns empty string when no active master exists', () => {
+    expect(activeSelection([{ id: 'a', name: 'Kas', archived: true }], 'a')).toBe('');
   });
 });

@@ -15,10 +15,10 @@
 - Gunakan tes independen per invariant/failure, tanpa kuota jumlah test. Jangan menafsirkan validasi struktur dokumen sebagai bukti runtime.
 - Pertahankan G-USER/T00 dan G-PLATFORM sebagai gate masa depan; jangan merekrut, menguji browser atau mengimplementasikan dalam sesi revisi dokumen.
 
-## Tooling M0 (sejak 2026-10-23, branch feat/m0-distribution)
+## Tooling M0 (sejak 2026-10-23, aktif di branch main)
 
 - Status: MVP (T00–T10) selesai dan diverifikasi di Windows Chrome; fitur lanjutan M4–M6 lihat `specs/ROADMAP.md`.
-- Node v24.15.0, npm 11.19.0; semua dependency `--save-exact`. TypeScript dipin 6.0.3 karena typescript-eslint 8.72 butuh <6.1.
+- Node v24.x (diverifikasi di v24.15.0 & v24.22.1), npm 11.19.0; semua dependency `--save-exact`. TypeScript dipin 6.0.3 karena typescript-eslint 8.76.0 butuh <6.1; devDependencies keamanan diperbarui ke vite 8.4.4, eslint 10.17.0, typescript-eslint 8.76.0.
 - Gate wajib sebelum commit: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run build:portable`, `npm run verify:artifacts`, `npm run test:e2e`.
 - Playwright memakai browser sistem (`channel: 'chrome'`/`'msedge'`); jangan jalankan `npx playwright install`. `npm run test:e2e` = Windows Chrome; `npm run test:e2e:edge` terpisah karena policy Edge mesin ini (URLBlocklist=*) memblokir navigasi. Jangan ubah policy sistem.
 - Portable = satu file `dist-portable/masjid-lokal-offline.html` dengan CSP hash; `verify:artifacts` wajib exit 0. Build gagal bila bundle memuat `<!--`.
@@ -28,7 +28,7 @@
 - Taruh logika service worker di `src/offline/shell-cache.ts` (install semua-atau-tidak dengan cek SHA-256, verify, routing) dan state update di `src/offline/update.ts`; `sw.ts` hanya wiring. Jangan `skipWaiting` saat install, jangan sentuh IndexedDB saat activate, dan aktifkan update hanya lewat `requestUpdate()` setelah pilihan pengguna (ditolak saat dirty).
 - Turunkan versi cache dari entri precache + kode worker (`manifestVersion(entries, code)`), jangan pernah menghapus cache yang sudah ada sebelum install dimulai, jalankan VERIFY ulang setelah update gagal, dan ambil semua copy status offline dari `offlineView` (`src/features/status/offline-view.ts`).
 - Tampilkan "Bisa dipakai tanpa internet di perangkat ini." hanya lewat `OfflineStatus` (`src/features/status/OfflineStatus.tsx`) saat state `ready` (halaman dikontrol + VERIFY cache lolos); jangan pakai `navigator.onLine` sebagai bukti.
-- Biarkan precache dihasilkan dari isi `dist/` oleh `scripts/lib/service-worker-build.mjs` (plugin di `vite.config.ts`, baris pertama `dist/sw.js`); jangan memelihara daftar aset manual, dan taruh file statis PWA baru di `public/`.
+- Biarkan precache dihasilkan dari isi `dist/` oleh `scripts/lib/service-worker-build.mjs` (plugin di `vite.config.ts`, baris pertama `dist/sw.js`); jangan memelihara daftar aset manual, dan taruh file statis PWA baru di `public/` (`manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`).
 - Jalankan `npm run build` dan `npm run build:portable` setelah mengubah src/public/scripts/lib/index.html/package*.json/vite.config.ts: stamp `.build-stamps/` (`scripts/lib/build-stamp.mjs`) membuat `verify:artifacts` dan global setup Playwright menolak output basi atau yang diubah setelah build.
 - Hitung sinyal dirty minimal (`entryDraftDirty` OR `datasetNeedsFileSave` portable) di `Workspace` (`src/app/App.tsx`) dan teruskan ke `OfflineStatus`; T09 memperluasnya.
 - Pasang CSP PWA tepat setelah `<meta charset>` (plugin `vite.config.ts`); `verify:artifacts` menolak bila charset bukan elemen pertama `<head>`.

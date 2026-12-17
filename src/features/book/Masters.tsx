@@ -10,8 +10,9 @@ import { CheckboxField, SelectField, TextField } from '../../ui/fields';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { openingWarnings } from '../ledger/ledger-view';
 import { MasterSection, NOUN } from './MasterSection';
-import { parseSignedRupiah } from './setup-draft';
+import { activeSelection, parseSignedRupiah } from './setup-draft';
 import { useDirtySource } from '../status/dirty';
+import { yieldToPaint } from '../../ui/yield';
 
 // Data → master: funds, accounts, categories and the opening of further
 // fund/account cells. Archive asks for confirmation and keeps history readable.
@@ -35,17 +36,22 @@ function OpeningForm({ data, onOpening, onStatus }: { data: Dataset; onOpening: 
   const prefix = useId();
   const funds = data.funds.filter((item) => !item.archived).map((item) => ({ value: item.id, label: item.name }));
   const accounts = data.accounts.filter((item) => !item.archived).map((item) => ({ value: item.id, label: item.name }));
-  const [fundId, setFundId] = useState(funds[0]?.value ?? '');
-  const [accountId, setAccountId] = useState(accounts[0]?.value ?? '');
+  const [selectedFundId, setFundId] = useState(funds[0]?.value ?? '');
+  const [selectedAccountId, setAccountId] = useState(accounts[0]?.value ?? '');
+  const fundId = activeSelection(data.funds, selectedFundId);
+  const accountId = activeSelection(data.accounts, selectedAccountId);
   const [amount, setAmount] = useState('');
   const [negative, setNegative] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ input: OpeningInput; warnings: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const ids = useRef<{ id: Id; commandId: Id; createdAt: string } | null>(null);
   useDirtySource(amount.trim() !== '');
 
   function submit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (busyRef.current) return;
     const parsed = parseSignedRupiah(amount, negative);
     if (!parsed.ok) {
       setError(parsed.error.message);
@@ -62,7 +68,13 @@ function OpeningForm({ data, onOpening, onStatus }: { data: Dataset; onOpening: 
   }
 
   async function save(input: OpeningInput): Promise<void> {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    await yieldToPaint();
     const result = await onOpening(input, basisOf(data));
+    busyRef.current = false;
+    setBusy(false);
     if (!result.ok) {
       const fields = Object.values(result.error.fields ?? {});
       setError(fields[0] ?? errorCopy(result.error));
@@ -86,7 +98,7 @@ function OpeningForm({ data, onOpening, onStatus }: { data: Dataset; onOpening: 
         </div>
         <TextField id={`${prefix}-amount`} label="Jumlah saldo awal" inputMode="numeric" value={amount} required error={error ?? undefined} onChange={setAmount} />
         <CheckboxField id={`${prefix}-negative`} label="Jumlah minus (di bawah nol)" checked={negative} onChange={setNegative} />
-        <button type="submit" className="button-primary">Simpan saldo awal</button>
+        <button type="submit" className="button-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan saldo awal'}</button>
       </form>
       {pending === null ? null : (
         <ConfirmDialog

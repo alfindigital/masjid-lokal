@@ -99,6 +99,14 @@ describe('restoreErrorCopy', () => {
     expect(copy).not.toContain('secret');
   });
 
+  test('a newer-version storage failure names the newer app version and never advises reload', () => {
+    const copy = restoreErrorCopy({ code: 'STORAGE_FAILED', message: 'raw', fields: { storage: 'newer' } });
+    expect(copy).toContain('Pemulihan tidak tersimpan; buku lama tetap utuh.');
+    expect(copy).toContain('versi aplikasi yang lebih baru');
+    expect(copy).not.toMatch(/muat ulang/i);
+    expect(copy).not.toContain('raw');
+  });
+
   test('validation failures show the codec message', () => {
     expect(restoreErrorCopy({ code: 'UNSUPPORTED_VERSION', message: 'Versi baru.' })).toBe('Versi baru.');
   });

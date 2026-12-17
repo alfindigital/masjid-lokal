@@ -143,6 +143,16 @@ describe('error copy', () => {
     expect(importErrorCopy({ code: 'STALE_REVISION', message: 'x' })).toContain('pratinjau ulang');
     expect(importErrorCopy({ code: 'STORAGE_FAILED', message: 'raw', fields: { storage: 'quota' } })).toContain('tidak tersimpan');
   });
+
+  test('denied and newer storage failures give specific recovery hints', () => {
+    const denied = importErrorCopy({ code: 'STORAGE_FAILED', message: 'raw', fields: { storage: 'denied' } });
+    expect(denied).toContain('menolak penyimpanan');
+    expect(denied).not.toContain('raw');
+    const newer = importErrorCopy({ code: 'STORAGE_FAILED', message: 'raw', fields: { storage: 'newer' } });
+    expect(newer).toContain('versi aplikasi yang lebih baru');
+    expect(newer).not.toMatch(/muat ulang/i);
+    expect(newer).not.toContain('raw');
+  });
 });
 
 describe('mapping form updates', () => {

@@ -9,7 +9,7 @@
 | Alasan status | Owner belum memberi izin kontak/rekrutmen pengurus dan belum ada peserta. Dokumen ini hanya materi persiapan. |
 | Yang boleh ditulis di sini | Hanya hasil sesi yang benar-benar dijalankan owner/fasilitator. Agent tidak mengisi hasil, kutipan, peserta atau angka. |
 
-Dokumen ini bukan bukti kebutuhan pengguna, bukan statistik pasar dan bukan pengganti review owner. Status hanya berubah melalui entri di `docs/validation/decision-log.md`.
+Dokumen ini bukan bukti kebutuhan pengguna, bukan statistik pasar dan bukan pengganti review owner. Status hanya berubah melalui keputusan eksplisit owner (catatan: `docs/validation/decision-log.md` historis dari fase prarilis telah diarsipkan saat publikasi open source; keputusan baru dicatat di `CHANGELOG.md` atau dokumen keputusan proyek).
 
 ## 1. Tujuan sesi
 
@@ -197,4 +197,4 @@ Tiga sesi adalah sinyal kualitatif, bukan statistik. Tulis jumlah mentah ("2 dar
 
 **KPI PRODUCT_SPEC 1.5:** target "≥80% mencatat pemasukan tanpa bantuan" pada tiga peserta berarti 3 dari 3; median "laporan ≤2 menit" diukur pada aplikasi nyata (M4), bukan walkthrough kertas. Waktu kertas hanya baseline.
 
-**Tidak boleh disimpulkan:** G-USER lulus, produk tervalidasi, atau adopsi pasar. Hasil sesi + keputusan owner dicatat sebagai entri baru di `decision-log.md`.
+**Tidak boleh disimpulkan:** G-USER lulus, produk tervalidasi, atau adopsi pasar. Hasil sesi + keputusan owner dicatat secara eksplisit (mis. di `CHANGELOG.md` atau dokumen keputusan proyek; `decision-log.md` historis diarsipkan saat publikasi open source).

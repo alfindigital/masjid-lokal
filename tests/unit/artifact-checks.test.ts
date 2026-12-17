@@ -512,6 +512,15 @@ describe('T08: web app manifest stays same-origin', () => {
     expect(checkWebManifest(JSON.stringify(valid))).toEqual([]);
   });
 
+  test('a manifest with relative SVG and PNG icons passes', () => {
+    const icons = [
+      { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+      { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ];
+    expect(checkWebManifest(JSON.stringify({ ...valid, icons }))).toEqual([]);
+  });
+
   test('an absolute start_url is rejected', () => {
     expect(checkWebManifest(JSON.stringify({ ...valid, start_url: 'https://evil.example/' })).join('\n')).toMatch(/start_url/);
   });

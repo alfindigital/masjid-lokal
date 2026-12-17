@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises';
+import { APP_VERSION } from '../../src/app/version';
 import { postEntry } from '../../src/domain/commands';
 import { encodeBackup } from '../../src/features/backup/codec';
 import { cashInput, makeBook, opCash, unwrap } from '../fixtures/book';
@@ -30,7 +31,7 @@ test('FR-08/FR-09: a PWA backup restored in a fresh browser context shows the sa
 
   // SECURITY §2/§10: the file is plaintext, versioned and carries private notes; the page says so.
   const file = await readJson(path);
-  expect(file).toMatchObject({ format: 'masjid-lokal', schemaVersion: 1, appVersion: '0.0.0' });
+  expect(file).toMatchObject({ format: 'masjid-lokal', schemaVersion: 1, appVersion: APP_VERSION });
   expect(JSON.stringify(file)).toContain(PRIVATE);
   await expect(page.getByText('termasuk catatan internal dan alasan koreksi, sebagai teks biasa yang tidak dienkripsi')).toBeVisible();
 
@@ -69,8 +70,10 @@ test('FLOW-04: handover replaces another book after typed source name; the repor
   await page.goto('/');
   await setupBook(page, 'Masjid Lama');
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await page.getByLabel('Dari tanggal').fill('2026-10-05');
-  await expect(page.getByRole('button', { name: 'Pakai usulan Jumat' })).toBeVisible();
+  const report = page.getByRole('region', { name: 'Laporan Jumat' });
+  await expect(report).toBeVisible();
+  await report.getByLabel('Dari tanggal').fill('2026-10-05');
+  await expect(report.getByRole('button', { name: 'Pakai usulan Jumat' })).toBeVisible();
 
   await openData(page);
   await previewRestore(page, path);
@@ -92,7 +95,8 @@ test('FLOW-04: handover replaces another book after typed source name; the repor
 
   // T05 keyed the report page on the book id: the restored book gets a fresh proposal, not the old dates.
   await page.getByRole('link', { name: 'Laporan' }).click();
-  await expect(page.getByRole('button', { name: 'Pakai usulan Jumat' })).toHaveCount(0);
+  await expect(report).toBeVisible();
+  await expect(report.getByRole('button', { name: 'Pakai usulan Jumat' })).toHaveCount(0);
   await expect(page.getByText('Saldo akhir')).toBeVisible();
   await expect(page.getByLabel('Ringkasan laporan')).toContainText('Rp570.000');
 });

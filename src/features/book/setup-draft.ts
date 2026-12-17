@@ -1,6 +1,6 @@
 import type { NewBookForm } from '../../app/application';
 import { fail, ok, type Result } from '../../domain/errors';
-import type { TimeZone } from '../../domain/model';
+import type { Id, Master, TimeZone } from '../../domain/model';
 import { parseRupiah } from '../../domain/money';
 
 // Book setup form model (FR-01, USER_FLOW FLOW-01). The opening is typed as a
@@ -44,4 +44,10 @@ export function setupToForm(draft: SetupDraft): Result<NewBookForm> {
   if (!amount.ok) fields['opening'] = amount.error.message;
   if (!amount.ok || Object.keys(fields).length > 0) return fail('VALIDATION_ERROR', 'Periksa isian buku.', fields);
   return ok({ name: draft.name.trim(), startDate: draft.startDate, timeZone: draft.timeZone, openingAmount: amount.value });
+}
+
+/** Keeps an active master id, or falls back to the first active master so archived ids are never submitted. */
+export function activeSelection(list: readonly Master[], selected: Id): Id {
+  if (list.some((item) => item.id === selected && !item.archived)) return selected;
+  return list.find((item) => !item.archived)?.id ?? '';
 }

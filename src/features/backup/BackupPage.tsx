@@ -4,6 +4,7 @@ import { APP_VERSION } from '../../app/version';
 import type { Dataset } from '../../domain/model';
 import { startDownload } from '../../ui/download';
 import { StatusBanner, type StatusTone } from '../../ui/StatusBanner';
+import { yieldToPaint } from '../../ui/yield';
 import {
   downloadRequested, identityOf, readBackSucceeded, type BackupSession,
 } from '../status/backup-identity';
@@ -52,14 +53,16 @@ export function BackupPage({ data, session, onSession }: BackupPageProps) {
     if (file === undefined) return;
     setChecking(true);
     setStatus(null);
+    await yieldToPaint();
     const text = await readBackupFile(file);
     input.value = '';
-    setChecking(false);
     if (!text.ok) {
+      setChecking(false);
       setStatus({ message: text.error.message, tone: 'warning' });
       return;
     }
     const result = readBackBackup(text.value, data);
+    setChecking(false);
     if (!result.ok) {
       setStatus({ message: `${result.error.message} Status cadangan tidak berubah.`, tone: 'warning' });
       return;

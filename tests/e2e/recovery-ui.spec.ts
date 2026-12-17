@@ -139,6 +139,7 @@ test('TECH_SPEC §5: closing a page with an unsaved entry form raises the real b
   await createBook(page);
   await openEntryForm(page, 'Uang masuk');
   await page.getByLabel('Nominal').fill('75.000');
+  await expect.poll(() => guarded(page)).toBe(true);
   const prompts: string[] = [];
   page.on('dialog', (dialog) => {
     prompts.push(dialog.type());

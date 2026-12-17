@@ -58,8 +58,8 @@ export interface IndexedRepositoryOptions extends Partial<RepositoryDeps> {
 
 /**
  * Opens (creating or upgrading) the book database; datasets/preferences use external keys, snapshots keyPath `id`.
- * v1 -> v2 writes the active-meta record for an existing readable active book. A failure there is harmless:
- * without meta, commit falls back to reading the full active record.
+ * v1 -> v2 writes the active-meta record for an existing readable active book. If that write fails (e.g. quota),
+ * the versionchange transaction aborts cleanly so the database stays at v1 without losing data until space is freed.
  */
 export function openBookDatabase(name: string, events: ConnectionEvents, version = DB_VERSION): Promise<BookDb> {
   return openDB<MasjidDbSchema>(name, version, {

@@ -144,3 +144,48 @@ Perbaikan (final fix wave, commit `d0a607a`..`1df950b`):
 - G-USER: UNVALIDATED, 0 sesi pengguna.
 
 Status pilot: belum ada pilot dan belum ada peserta. Rekrutmen/observasi tetap di T00 setelah izin kontak; M4 hanya setelah kandidat stabil dan persetujuan peserta.
+
+## 9. Pembaruan 2026-12-17 (kandidat v0.1.0, branch `main`)
+
+Pembaruan ini mempertahankan kontrak domain/storage/spec yang sama (tanpa mengubah benchmark NFR-02 historis di §5), menaikkan versi aplikasi dari `0.0.0` ke `0.1.0`, menambal seluruh kerentanan devDependencies, menambahkan ikon PWA PNG (`192×192` & `512×512`), memperbaiki beberapa kasus tepi UI/copy minor, dan mengoreksi komentar upgrade v1→v2 pada `src/storage/indexed-db.ts` (yang disebut di §7 butir 2).
+
+### Lingkungan & lockfile
+
+| Item | Nilai |
+|---|---|
+| Node / npm | v24.22.1 / 11.19.0 |
+| Browser uji | Chrome 159.0.8154.59 (channel sistem, headless, Playwright 1.64.1) |
+| App version | `0.1.0` (`package.json` = `APP_VERSION`) |
+| Lockfile SHA-256 | `e41ba8a3041610d627e1a6ce6dedd99bae02f0b3c9f66f979145b222e4e5c5b1` |
+
+### Artefak build v0.1.0
+
+| File | Byte | SHA-256 |
+|---|---|---|
+| `dist-portable/masjid-lokal-offline.html` | 453.757 | `cf805ca1a9ea902b40f995110f3ca4bcd0a5bf668e32be80507b1e18e3b98439` |
+| `dist/assets/index-Kx9epxcE.js` | 452.162 | `b4d8e3db6e696d5d419e901372a27891822c7155079b0d8fc187d7e4a3e1dc67` |
+| `dist/assets/index-DvV3Tjnd.css` | 10.738 | `df2f6dd51924572fa7c973f5b8f7374166621c19a1f26f17bce5de96f5a7d4b4` |
+| `dist/icon-512.png` | 7.627 | `61f7d121d4f66dff56543d9571e3dc758fcfb2559d56d881d776d833c54d3105` |
+| `dist/sw.js` | 4.051 | `55eb04d043f0971ac447d0e9a6bd5bd3929ac97ec7ce0746518b15877bcc4679` |
+| `dist/icon-192.png` | 2.621 | `343f1cb6121dd0897eb5a75b03cbef630177b4160cdbafa74a818acf78680a53` |
+| `dist/index.html` | 1.043 | `8e00a700010c139ef6bfb3c90283992cb6fe38f63aed96353d81e9775527a003` |
+| `dist/manifest.webmanifest` | 579 | `82b99156b6ea6da4a95114c327e1e5b0c9c3893430fab3fcdfb980d235fde0c0` |
+| `dist/icon.svg` | 516 | `c779584ff8a006cc2368e7f8b42930ced939fd782fc0bec2fb6fc47ee83ff81c` |
+
+Total shell PWA `dist/`: 479.337 byte (0,46 MiB ≤ 5 MiB); file portable: 453.757 byte (0,43 MiB ≤ 5 MiB). Semua file termasuk `icon-192.png` dan `icon-512.png` masuk precache manifest `dist/sw.js` dengan ukuran dan SHA-256 terverifikasi.
+
+### Gate v0.1.0 (dijalankan 2026-12-17)
+
+| Perintah | Exit | Hasil |
+|---|---|---|
+| `npm run typecheck` | 0 | tsc app + tsc node config |
+| `npm run lint` | 0 | 0 error/warning (`eslint` 10.17.0, `typescript-eslint` 8.76.0) |
+| `npm test` | 0 | 56 file, 1.560 tes lolos |
+| `npm run build` | 0 | 8 file di `dist/` (`vite` 8.4.4) |
+| `npm run build:portable` | 0 | 1 file HTML, validasi parse5 + CSP lolos |
+| `npm run verify:artifacts` | 0 | semua cek statis lolos; `Not scanned (non-text): dist/icon-192.png, dist/icon-512.png` |
+| `npm run test:e2e` | 0 | 105 tes lolos (Windows Chrome 159.0.8154.59) |
+| `npm audit` | 0 | 0 kerentanan |
+| `npm audit --omit=dev` | 0 | 0 kerentanan |
+
+Catatan uji E2E di Chrome 159: tiga helper navigasi tab `Laporan` (`tests/e2e/support/backup.ts`, `tests/e2e/backup.spec.ts`, `tests/e2e/acceptance.spec.ts`) dan satu guard penutupan tab (`tests/e2e/recovery-ui.spec.ts`) diperkeras agar menunggu region `Laporan Jumat` / status `guarded()` sebelum interaksi, tanpa mengubah ekspektasi penerimaan maupun kontrak. Daftar `NOT RUN` di §8 tetap berlaku penuh hingga owner menjalankan uji perangkat nyata Android (G-PLATFORM) dan 3 sesi pengguna (G-USER).

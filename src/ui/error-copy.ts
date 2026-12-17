@@ -11,6 +11,7 @@ const STORAGE_COPY: Record<string, string> = {
   blocked: 'Penyimpanan sedang ditahan tab lain. Tutup tab Masjid Lokal yang lain, lalu coba lagi. Catatanmu masih di formulir.',
   closed: 'Penyimpanan ditutup karena aplikasi diperbarui di tab lain. Salin catatan ini, lalu muat ulang halaman.',
   denied: 'Browser menolak penyimpanan untuk situs ini. Catatanmu masih di formulir. Izinkan penyimpanan situs, atau simpan cadangan ke file.',
+  newer: 'Data buku di browser ini dibuat versi aplikasi yang lebih baru. Catatanmu masih di formulir. Buka versi terbaru aplikasi ini (pasang pembaruan bila ditawarkan).',
   unavailable: 'Perubahan belum tersimpan di perangkat. Catatanmu masih di formulir. Coba lagi atau simpan cadangan ke file.',
 };
 
