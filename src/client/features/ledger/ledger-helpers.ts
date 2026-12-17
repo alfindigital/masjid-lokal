@@ -251,7 +251,9 @@ export function parseSignedOpeningAmount(raw: string, negative: boolean): Result
       error: { code: 'VALIDATION_ERROR', message: 'Nominal saldo awal wajib diisi.' },
     };
   }
-  if (hasArithmeticOperator(trimmed)) {
+  const hasLeadingMinus = trimmed.startsWith('-');
+  const unsigned = hasLeadingMinus ? trimmed.slice(1).trim() : trimmed;
+  if (hasArithmeticOperator(unsigned)) {
     const evaluated = evaluateRupiahExpression(trimmed);
     if (!evaluated.ok) return evaluated;
     return {
@@ -259,10 +261,16 @@ export function parseSignedOpeningAmount(raw: string, negative: boolean): Result
       value: negative ? -evaluated.value : evaluated.value,
     };
   }
-  const normalized = formatRupiahInput(trimmed);
-  const parsed = parseRupiah(normalized === '' ? trimmed : normalized);
+  if (hasLeadingMinus && unsigned === '') {
+    return {
+      ok: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Nominal saldo awal wajib diisi.' },
+    };
+  }
+  const parsed = parseRupiah(unsigned);
   if (!parsed.ok) return parsed;
-  const signed = negative && parsed.value !== 0 ? -parsed.value : parsed.value;
+  const isNegative = negative || hasLeadingMinus;
+  const signed = isNegative && parsed.value !== 0 ? -parsed.value : parsed.value;
   return { ok: true, value: signed };
 }
 

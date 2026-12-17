@@ -4,16 +4,13 @@ import type {
   MasjidDto,
   MasjidMembershipSummaryDto,
   MeDto,
-  TargetDto,
 } from '../shared/contracts';
 import { canPerform } from '../shared/rbac';
 import { apiClient, type LedgerResponseDto } from './api/client';
 import {
   clearMasjidReadCache,
   getLastMasjidId,
-  readReadCache,
   setLastMasjidId,
-  writeReadCache,
 } from './api/read-cache';
 import { AcceptInvitePage } from './features/auth/AcceptInvitePage';
 import { AuthPage } from './features/auth/AuthPage';
@@ -35,6 +32,12 @@ import {
 } from './ui/icons';
 
 import { parseAppLocation, type AppLocation, type AppTab } from './routing';
+import {
+  loadMasjidWorkspace,
+  resolveFreshReloadLedger,
+  type LedgerLoadResult,
+  type TargetsLoadResult,
+} from './workspace';
 
 export { parseAppLocation, type AppLocation, type AppTab };
 
@@ -48,92 +51,6 @@ function selectPreferredMasjidId(
     return preferredId;
   }
   return active[0]?.masjidId ?? null;
-}
-
-type LedgerLoadResult =
-  | {
-      masjidId: string;
-      status: 'ready';
-      data: LedgerResponseDto;
-      fromCache: boolean;
-      errorMessage: string | null;
-    }
-  | {
-      masjidId: string;
-      status: 'error';
-      data: null;
-      fromCache: false;
-      errorMessage: string;
-    };
-
-interface TargetsLoadResult {
-  masjidId: string;
-  targets: TargetDto[];
-}
-
-async function loadMasjidWorkspace(masjidId: string): Promise<{
-  ledgerState: LedgerLoadResult;
-  targetsState: TargetsLoadResult;
-}> {
-  const [ledgerRes, targetsRes] = await Promise.all([
-    apiClient.getLedger(masjidId),
-    apiClient.listTargets(masjidId),
-  ]);
-
-  let ledgerState: LedgerLoadResult;
-  if (ledgerRes.ok) {
-    writeReadCache(`ledger:${masjidId}`, ledgerRes.data);
-    ledgerState = {
-      masjidId,
-      status: 'ready',
-      data: ledgerRes.data,
-      fromCache: false,
-      errorMessage: null,
-    };
-  } else if (ledgerRes.error.code === 'NETWORK_ERROR') {
-    const cached = readReadCache<LedgerResponseDto>(`ledger:${masjidId}`);
-    if (cached !== null) {
-      ledgerState = {
-        masjidId,
-        status: 'ready',
-        data: cached.data,
-        fromCache: true,
-        errorMessage: 'Sinyal terputus. Menampilkan data kas tersimpan terakhir.',
-      };
-    } else {
-      ledgerState = {
-        masjidId,
-        status: 'error',
-        data: null,
-        fromCache: false,
-        errorMessage: ledgerRes.error.message,
-      };
-    }
-  } else {
-    ledgerState = {
-      masjidId,
-      status: 'error',
-      data: null,
-      fromCache: false,
-      errorMessage: ledgerRes.error.message,
-    };
-  }
-
-  let targets: TargetDto[] = [];
-  if (targetsRes.ok) {
-    writeReadCache(`targets:${masjidId}`, targetsRes.data);
-    targets = targetsRes.data;
-  } else if (targetsRes.error.code === 'NETWORK_ERROR') {
-    const cachedTargets = readReadCache<TargetDto[]>(`targets:${masjidId}`);
-    if (cachedTargets !== null) {
-      targets = cachedTargets.data;
-    }
-  }
-
-  return {
-    ledgerState,
-    targetsState: { masjidId, targets },
-  };
 }
 
 export function App() {
@@ -242,42 +159,83 @@ export function App() {
   const reloadActiveWorkspace = useCallback(async (): Promise<LedgerResponseDto | null> => {
     const masjidId = activeMasjidRef.current;
     if (masjidId === null) return null;
-    const { ledgerState, targetsState } = await loadMasjidWorkspace(masjidId);
+    const { ledgerState, targetsState } = await loadMasjidWorkspace(masjidId, {
+      allowCacheFallback: false,
+    });
     if (activeMasjidRef.current !== masjidId) return null;
-    setTargetsResult(targetsState);
-    if (ledgerState.status === 'ready') {
-      setLedgerResult(ledgerState);
-      const freshMasjid = ledgerState.data.masjid;
-      setMe((prev) => {
-        if (prev === null) return prev;
-        const freshRole = ledgerState.data.role;
-        const needsUpdate = prev.memberships.some(
-          (item) =>
-            item.masjidId === freshMasjid.id &&
-            (item.name !== freshMasjid.name ||
-              item.slug !== freshMasjid.slug ||
-              item.city !== freshMasjid.city ||
-              item.role !== freshRole),
-        );
-        if (!needsUpdate) return prev;
-        return {
-          ...prev,
-          memberships: prev.memberships.map((item) =>
-            item.masjidId === freshMasjid.id
-              ? {
-                  ...item,
-                  name: freshMasjid.name,
-                  slug: freshMasjid.slug,
-                  city: freshMasjid.city,
-                  role: freshRole,
-                }
-              : item,
-          ),
-        };
-      });
-      return ledgerState.data;
+    if (targetsState.fromServer) {
+      setTargetsResult(targetsState);
     }
-    return null;
+    const freshLedger = resolveFreshReloadLedger(ledgerState);
+    if (freshLedger === null) {
+      return null;
+    }
+    setLedgerResult(ledgerState);
+    const freshMasjid = freshLedger.masjid;
+    setMe((prev) => {
+      if (prev === null) return prev;
+      const freshRole = freshLedger.role;
+      const needsUpdate = prev.memberships.some(
+        (item) =>
+          item.masjidId === freshMasjid.id &&
+          (item.name !== freshMasjid.name ||
+            item.slug !== freshMasjid.slug ||
+            item.city !== freshMasjid.city ||
+            item.role !== freshRole),
+      );
+      if (!needsUpdate) return prev;
+      return {
+        ...prev,
+        memberships: prev.memberships.map((item) =>
+          item.masjidId === freshMasjid.id
+            ? {
+                ...item,
+                name: freshMasjid.name,
+                slug: freshMasjid.slug,
+                city: freshMasjid.city,
+                role: freshRole,
+              }
+            : item,
+        ),
+      };
+    });
+    return freshLedger;
+  }, []);
+
+  const handleSelfMembershipChanged = useCallback(async (notice?: string): Promise<void> => {
+    const previousMasjidId = activeMasjidRef.current;
+    const res = await apiClient.getMe();
+    if (!res.ok) {
+      if (res.error.code === 'UNAUTHORIZED') {
+        clearMasjidReadCache();
+        setMe(null);
+        setActiveMasjidId(null);
+        setAuthState('guest');
+      }
+      return;
+    }
+
+    const nextMe = res.data;
+    setMe(nextMe);
+    const active = nextMe.memberships.filter((item) => item.status === 'active');
+    const stillActiveOnPrevious =
+      previousMasjidId !== null && active.some((item) => item.masjidId === previousMasjidId);
+    if (stillActiveOnPrevious) {
+      setLedgerReloadCount((c) => c + 1);
+      return;
+    }
+
+    const nextSelected = selectPreferredMasjidId(nextMe.memberships, null);
+    setActiveMasjidId(nextSelected);
+    setLastMasjidId(nextSelected);
+    setLedgerResult(null);
+    setTargetsResult(null);
+    setReceiptEntry(null);
+    setQuickKind('income');
+    setActiveTab('ringkasan');
+    if (nextSelected !== null) {
+      setLedgerFlash(notice ?? 'Akses Anda pada masjid sebelumnya telah dicabut.');
+    }
   }, []);
 
   const handleAuthenticated = useCallback((nextMe: MeDto) => {
@@ -659,6 +617,7 @@ export function App() {
             ledger={ledger}
             targets={activeTargets}
             onReloadWorkspace={reloadActiveWorkspace}
+            onSelfMembershipChanged={handleSelfMembershipChanged}
             onOpenPublicPage={(slug) => {
               navigatePath(`/m/${encodeURIComponent(slug)}`);
             }}

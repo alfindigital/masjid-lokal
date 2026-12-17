@@ -31,6 +31,7 @@ interface MasjidHubPageProps {
   ledger: LedgerResponseDto | null;
   targets: readonly TargetDto[];
   onReloadWorkspace: () => Promise<LedgerResponseDto | null>;
+  onSelfMembershipChanged: (notice?: string) => Promise<void>;
   onOpenPublicPage: (slug: string) => void;
   onCreateMasjid: () => void;
   onLogout: () => Promise<void>;
@@ -42,6 +43,7 @@ export function MasjidHubPage({
   ledger,
   targets,
   onReloadWorkspace,
+  onSelfMembershipChanged,
   onOpenPublicPage,
   onCreateMasjid,
   onLogout,
@@ -77,6 +79,13 @@ export function MasjidHubPage({
 
   function goBackToHub() {
     setSubView('hub');
+    window.scrollTo(0, 0);
+  }
+
+  async function handleSelfMembershipChanged(notice?: string) {
+    await onSelfMembershipChanged(notice);
+    setSubView('hub');
+    setStatusBanner(notice ?? 'Peran keanggotaan Anda pada masjid ini telah diperbarui.');
     window.scrollTo(0, 0);
   }
 
@@ -133,6 +142,7 @@ export function MasjidHubPage({
         masjidId={activeMembership.masjidId}
         currentUserId={me.user.id}
         timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
+        onSelfMembershipChanged={handleSelfMembershipChanged}
         onBack={goBackToHub}
       />
     );

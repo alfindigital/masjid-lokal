@@ -175,6 +175,13 @@ export function QuickEntryPage({
 
   function switchKind(nextKind: QuickEntryKind) {
     if (busyRef.current) return;
+    if (nextKind !== kind) {
+      pendingIdsRef.current = null;
+      setErrorCode(null);
+      setAlertMessage(null);
+    } else {
+      clearErrorAfterEdit();
+    }
     onKindChange(nextKind);
     setConfirmRestricted(false);
     setNegativeOpening(false);
@@ -182,7 +189,6 @@ export function QuickEntryPage({
     setStatusMessage(null);
     setFieldErrors({});
     setGeneralErrors([]);
-    clearErrorAfterEdit();
   }
 
   function applySuggestion(item: HistorySuggestion) {

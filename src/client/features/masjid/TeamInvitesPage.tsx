@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import type { InviteDto, MemberDto } from '../../../shared/contracts';
 import type { Role } from '../../../shared/rbac';
+import { canPerform } from '../../../shared/rbac';
 import { apiClient, type CreatedInviteDto } from '../../api/client';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { StatusBanner } from '../../ui/StatusBanner';
@@ -15,6 +16,7 @@ interface TeamInvitesPageProps {
   masjidId: string;
   currentUserId: string;
   timeZone: TimeZone;
+  onSelfMembershipChanged: (notice?: string) => Promise<void>;
   onBack: () => void;
 }
 
@@ -64,6 +66,7 @@ export function TeamInvitesPage({
   masjidId,
   currentUserId,
   timeZone,
+  onSelfMembershipChanged,
   onBack,
 }: TeamInvitesPageProps) {
   const prefix = useId();
@@ -176,6 +179,15 @@ export function TeamInvitesPage({
         setErrorBanner(res.error.message);
         return;
       }
+      if (
+        member.userId === currentUserId &&
+        (!canPerform(res.data.role, 'members:admin') || res.data.status !== 'active')
+      ) {
+        await onSelfMembershipChanged(
+          `Peran Anda diubah menjadi ${formatRoleLabel(res.data.role)}.`,
+        );
+        return;
+      }
       setStatusBanner(
         `Peran ${member.name} diubah menjadi ${formatRoleLabel(res.data.role)}.`,
       );
@@ -196,6 +208,10 @@ export function TeamInvitesPage({
       const res = await apiClient.revokeMember(masjidId, target.id);
       if (!res.ok) {
         setErrorBanner(res.error.message);
+        return;
+      }
+      if (target.userId === currentUserId) {
+        await onSelfMembershipChanged('Akses Anda pada masjid tersebut telah dicabut.');
         return;
       }
       setStatusBanner(`Akses pengurus ${target.name} telah dicabut.`);

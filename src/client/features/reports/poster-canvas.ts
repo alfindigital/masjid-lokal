@@ -170,6 +170,99 @@ export function posterFileName(report: Pick<ReportResponseDto, 'mode' | 'period'
   return `poster-kas-${report.mode}-${report.period.from}-sd-${report.period.to}-versi-${String(report.revision)}.png`;
 }
 
+export interface PosterLayoutMetrics {
+  width: number;
+  height: number;
+  pad: number;
+  innerWidth: number;
+  headerY: number;
+  headerHeight: number;
+  heroY: number;
+  heroHeight: number;
+  statsY: number;
+  statsHeight: number;
+  summaryY: number;
+  summaryHeight: number;
+  summaryHeaderOffset: number;
+  summaryRowStep: number;
+  catY: number;
+  catHeight: number;
+  catBottom: number;
+  catHeaderOffset: number;
+  catListTopOffset: number;
+  pillHeight: number;
+  rowStep: number;
+  footerY: number;
+}
+
+export function computePosterLayoutMetrics(
+  summaryRowCount: number,
+  categoryCount: number,
+): PosterLayoutMetrics {
+  const width = POSTER_WIDTH;
+  const height = POSTER_HEIGHT;
+  const pad = 44;
+  const innerWidth = width - pad * 2;
+  const cardGap = 16;
+
+  const headerY = pad;
+  const headerHeight = 240;
+
+  const heroY = headerY + headerHeight + cardGap;
+  const heroHeight = 152;
+
+  const statsY = heroY + heroHeight + cardGap;
+  const statsHeight = 124;
+
+  const summaryY = statsY + statsHeight + cardGap;
+  const summaryHeaderOffset = 64;
+  const summaryRowStep = 42;
+  const normalizedSummaryCount = Math.max(0, summaryRowCount);
+  const summaryHeight = 76 + normalizedSummaryCount * summaryRowStep;
+
+  const footerY = height - pad - 24;
+  const footerGap = 24;
+
+  const catY = summaryY + summaryHeight + cardGap;
+  const catHeight = Math.max(160, footerY - footerGap - catY);
+  const catBottom = catY + catHeight;
+  const catHeaderOffset = 24;
+  const catListTopOffset = 66;
+  const pillHeight = 30;
+
+  const normalizedCategoryCount = Math.max(0, categoryCount);
+  const usableCatSpace = Math.max(0, catHeight - catListTopOffset - 22);
+  const rowStep =
+    normalizedCategoryCount <= 1
+      ? 52
+      : Math.min(54, Math.floor((usableCatSpace - pillHeight) / (normalizedCategoryCount - 1)));
+
+  return {
+    width,
+    height,
+    pad,
+    innerWidth,
+    headerY,
+    headerHeight,
+    heroY,
+    heroHeight,
+    statsY,
+    statsHeight,
+    summaryY,
+    summaryHeight,
+    summaryHeaderOffset,
+    summaryRowStep,
+    catY,
+    catHeight,
+    catBottom,
+    catHeaderOffset,
+    catListTopOffset,
+    pillHeight,
+    rowStep,
+    footerY,
+  };
+}
+
 /**
  * Renders a 1080x1350 WhatsApp-ready PNG poster locally on HTML <canvas>
  * using only the local system sans-serif stack (zero external fonts).
@@ -183,30 +276,32 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
     return Promise.reject(new Error('Canvas 2D tidak tersedia pada browser ini.'));
   }
 
-  const pad = 48;
-  const innerWidth = model.width - pad * 2;
+  const summaryRowsToDraw = model.summaryRows.filter(
+    (row) => row.key !== 'income' && row.key !== 'expense',
+  );
+  const layout = computePosterLayoutMetrics(summaryRowsToDraw.length, model.topCategories.length);
+  const { pad, innerWidth } = layout;
 
   ctx.fillStyle = CANVAS_PALETTE.background;
   ctx.fillRect(0, 0, model.width, model.height);
 
   // Header emerald card
-  const headerY = pad;
-  const headerHeight = 250;
+  const { headerY, headerHeight } = layout;
   fillRoundedRect(ctx, pad, headerY, innerWidth, headerHeight, 28, CANVAS_PALETTE.primary);
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = CANVAS_PALETTE.primarySoft;
   ctx.font = `700 22px ${CANVAS_FONT_STACK}`;
-  ctx.fillText(`TRANSPARANSI KAS MASJID - ${model.modeLabel.toUpperCase()}`, pad + 36, headerY + 34);
+  ctx.fillText(`TRANSPARANSI KAS MASJID - ${model.modeLabel.toUpperCase()}`, pad + 36, headerY + 30);
 
   ctx.fillStyle = CANVAS_PALETTE.onPrimary;
   ctx.font = `800 42px ${CANVAS_FONT_STACK}`;
   const titleLines = wrapCanvasLines(ctx, model.masjidName, innerWidth - 72, 2);
   titleLines.forEach((line, index) => {
-    ctx.fillText(line, pad + 36, headerY + 78 + index * 50);
+    ctx.fillText(line, pad + 36, headerY + 72 + index * 48);
   });
 
-  const subtitleY = headerY + 78 + titleLines.length * 50 + 8;
+  const subtitleY = headerY + 72 + titleLines.length * 48 + 6;
   ctx.fillStyle = CANVAS_PALETTE.primarySoft;
   ctx.font = `600 23px ${CANVAS_FONT_STACK}`;
   const metaParts = [
@@ -216,11 +311,10 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   ctx.fillText(truncateCanvasText(ctx, metaParts.join(' | '), innerWidth - 72), pad + 36, subtitleY);
 
   ctx.font = `500 20px ${CANVAS_FONT_STACK}`;
-  ctx.fillText(truncateCanvasText(ctx, model.filterLabel, innerWidth - 72), pad + 36, subtitleY + 34);
+  ctx.fillText(truncateCanvasText(ctx, model.filterLabel, innerWidth - 72), pad + 36, subtitleY + 32);
 
   // Hero closing balance card
-  const heroY = headerY + headerHeight + 22;
-  const heroHeight = 166;
+  const { heroY, heroHeight } = layout;
   fillRoundedRect(
     ctx,
     pad,
@@ -234,43 +328,38 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
 
   ctx.fillStyle = CANVAS_PALETTE.mutedText;
   ctx.font = `700 22px ${CANVAS_FONT_STACK}`;
-  ctx.fillText('SALDO AKHIR PERIODE', pad + 36, heroY + 30);
+  ctx.fillText('SALDO AKHIR PERIODE', pad + 36, heroY + 26);
 
   ctx.fillStyle = CANVAS_PALETTE.text;
   ctx.font = `800 58px ${CANVAS_FONT_STACK}`;
   ctx.fillText(
     truncateCanvasText(ctx, model.closingBalanceText, innerWidth - 72),
     pad + 36,
-    heroY + 72,
+    heroY + 64,
   );
 
   // Two-column income & expense cards
-  const statsY = heroY + heroHeight + 20;
-  const statsHeight = 136;
+  const { statsY, statsHeight } = layout;
   const colGap = 20;
   const colWidth = (innerWidth - colGap) / 2;
 
   fillRoundedRect(ctx, pad, statsY, colWidth, statsHeight, 22, CANVAS_PALETTE.primarySoft);
   ctx.fillStyle = CANVAS_PALETTE.primary;
   ctx.font = `700 21px ${CANVAS_FONT_STACK}`;
-  ctx.fillText('UANG MASUK', pad + 28, statsY + 26);
+  ctx.fillText('UANG MASUK', pad + 28, statsY + 22);
   ctx.font = `800 36px ${CANVAS_FONT_STACK}`;
-  ctx.fillText(truncateCanvasText(ctx, model.incomeText, colWidth - 56), pad + 28, statsY + 66);
+  ctx.fillText(truncateCanvasText(ctx, model.incomeText, colWidth - 56), pad + 28, statsY + 60);
 
   const rightX = pad + colWidth + colGap;
   fillRoundedRect(ctx, rightX, statsY, colWidth, statsHeight, 22, CANVAS_PALETTE.dangerSoft);
   ctx.fillStyle = CANVAS_PALETTE.danger;
   ctx.font = `700 21px ${CANVAS_FONT_STACK}`;
-  ctx.fillText('UANG KELUAR', rightX + 28, statsY + 26);
+  ctx.fillText('UANG KELUAR', rightX + 28, statsY + 22);
   ctx.font = `800 36px ${CANVAS_FONT_STACK}`;
-  ctx.fillText(truncateCanvasText(ctx, model.expenseText, colWidth - 56), rightX + 28, statsY + 66);
+  ctx.fillText(truncateCanvasText(ctx, model.expenseText, colWidth - 56), rightX + 28, statsY + 60);
 
   // Summary breakdown card
-  const summaryY = statsY + statsHeight + 20;
-  const summaryRowsToDraw = model.summaryRows.filter(
-    (row) => row.key !== 'income' && row.key !== 'expense',
-  );
-  const summaryHeight = 84 + summaryRowsToDraw.length * 46;
+  const { summaryY, summaryHeight, summaryHeaderOffset, summaryRowStep } = layout;
   fillRoundedRect(
     ctx,
     pad,
@@ -284,10 +373,10 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
 
   ctx.fillStyle = CANVAS_PALETTE.mutedText;
   ctx.font = `700 20px ${CANVAS_FONT_STACK}`;
-  ctx.fillText('RINGKASAN PERIODE', pad + 32, summaryY + 26);
+  ctx.fillText('RINGKASAN PERIODE', pad + 32, summaryY + 24);
 
   summaryRowsToDraw.forEach((row, index) => {
-    const rowY = summaryY + 70 + index * 46;
+    const rowY = summaryY + summaryHeaderOffset + index * summaryRowStep;
     if (index > 0) {
       ctx.fillStyle = CANVAS_PALETTE.border;
       ctx.fillRect(pad + 32, rowY - 10, innerWidth - 64, 1);
@@ -305,9 +394,7 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   });
 
   // Top categories card
-  const catY = summaryY + summaryHeight + 20;
-  const footerHeight = 64;
-  const catHeight = Math.max(160, model.height - pad - footerHeight - catY);
+  const { catY, catHeight, catHeaderOffset, catListTopOffset, pillHeight, rowStep } = layout;
   fillRoundedRect(
     ctx,
     pad,
@@ -321,42 +408,49 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
 
   ctx.fillStyle = CANVAS_PALETTE.mutedText;
   ctx.font = `700 20px ${CANVAS_FONT_STACK}`;
-  ctx.fillText('KATEGORI UTAMA', pad + 32, catY + 26);
+  ctx.fillText('KATEGORI UTAMA', pad + 32, catY + catHeaderOffset);
 
   if (model.topCategories.length === 0) {
     ctx.fillStyle = CANVAS_PALETTE.mutedText;
     ctx.font = `500 22px ${CANVAS_FONT_STACK}`;
-    ctx.fillText('Belum ada transaksi masuk atau keluar pada periode ini.', pad + 32, catY + 80);
+    ctx.fillText('Belum ada transaksi masuk atau keluar pada periode ini.', pad + 32, catY + catListTopOffset);
   } else {
-    const rowStep = Math.min(54, Math.floor((catHeight - 84) / model.topCategories.length));
     model.topCategories.forEach((cat, index) => {
-      const rowY = catY + 72 + index * rowStep;
+      const rowY = catY + catListTopOffset + index * rowStep;
       const pillFill =
         cat.kind === 'income' ? CANVAS_PALETTE.primarySoft : CANVAS_PALETTE.dangerSoft;
       const pillFg = cat.kind === 'income' ? CANVAS_PALETTE.primary : CANVAS_PALETTE.danger;
       const pillLabel = cat.kind === 'income' ? 'Masuk' : 'Keluar';
 
-      fillRoundedRect(ctx, pad + 32, rowY, 94, 34, 17, pillFill);
+      fillRoundedRect(ctx, pad + 32, rowY, 94, pillHeight, Math.floor(pillHeight / 2), pillFill);
       ctx.fillStyle = pillFg;
       ctx.font = `700 17px ${CANVAS_FONT_STACK}`;
       ctx.textAlign = 'center';
-      ctx.fillText(pillLabel, pad + 32 + 47, rowY + 8);
+      ctx.fillText(pillLabel, pad + 32 + 47, rowY + Math.round((pillHeight - 17) / 2));
       ctx.textAlign = 'left';
 
       ctx.fillStyle = CANVAS_PALETTE.text;
       ctx.font = `600 23px ${CANVAS_FONT_STACK}`;
-      ctx.fillText(truncateCanvasText(ctx, cat.label, 520), pad + 144, rowY + 4);
+      ctx.fillText(
+        truncateCanvasText(ctx, cat.label, 520),
+        pad + 144,
+        rowY + Math.round((pillHeight - 23) / 2),
+      );
 
       ctx.fillStyle = pillFg;
       ctx.font = `700 23px ${CANVAS_FONT_STACK}`;
       ctx.textAlign = 'right';
-      ctx.fillText(truncateCanvasText(ctx, cat.amountText, 260), pad + innerWidth - 32, rowY + 4);
+      ctx.fillText(
+        truncateCanvasText(ctx, cat.amountText, 260),
+        pad + innerWidth - 32,
+        rowY + Math.round((pillHeight - 23) / 2),
+      );
       ctx.textAlign = 'left';
     });
   }
 
   // Footer
-  const footerY = model.height - pad - 36;
+  const { footerY } = layout;
   ctx.fillStyle = CANVAS_PALETTE.mutedText;
   ctx.font = `600 19px ${CANVAS_FONT_STACK}`;
   ctx.fillText('Masjid Lokal', pad, footerY);

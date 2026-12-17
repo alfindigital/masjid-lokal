@@ -77,13 +77,22 @@ describe('ledger-helpers', () => {
     expect(appendThousandZeros('0')).toBe('0');
   });
 
-  test('parses opening balance including zero, expressions, and negative flag', () => {
+  test('parses opening balance including zero, expressions, and negative flag while rejecting malformed text', () => {
     expect(parseSignedOpeningAmount('0', false)).toEqual({ ok: true, value: 0 });
     expect(parseSignedOpeningAmount('0', true)).toEqual({ ok: true, value: 0 });
+    expect(parseSignedOpeningAmount('50000', false)).toEqual({ ok: true, value: 50_000 });
+    expect(parseSignedOpeningAmount('1.000.000', false)).toEqual({ ok: true, value: 1_000_000 });
     expect(parseSignedOpeningAmount('1.250.000', false)).toEqual({ ok: true, value: 1_250_000 });
+    expect(parseSignedOpeningAmount('-50.000', false)).toEqual({ ok: true, value: -50_000 });
+    expect(parseSignedOpeningAmount('-50.000', true)).toEqual({ ok: true, value: -50_000 });
     expect(parseSignedOpeningAmount('500.000', true)).toEqual({ ok: true, value: -500_000 });
     expect(parseSignedOpeningAmount('100000 + 50000', false)).toEqual({ ok: true, value: 150_000 });
     expect(parseSignedOpeningAmount('', false).ok).toBe(false);
+    expect(parseSignedOpeningAmount('-', false).ok).toBe(false);
+    expect(parseSignedOpeningAmount('100,50', false).ok).toBe(false);
+    expect(parseSignedOpeningAmount('100.50', false).ok).toBe(false);
+    expect(parseSignedOpeningAmount('500abc', false).ok).toBe(false);
+    expect(parseSignedOpeningAmount('Rp500abc', false).ok).toBe(false);
   });
 
   test('resolves cell labels, archived markers, opening totals, and reversal maps', () => {

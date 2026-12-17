@@ -178,5 +178,56 @@ test('Wave 1 Auth, Multi-Context WA Invites, RBAC 4 Peran & Last-Admin Guard (FR
   ).toBeVisible();
   await expect(pengawasRow.locator('.entry-badge')).toHaveText('Sekretaris');
 
+  // 7. Second admin joins and demotes self to Bendahara -> clean transition with zero 403 errors
+  await page.getByLabel('Peran undangan').selectOption('admin');
+  await page.getByRole('button', { name: 'Buat Link Undangan WA' }).click();
+  await expect(
+    page.getByText('Link undangan Ketua / Admin siap dibagikan ke WhatsApp.'),
+  ).toBeVisible();
+  const secondAdminInviteUrl = (
+    await page.getByRole('region', { name: 'Link undangan baru' }).locator('.hub-row-sub').textContent()
+  )?.trim();
+  expect(secondAdminInviteUrl).toContain('/gabung/');
+
+  const secondAdminCtx = await createIsolatedContext(browser, cloudServer.origin);
+  try {
+    const a2Page = secondAdminCtx.page;
+    await a2Page.goto(secondAdminInviteUrl ?? '/');
+    await expect(a2Page.locator('.role-pill')).toHaveText('Ketua / Admin');
+
+    await a2Page.getByRole('tab', { name: 'Daftar' }).click();
+    await a2Page.getByLabel('Nama lengkap').fill('Dewi Admin Dua');
+    await a2Page.getByLabel('Email').fill('admin2@masjid.test');
+    await a2Page.getByLabel('Kata sandi').fill('SandiAdminDua1234');
+    await a2Page.getByRole('button', { name: 'Daftar & gabung' }).click();
+
+    await expect(a2Page.getByRole('heading', { level: 1, name: 'Masjid Al-Ikhlas' })).toBeVisible();
+    await expect(a2Page.locator('.role-pill')).toHaveText('Ketua / Admin');
+
+    await a2Page.getByRole('button', { name: 'Masjid', exact: true }).click();
+    await a2Page.getByRole('button', { name: 'Kelola' }).click();
+    await expect(
+      a2Page.getByRole('heading', { level: 2, name: 'Tim Pengurus & Undangan WA' }),
+    ).toBeVisible();
+
+    const selfAdminRow = a2Page.locator('.team-member-row').filter({ hasText: 'Dewi Admin Dua (Anda)' });
+    await expect(selfAdminRow.getByLabel('Ubah peran')).toBeEnabled();
+    await selfAdminRow.getByLabel('Ubah peran').selectOption('treasurer');
+
+    await expect(
+      a2Page.getByRole('heading', { level: 2, name: 'Program & Kas Masjid' }),
+    ).toBeVisible();
+    await expect(a2Page.getByText('Peran Anda diubah menjadi Bendahara.')).toBeVisible();
+    await expect(a2Page.getByRole('banner').locator('.role-pill')).toHaveText('Bendahara');
+    await expect(
+      a2Page.getByRole('region', { name: 'Profil masjid dan akun' }).locator('.role-pill'),
+    ).toHaveText('Bendahara');
+    await expect(a2Page.getByText('Publikasi & Tim Pengurus')).toHaveCount(0);
+
+    await assertCleanRuntime(secondAdminCtx.guards);
+  } finally {
+    await secondAdminCtx.context.close();
+  }
+
   await assertCleanRuntime(runtimeGuards);
 });

@@ -1,65 +1,67 @@
 # Masjid Lokal
 
-Aplikasi web buku kas lokal untuk bendahara masjid dan musala — **gratis, offline-first, tanpa akun, dan tanpa server data**.
+Platform web buku kas dan transparansi administrasi masjid **100% gratis, tanpa iklan, tanpa paywall, dan open-source (MIT)** di atas **Cloudflare Workers + Static Assets + D1 SQLite** (v2.0 Gelombang 1: `2.0.0-alpha.1`).
 
-Seluruh data kas disimpan di perangkat pengguna sendiri. Tersedia dalam dua bentuk distribusi:
-1. **PWA (Progressive Web App):** untuk pemakaian harian di browser dengan penyimpanan lokal IndexedDB dan dukungan offline penuh via Service Worker.
-2. **Portable Single-File HTML (`dist-portable/masjid-lokal-offline.html`):** satu file HTML mandiri untuk pemulihan, audit, atau penggunaan darurat tanpa perlu server atau domain.
+Edisi offline-first / 1-file HTML portable sebelumnya (`v0.1.0`) diarsipkan pada tag git `v0.1.0` dan GitHub Release `v0.1.0`.
 
-## Fitur Utama (MVP)
+## Fitur Aktif (v2.0 Gelombang 1)
 
-- **Buku kas multi-dana & multi-akun:** pisahkan dana (mis. Operasional, Pembangunan, Sosial) dari akun penyimpanan (Kas Tunai, Bank), sehingga transfer antar-akun tidak terhitung sebagai pemasukan/pengeluaran.
-- **Pencatatan & koreksi aman:** saldo awal, pemasukan, pengeluaran, pindah dana, serta koreksi transaksi secara atomik (*reversal + replacement*) tanpa menghapus jejak perubahan.
-- **Laporan Jumat siap bagikan:** usulan periode Jumat otomatis, ringkasan teks siap salin ke WhatsApp/pengumuman, ekspor CSV publik (aman dari *formula injection*), dan tampilan cetak A4 — tanpa membocorkan catatan internal.
-- **Cadangan (backup) & pemulihan teruji:** ekspor/impor JSON terbuka berversi dengan verifikasi integritas SHA-256 lokal, uji baca-ulang file cadangan, dan snapshot pemulihan lokal.
-- **Impor CSV:** migrasi catatan kas lama melalui pemetaan kolom dan pratinjau sebelum disimpan.
-- **Tanpa pelacakan & tanpa egress:** tidak membutuhkan API key, tidak mengirim isi buku kas ke server mana pun, dan tidak memakai layanan analitik pihak ketiga.
+- **Akun, Multi-Masjid & RBAC 4 Peran:** pendaftaran/masuk berbasis email dan sandi (PBKDF2-SHA256 + cookie `HttpOnly; Secure; SameSite=Lax`), pembatasan laju (*rate limit*) IP pada pendaftaran & login, satu akun dapat mengelola beberapa masjid ber-slug unik (`/m/:slug`), undangan sekali pakai berbasis tautan WhatsApp (`/gabung/:token`), serta perlindungan admin aktif terakhir. Empat peran yang didukung: `admin` (Ketua/Admin), `treasurer` (Bendahara), `secretary` (Sekretaris), dan `auditor` (Pengawas).
+- **Modul A (Kas Plus):** pencatatan cepat Rupiah integer dengan pemisah ribuan otomatis, tombol `+000`, kalkulator inline, saran riwayat lokal, mode *Simpan & catat lagi*, pemisahan **Dana** (termasuk penanda *Dana Terikat*) dan **Akun** (Kas/Bank/QRIS), transfer antar-dana/akun secara atomik tanpa tercatat sebagai pemasukan/pengeluaran, koreksi melalui *reversal + replacement* tanpa hapus permanen, penyesuaian saldo awal terpisah, idempotensi `commandId`, serta pencegahan timpa diam-diam lewat `expectedRevision` (`409 STALE_REVISION`).
+- **Ringkasan & Pencarian:** daftar transaksi dikelompokkan per hari dengan ikon kategori, penanda transaksi dikoreksi, serta pencarian teks dan filter Dana, Akun, dan Kategori.
+- **Laporan 3 Mode & Ekspor Publik:** laporan **Pekan Jumat** (opsi Sabtu-Jumat atau Jumat-Kamis), **Per Kategori** (subtotal + grafik batang SVG), dan **Bulanan**; dilengkapi salin teks WhatsApp, ekspor CSV aman dari *formula injection*, cetak A4, **Poster Kas Jumat PNG** (`1080x1350`), dan **Kuitansi Donasi** lokal berterbilang tanpa membocorkan catatan internal.
+- **Target Dana, Impor/Ekspor & Halaman Publik:** Target Dana Program yang menghitung progres otomatis dari posting terkait, impor CSV atomik (umum serta preset bank BCA/BSI/Mandiri) dengan deteksi duplikat `sourceSha256`, migrasi file cadangan JSON `v0.1.0`, ekspor JSON penuh masjid, unggah Logo/QRIS raster maksimal 100 KB (menolak SVG/oversize), serta Halaman Publik Jamaah `/m/:slug` tanpa login yang mematuhi toggle privasi masjid dan bebas PII pengurus maupun catatan internal.
+
+## Status Gelombang Berikutnya & Arsip
+
+- **Gelombang 2 (`PLANNED`):** Jadwal Khatib/Imam/Muazin Jumat, Kajian Rutin, Pengumuman Gabungan WA, serta Inventaris Aset & Daftar Serah Terima.
+- **Gelombang 3 (`PLANNED`):** Modul Zakat (uang + beras), Modul Kurban, Mode Layar TV 16:9 (`/tv/:slug`), dan Mode Gelap WCAG AA.
+- **Arsip `v0.1.0`:** aplikasi offline/IndexedDB/portable single-file HTML terdahulu tetap tersedia pada tag git `v0.1.0` dan GitHub Release `v0.1.0`.
 
 ## Batasan yang Perlu Diketahui
 
-- **Offline bukan jaminan data tidak hilang:** pembersihan data browser atau kerusakan perangkat tetap bisa menghapus IndexedDB. Simpan file cadangan JSON secara berkala di luar browser (mis. flashdisk, Google Drive, atau perangkat kedua).
-- **Tanpa login:** tidak ada pemisahan hak akses pada perangkat bersama; file cadangan berupa JSON plaintext agar mudah diaudit dan dipulihkan jangka panjang.
-- **Satu pemegang buku utama:** tidak ada sinkronisasi otomatis multi-perangkat (tidak ada merge otomatis).
-- **Status pengujian:** seluruh gate otomatis (1.553 tes unit/integrasi, 104 tes E2E, verifikasi artefak, dan pengukuran performa 10.000 transaksi) lolos di **Windows Chrome desktop**. Pengujian pada perangkat **Android nyata, Edge, printer fisik, pembaca layar, dan sesi uji pengguna (G-USER)** belum dijalankan — lihat [docs/release/mvp-acceptance.md](docs/release/mvp-acceptance.md).
+- **Bukan gateway pembayaran/pesan & bukan pengganti audit profesional:** aplikasi tidak memindahkan uang sungguhan (nol *payment gateway*), tidak mengirim pesan WhatsApp otomatis, serta tidak mengklaim nol risiko, audit log tahan manipulasi mutlak, sertifikasi kepatuhan ISAK 35/PSAK/UU PDP, maupun fatwa syariah.
+- **Lingkup pengujian saat ini:** verifikasi otomatis Gelombang 1 dijalankan di **Windows Chrome desktop** melawan Worker + Static Assets + Miniflare D1 lokal. Pengujian di perangkat Android nyata, browser Smart TV fisik, printer A4 fisik, maupun pilot lapangan pengurus masjid masih harus dilakukan terpisah (`docs/ACCEPTANCE_MATRIX.md`).
 
 ## Menjalankan Secara Lokal
 
-Prasyarat: **Node.js 24.x** dan npm.
+Prasyarat: **Node.js 24.x**, **npm**, dan **Google Chrome** terpasang (untuk suite E2E Playwright).
 
 ```bash
 # Install dependency
 npm install
 
-# Jalankan server pengembangan (mode PWA)
+# Terapkan skema database D1 lokal (migrations/0001_wave1.sql)
+npm run db:migrate:local
+
+# Jalankan server pengembangan lokal (Vite + Cloudflare Workers plugin)
 npm run dev
 ```
 
-## Build & Verifikasi
+## Verifikasi & Build
 
 ```bash
-# Cek tipe & lint
+# Cek tipe TypeScript (client, worker, node)
 npm run typecheck
+
+# Jalankan ESLint
 npm run lint
 
-# Jalankan unit & integration tests
+# Jalankan unit & integration tests (domain, UI helpers, Worker + D1 Miniflare)
 npm test
 
-# Build PWA (dist/) dan Portable 1 file HTML (dist-portable/masjid-lokal-offline.html)
+# Build bundle Worker + Static Assets Cloudflare (.cloudflare/output/v1/)
 npm run build
-npm run build:portable
 
-# Verifikasi keamanan & integritas artefak (CSP, tanpa egress, tanpa IndexedDB di portable)
-npm run verify:artifacts
-
-# Jalankan E2E tests (membutuhkan Google Chrome terpasang)
+# Jalankan E2E tests pada http://localhost:<port> memakai Chrome sistem
 npm run test:e2e
 ```
 
 ## Dokumentasi
 
-- Spesifikasi: [specs/PRODUCT_SPEC.md](specs/PRODUCT_SPEC.md), [specs/TECH_SPEC.md](specs/TECH_SPEC.md), [specs/DESIGN_SPEC.md](specs/DESIGN_SPEC.md), [specs/USER_FLOW.md](specs/USER_FLOW.md), [specs/SECURITY.md](specs/SECURITY.md), [specs/ROADMAP.md](specs/ROADMAP.md)
-- Panduan operasional: [docs/release/support-guide.md](docs/release/support-guide.md), [docs/release/archive-guide.md](docs/release/archive-guide.md), [docs/release/m0-distribution.md](docs/release/m0-distribution.md)
-- Bukti pengujian & batasan: [docs/release/mvp-acceptance.md](docs/release/mvp-acceptance.md), [docs/ACCEPTANCE_MATRIX.md](docs/ACCEPTANCE_MATRIX.md)
+- Rancangan arsitektur v2.0: [docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md](docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md)
+- Spesifikasi inti: [specs/PRODUCT_SPEC.md](specs/PRODUCT_SPEC.md), [specs/TECH_SPEC.md](specs/TECH_SPEC.md), [specs/DESIGN_SPEC.md](specs/DESIGN_SPEC.md), [specs/USER_FLOW.md](specs/USER_FLOW.md), [specs/SECURITY.md](specs/SECURITY.md), [specs/ROADMAP.md](specs/ROADMAP.md)
+- Matriks penerimaan & riwayat perubahan: [docs/ACCEPTANCE_MATRIX.md](docs/ACCEPTANCE_MATRIX.md), [CHANGELOG.md](CHANGELOG.md)
 - Konvensi engineering: [AGENTS.md](AGENTS.md)
 
 ## Lisensi

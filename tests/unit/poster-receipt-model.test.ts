@@ -7,7 +7,10 @@ import {
   formatPublicReportCsv,
   formatPublicReportText,
 } from '../../src/client/features/reports/csv';
-import { buildPosterReportData } from '../../src/client/features/reports/poster-canvas';
+import {
+  buildPosterReportData,
+  computePosterLayoutMetrics,
+} from '../../src/client/features/reports/poster-canvas';
 import {
   mountPrintReceipt,
   mountPrintReport,
@@ -206,6 +209,25 @@ describe('buildPosterReportData (FR-07 Canvas WA Poster model)', () => {
     expect(LINE_BREAK_CHAR.test(poster.masjidCity)).toBe(false);
     expect(LINE_BREAK_CHAR.test(poster.filterLabel)).toBe(false);
     expect(LINE_BREAK_CHAR.test(poster.topCategories[0]?.label ?? '')).toBe(false);
+  });
+
+  test('computes non-overlapping vertical layout metrics for worst-case 5 summary rows and 5 categories', () => {
+    const worstCase = computePosterLayoutMetrics(5, 5);
+    expect(worstCase.width).toBe(1080);
+    expect(worstCase.height).toBe(1350);
+    expect(worstCase.rowStep).toBeGreaterThanOrEqual(worstCase.pillHeight + 8);
+    expect(worstCase.rowStep).toBeGreaterThanOrEqual(worstCase.pillHeight + 6);
+    expect(worstCase.catBottom).toBeLessThanOrEqual(worstCase.footerY);
+    const lastPillBottom =
+      worstCase.catY +
+      worstCase.catListTopOffset +
+      4 * worstCase.rowStep +
+      worstCase.pillHeight;
+    expect(lastPillBottom).toBeLessThanOrEqual(worstCase.catBottom);
+    expect(worstCase.footerY + 36).toBeLessThanOrEqual(worstCase.height);
+
+    const emptyCategories = computePosterLayoutMetrics(5, 0);
+    expect(emptyCategories.catBottom).toBeLessThanOrEqual(emptyCategories.footerY);
   });
 });
 

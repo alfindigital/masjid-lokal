@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createApiClient } from '../../src/client/api/client';
+import { createApiClient, type LedgerResponseDto } from '../../src/client/api/client';
 import {
   clearMasjidReadCache,
   getLastMasjidId,
@@ -10,6 +10,11 @@ import {
   writeReadCache,
 } from '../../src/client/api/read-cache';
 import { parseAppLocation } from '../../src/client/routing';
+import {
+  loadMasjidWorkspace,
+  resolveFreshReloadLedger,
+  type WorkspaceClient,
+} from '../../src/client/workspace';
 import { slugifyMasjidName } from '../../src/client/features/onboarding/slug';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -277,6 +282,103 @@ describe('read-cache (weak-signal fallback without credentials)', () => {
     expect(getLastMasjidId()).toBeNull();
     expect(readReadCache('public:al-ikhlas')).toBeNull();
     expect(storage.getItem('unrelated:key')).toBe('keep-me');
+  });
+
+  test('rejects cached ledger fallback on fresh reload while preserving offline fallback on initial load', async () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+
+    const cachedLedger: LedgerResponseDto = {
+      masjid: {
+        id: 'masjid-1',
+        slug: 'masjid-al-ikhlas',
+        name: 'Masjid Al-Ikhlas',
+        city: 'Bekasi',
+        address: 'Jl. Damai',
+        timeZone: 'Asia/Jakarta',
+        fridayWeekMode: 'sat_fri',
+        startDate: '2026-10-01',
+        ledgerRevision: 4,
+        logoDataUrl: null,
+        qrisDataUrl: null,
+        qrisLabel: '',
+        publicEnabled: true,
+        publicShowCash: true,
+        publicShowTargets: true,
+        publicShowSchedules: true,
+        publicShowSeasonal: true,
+        createdAt: '2026-10-01T00:00:00.000Z',
+      },
+      role: 'treasurer',
+      revision: 4,
+      summary: {
+        openingBalance: 1_000_000,
+        openingMovements: 0,
+        adjustments: 0,
+        income: 0,
+        expense: 0,
+        transferIn: 0,
+        transferOut: 0,
+        closingBalance: 1_000_000,
+      },
+      balances: { total: 1_000_000, byFund: {}, byAccount: {} },
+      funds: [],
+      accounts: [],
+      categories: [],
+      entries: [],
+      totalEntries: 0,
+      hasMore: false,
+    };
+    writeReadCache('ledger:masjid-1', cachedLedger);
+
+    const offlineClient: WorkspaceClient = {
+      getLedger: () =>
+        Promise.resolve({
+          ok: false,
+          error: {
+            code: 'NETWORK_ERROR',
+            message: 'Belum tersimpan ke server. Periksa sinyal lalu coba lagi.',
+          },
+        }),
+      listTargets: () =>
+        Promise.resolve({
+          ok: false,
+          error: {
+            code: 'NETWORK_ERROR',
+            message: 'Belum tersimpan ke server. Periksa sinyal lalu coba lagi.',
+          },
+        }),
+    };
+
+    // Initial load allows read-cache fallback (status: 'ready', fromCache: true),
+    // yet resolveFreshReloadLedger still rejects cached fallback payloads.
+    const initialLoad = await loadMasjidWorkspace('masjid-1', { client: offlineClient });
+    expect(initialLoad.ledgerState.status).toBe('ready');
+    expect(initialLoad.ledgerState.fromCache).toBe(true);
+    expect(resolveFreshReloadLedger(initialLoad.ledgerState)).toBeNull();
+
+    // Fresh reload (409 STALE_REVISION recovery) disables cache fallback completely.
+    const freshReload = await loadMasjidWorkspace('masjid-1', {
+      allowCacheFallback: false,
+      client: offlineClient,
+    });
+    expect(freshReload.ledgerState.status).toBe('error');
+    expect(freshReload.ledgerState.fromCache).toBe(false);
+    expect(freshReload.ledgerState.data).toBeNull();
+    expect(resolveFreshReloadLedger(freshReload.ledgerState)).toBeNull();
+
+    // Fresh server response succeeds and passes resolveFreshReloadLedger.
+    const onlineClient: WorkspaceClient = {
+      getLedger: () => Promise.resolve({ ok: true, data: { ...cachedLedger, revision: 5 } }),
+      listTargets: () => Promise.resolve({ ok: true, data: [] }),
+    };
+    const onlineReload = await loadMasjidWorkspace('masjid-1', {
+      allowCacheFallback: false,
+      client: onlineClient,
+    });
+    expect(onlineReload.ledgerState.status).toBe('ready');
+    expect(onlineReload.ledgerState.fromCache).toBe(false);
+    expect(resolveFreshReloadLedger(onlineReload.ledgerState)?.revision).toBe(5);
   });
 });
 

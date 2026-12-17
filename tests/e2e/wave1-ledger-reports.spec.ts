@@ -324,5 +324,48 @@ test('Wave 1 Ledger, Calculator, Suggestions, Reversal, Restricted Transfer, 409
   expect(csvContent).not.toContain('RAHASIA_');
   expect(csvContent).not.toContain('Bapak Rahmat');
 
-  await assertCleanRuntime(runtimeGuards, { allowedHttpErrorStatuses: [409] });
+  // 9. QuickEntryPage.switchKind clears NETWORK_ERROR banner and resets commandId across kinds
+  await page.getByRole('button', { name: 'Catat', exact: true }).click();
+  const capturedCommandIds: string[] = [];
+  let failNextEntry = true;
+  const entryRoutePattern = '**/api/masjids/*/entries';
+  await page.route(entryRoutePattern, async (route) => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const parsed = JSON.parse(req.postData() ?? '{}') as { commandId?: string };
+      if (typeof parsed.commandId === 'string') {
+        capturedCommandIds.push(parsed.commandId);
+      }
+      if (failNextEntry) {
+        failNextEntry = false;
+        await route.abort();
+        return;
+      }
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel('Nominal (Rp)').fill('15000');
+  await page.getByLabel('Keterangan publik (opsional)').fill('Gagal sinyal sementara');
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Coba lagi' })).toBeVisible();
+  await expect(page.getByText(/Belum tersimpan ke server/)).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Keluar' }).check();
+  await expect(page.getByRole('button', { name: 'Coba lagi' })).toHaveCount(0);
+  await expect(page.getByText(/Belum tersimpan ke server/)).toHaveCount(0);
+
+  await page.getByLabel('Nominal (Rp)').fill('15000');
+  await page.getByLabel('Keterangan publik (opsional)').fill('Pengeluaran setelah ganti jenis');
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await expect(page.getByTestId('total-balance')).toHaveText('Rp2.410.000');
+  await page.unroute(entryRoutePattern);
+
+  expect(capturedCommandIds).toHaveLength(2);
+  expect(capturedCommandIds[1]).not.toBe(capturedCommandIds[0]);
+
+  await assertCleanRuntime(runtimeGuards, {
+    allowedHttpErrorStatuses: [409],
+    expectedAbortedConsoleErrors: 1,
+  });
 });
