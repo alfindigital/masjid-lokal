@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { Miniflare } from 'miniflare';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import worker from '../../src/worker/index';
 import { createTestDb } from './support/test-db';
 
 const NOW = '2026-12-17T08:00:00.000Z';
@@ -171,5 +173,35 @@ describe('0001_wave1.sql D1 migration', () => {
         .bind('s-orphan', 'non-existent-user', 'tok-1', NOW, NOW)
         .run(),
     ).rejects.toThrow(/FOREIGN KEY/i);
+  });
+
+  test('disposes Miniflare instance when migration SQL fails', async () => {
+    const disposeSpy = vi.spyOn(Miniflare.prototype, 'dispose');
+    try {
+      await expect(
+        createTestDb({ migrationSql: 'CREATE TABLE broken (;' }),
+      ).rejects.toThrow(/SQLITE_ERROR|syntax error/i);
+      expect(disposeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      disposeSpy.mockRestore();
+    }
+  });
+
+  test('worker entrypoint compiles and serves /api/health and ASSETS fallback with WorkerEnv', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+
+    const healthRes = await worker.fetch(new Request('http://localhost/api/health'), { DB: ctx.db });
+    expect(healthRes.status).toBe(200);
+    expect(await healthRes.json()).toEqual({ ok: true, data: { status: 'ready' } });
+
+    const assetRes = await worker.fetch(new Request('http://localhost/'), {
+      DB: ctx.db,
+      ASSETS: {
+        fetch: () => Promise.resolve(new Response('spa-index', { status: 200 })),
+      },
+    });
+    expect(assetRes.status).toBe(200);
+    expect(await assetRes.text()).toBe('spa-index');
   });
 });

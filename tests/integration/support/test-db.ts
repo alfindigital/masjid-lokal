@@ -56,7 +56,18 @@ function splitSqlStatements(sql: string): string[] {
 
 const MIGRATION_STATEMENTS = splitSqlStatements(MIGRATION_SQL);
 
-export async function createTestDb(): Promise<{ db: D1Database; dispose: () => Promise<void> }> {
+export interface CreateTestDbOptions {
+  migrationSql?: string;
+}
+
+export async function createTestDb(
+  options?: CreateTestDbOptions,
+): Promise<{ db: D1Database; dispose: () => Promise<void> }> {
+  const statements =
+    options?.migrationSql !== undefined
+      ? splitSqlStatements(options.migrationSql)
+      : MIGRATION_STATEMENTS;
+
   const mf = new Miniflare({
     enableDevRegistry: false,
     workers: [
@@ -80,12 +91,19 @@ export async function createTestDb(): Promise<{ db: D1Database; dispose: () => P
       },
     ],
   });
-  const db = await mf.getD1Database('DB');
-  await db.batch(MIGRATION_STATEMENTS.map((stmt) => db.prepare(stmt)));
-  return {
-    db,
-    dispose: async () => {
-      await mf.dispose();
-    },
-  };
+  try {
+    const db = await mf.getD1Database('DB');
+    if (statements.length > 0) {
+      await db.batch(statements.map((stmt) => db.prepare(stmt)));
+    }
+    return {
+      db,
+      dispose: async () => {
+        await mf.dispose();
+      },
+    };
+  } catch (err) {
+    await mf.dispose();
+    throw err;
+  }
 }

@@ -7,8 +7,6 @@ import type {
   D1Response as WorkersD1Response,
   D1Result as WorkersD1Result,
   ExecutionContext as WorkersExecutionContext,
-  ExportedHandler as WorkersExportedHandler,
-  Fetcher as WorkersFetcher,
 } from '@cloudflare/workers-types';
 
 type Structural<T> = { [K in keyof T]: T[K] };
@@ -21,8 +19,11 @@ declare global {
   type D1Response = WorkersD1Response;
   type D1Meta = WorkersD1Meta;
   type D1ExecResult = WorkersD1ExecResult;
-  type Fetcher = WorkersFetcher;
+  interface Fetcher {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  }
   type ExecutionContext = WorkersExecutionContext;
-  type ExportedHandler<Env = unknown, QueueHandlerMessage = unknown, CfHostMetadata = unknown> =
-    WorkersExportedHandler<Env, QueueHandlerMessage, CfHostMetadata>;
+  interface ExportedHandler<Env = unknown> {
+    fetch?: (request: Request, env: Env, ctx: ExecutionContext) => Response | Promise<Response>;
+  }
 }
