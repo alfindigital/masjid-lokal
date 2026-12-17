@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   MasjidDto,
   MasjidMembershipSummaryDto,
   MeDto,
   PublicSummaryDto,
+  TargetDto,
 } from '../shared/contracts';
 import { canPerform } from '../shared/rbac';
 import { apiClient, type LedgerResponseDto } from './api/client';
@@ -16,20 +17,17 @@ import {
 } from './api/read-cache';
 import { AcceptInvitePage } from './features/auth/AcceptInvitePage';
 import { AuthPage } from './features/auth/AuthPage';
+import { QuickEntryPage, type QuickEntryKind } from './features/ledger/QuickEntryPage';
+import { SummaryPage } from './features/ledger/SummaryPage';
 import { CreateMasjidPage } from './features/onboarding/CreateMasjidPage';
 import { StatusBanner } from './ui/StatusBanner';
 import { formatDate, formatRoleLabel, formatRupiah, formatTimeZoneLabel } from './ui/format';
 import {
-  ArrowDownLeftIcon,
-  ArrowLeftRightIcon,
-  ArrowUpRightIcon,
   BrandMark,
   BuildingIcon,
   FileTextIcon,
   HomeIcon,
-  LayersIcon,
   PlusCircleIcon,
-  WalletIcon,
 } from './ui/icons';
 
 import { parseAppLocation, type AppLocation, type AppTab } from './routing';
@@ -218,6 +216,76 @@ type LedgerLoadResult =
       errorMessage: string;
     };
 
+interface TargetsLoadResult {
+  masjidId: string;
+  targets: TargetDto[];
+}
+
+async function loadMasjidWorkspace(masjidId: string): Promise<{
+  ledgerState: LedgerLoadResult;
+  targetsState: TargetsLoadResult;
+}> {
+  const [ledgerRes, targetsRes] = await Promise.all([
+    apiClient.getLedger(masjidId),
+    apiClient.listTargets(masjidId),
+  ]);
+
+  let ledgerState: LedgerLoadResult;
+  if (ledgerRes.ok) {
+    writeReadCache(`ledger:${masjidId}`, ledgerRes.data);
+    ledgerState = {
+      masjidId,
+      status: 'ready',
+      data: ledgerRes.data,
+      fromCache: false,
+      errorMessage: null,
+    };
+  } else if (ledgerRes.error.code === 'NETWORK_ERROR') {
+    const cached = readReadCache<LedgerResponseDto>(`ledger:${masjidId}`);
+    if (cached !== null) {
+      ledgerState = {
+        masjidId,
+        status: 'ready',
+        data: cached.data,
+        fromCache: true,
+        errorMessage: 'Sinyal terputus. Menampilkan data kas tersimpan terakhir.',
+      };
+    } else {
+      ledgerState = {
+        masjidId,
+        status: 'error',
+        data: null,
+        fromCache: false,
+        errorMessage: ledgerRes.error.message,
+      };
+    }
+  } else {
+    ledgerState = {
+      masjidId,
+      status: 'error',
+      data: null,
+      fromCache: false,
+      errorMessage: ledgerRes.error.message,
+    };
+  }
+
+  let targets: TargetDto[] = [];
+  if (targetsRes.ok) {
+    writeReadCache(`targets:${masjidId}`, targetsRes.data);
+    targets = targetsRes.data;
+  } else if (targetsRes.error.code === 'NETWORK_ERROR') {
+    const cachedTargets = readReadCache<TargetDto[]>(`targets:${masjidId}`);
+    if (cachedTargets !== null) {
+      targets = cachedTargets.data;
+    }
+  }
+
+  return {
+    ledgerState,
+    targetsState: { masjidId, targets },
+  };
+}
+
 export function App() {
   const [locationState, setLocationState] = useState<AppLocation>(() =>
     parseAppLocation(window.location.pathname),
@@ -231,8 +299,12 @@ export function App() {
   const [activeMasjidId, setActiveMasjidId] = useState<string | null>(() => getLastMasjidId());
   const [creatingMasjid, setCreatingMasjid] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('ringkasan');
+  const [quickKind, setQuickKind] = useState<QuickEntryKind>('income');
+  const [ledgerFlash, setLedgerFlash] = useState<string | null>(null);
   const [ledgerResult, setLedgerResult] = useState<LedgerLoadResult | null>(null);
+  const [targetsResult, setTargetsResult] = useState<TargetsLoadResult | null>(null);
   const [ledgerReloadCount, setLedgerReloadCount] = useState(0);
+  const activeMasjidRef = useRef<string | null>(null);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -287,60 +359,47 @@ export function App() {
     activeMemberships.find((item) => item.masjidId === activeMasjidId) ??
     activeMemberships[0] ??
     null;
+  const resolvedMasjidId = activeMembership?.masjidId ?? null;
+
+  useEffect(() => {
+    activeMasjidRef.current = resolvedMasjidId;
+  }, [resolvedMasjidId]);
 
   useEffect(() => {
     if (
       locationState.kind !== 'app' ||
       authState !== 'authenticated' ||
       creatingMasjid ||
-      activeMembership === null
+      resolvedMasjidId === null
     ) {
       return undefined;
     }
 
-    const masjidId = activeMembership.masjidId;
+    const masjidId = resolvedMasjidId;
     let active = true;
-    void apiClient.getLedger(masjidId).then((res) => {
+    void loadMasjidWorkspace(masjidId).then(({ ledgerState, targetsState }) => {
       if (!active) return;
-      if (res.ok) {
-        writeReadCache(`ledger:${masjidId}`, res.data);
-        setLedgerResult({
-          masjidId,
-          status: 'ready',
-          data: res.data,
-          fromCache: false,
-          errorMessage: null,
-        });
-        return;
-      }
-
-      if (res.error.code === 'NETWORK_ERROR') {
-        const cached = readReadCache<LedgerResponseDto>(`ledger:${masjidId}`);
-        if (cached !== null) {
-          setLedgerResult({
-            masjidId,
-            status: 'ready',
-            data: cached.data,
-            fromCache: true,
-            errorMessage: 'Sinyal terputus. Menampilkan data kas tersimpan terakhir.',
-          });
-          return;
-        }
-      }
-
-      setLedgerResult({
-        masjidId,
-        status: 'error',
-        data: null,
-        fromCache: false,
-        errorMessage: res.error.message,
-      });
+      setLedgerResult(ledgerState);
+      setTargetsResult(targetsState);
     });
 
     return () => {
       active = false;
     };
-  }, [locationState.kind, authState, creatingMasjid, activeMembership, ledgerReloadCount]);
+  }, [locationState.kind, authState, creatingMasjid, resolvedMasjidId, ledgerReloadCount]);
+
+  const reloadActiveWorkspace = useCallback(async (): Promise<LedgerResponseDto | null> => {
+    const masjidId = activeMasjidRef.current;
+    if (masjidId === null) return null;
+    const { ledgerState, targetsState } = await loadMasjidWorkspace(masjidId);
+    if (activeMasjidRef.current !== masjidId) return null;
+    setTargetsResult(targetsState);
+    if (ledgerState.status === 'ready') {
+      setLedgerResult(ledgerState);
+      return ledgerState.data;
+    }
+    return null;
+  }, []);
 
   const handleAuthenticated = useCallback((nextMe: MeDto) => {
     setMe(nextMe);
@@ -358,7 +417,10 @@ export function App() {
     setActiveMasjidId(null);
     setCreatingMasjid(false);
     setActiveTab('ringkasan');
+    setQuickKind('income');
+    setLedgerFlash(null);
     setLedgerResult(null);
+    setTargetsResult(null);
     setAuthState('guest');
   }, []);
 
@@ -527,9 +589,14 @@ export function App() {
   const activeLedgerState =
     ledgerResult?.masjidId === activeMembership.masjidId ? ledgerResult : null;
   const ledger = activeLedgerState?.status === 'ready' ? activeLedgerState.data : null;
+  const activeTargets =
+    targetsResult?.masjidId === activeMembership.masjidId ? targetsResult.targets : [];
   const totalBalanceText = ledger !== null ? formatRupiah(ledger.balances.total) : 'Memuat...';
 
   function switchTab(nextTab: AppTab) {
+    if (nextTab !== 'ringkasan') {
+      setLedgerFlash(null);
+    }
     setActiveTab(nextTab);
     window.scrollTo(0, 0);
   }
@@ -537,7 +604,14 @@ export function App() {
   function handleSelectMasjid(nextId: string) {
     setActiveMasjidId(nextId);
     setLastMasjidId(nextId);
+    setLedgerFlash(null);
+    setQuickKind('income');
     setActiveTab('ringkasan');
+  }
+
+  function handleQuickCreate(kind: QuickEntryKind) {
+    setQuickKind(kind);
+    switchTab('catat');
   }
 
   return (
@@ -630,129 +704,52 @@ export function App() {
 
       <main className="content">
         {effectiveTab === 'ringkasan' ? (
-          <div className="home-section">
-            <div className="summary-stats">
-              <div className="stat-card">
-                <span className="stat-label">Uang masuk</span>
-                <span className="stat-value stat-income">
-                  {ledger !== null ? formatRupiah(ledger.summary.income) : '-'}
-                </span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-label">Uang keluar</span>
-                <span className="stat-value stat-expense">
-                  {ledger !== null ? formatRupiah(ledger.summary.expense) : '-'}
-                </span>
-              </div>
-            </div>
-
-            {ledger !== null ? (
-              <section className="balance-card" aria-label="Saldo per akun dan dana">
-                <div className="balance-group">
-                  <div className="balance-group-title">
-                    <WalletIcon />
-                    <span>Akun</span>
-                  </div>
-                  <ul>
-                    {ledger.accounts
-                      .filter((account) => !account.archived)
-                      .map((account) => (
-                        <li key={account.id} className="balance-item">
-                          <span className="balance-item-name">{account.name}</span>
-                          <span className="balance-item-amount">
-                            {formatRupiah(ledger.balances.byAccount[account.id] ?? 0)}
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-
-                <div className="balance-group">
-                  <div className="balance-group-title">
-                    <LayersIcon />
-                    <span>Dana</span>
-                  </div>
-                  <ul>
-                    {ledger.funds
-                      .filter((fund) => !fund.archived)
-                      .map((fund) => (
-                        <li key={fund.id} className="balance-item">
-                          <span className="balance-item-name">{fund.name}</span>
-                          <span className="balance-item-amount">
-                            {formatRupiah(ledger.balances.byFund[fund.id] ?? 0)}
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              </section>
-            ) : null}
-
-            <section className="panel" aria-label="Slot ringkasan kas">
+          ledger !== null ? (
+            <SummaryPage
+              key={ledger.masjid.id}
+              ledger={ledger}
+              targets={activeTargets}
+              canWrite={canWriteLedger}
+              flashMessage={ledgerFlash}
+              onQuickCreate={handleQuickCreate}
+              onReloadLedger={reloadActiveWorkspace}
+            />
+          ) : activeLedgerState?.status === 'error' ? null : (
+            <section className="panel" aria-label="Memuat ringkasan kas">
               <h2>Ringkasan Kas</h2>
-              <p className="muted">
-                {ledger === null
-                  ? 'Memuat catatan kas masjid...'
-                  : `${String(ledger.totalEntries)} catatan kas tersimpan pada masjid ini.`}
-              </p>
+              <p className="muted">Memuat catatan kas masjid...</p>
             </section>
-
-            {canWriteLedger ? (
-              <div className="bottom-dock" aria-label="Aksi cepat catat kas">
-                <div className="quick-actions">
-                  <button
-                    type="button"
-                    className="quick-btn quick-income"
-                    onClick={() => {
-                      switchTab('catat');
-                    }}
-                  >
-                    <ArrowDownLeftIcon />
-                    <span>Masuk</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="quick-btn quick-expense"
-                    onClick={() => {
-                      switchTab('catat');
-                    }}
-                  >
-                    <ArrowUpRightIcon />
-                    <span>Keluar</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="quick-btn quick-transfer"
-                    onClick={() => {
-                      switchTab('catat');
-                    }}
-                  >
-                    <ArrowLeftRightIcon />
-                    <span>Pindah</span>
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          )
         ) : null}
 
         {effectiveTab === 'catat' && canWriteLedger ? (
-          <section className="panel" aria-label="Slot catat transaksi">
-            <h2>Catat Transaksi Kas</h2>
-            <p className="muted">
-              Masjid aktif: {activeMembership.name}. Ruang pencatatan cepat Rupiah siap terpasang di
-              tahap berikutnya.
-            </p>
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                switchTab('ringkasan');
+          ledger !== null ? (
+            <QuickEntryPage
+              key={ledger.masjid.id}
+              ledger={ledger}
+              kind={quickKind}
+              onKindChange={setQuickKind}
+              onReloadLedger={reloadActiveWorkspace}
+              onSavedAndExit={async (message) => {
+                await reloadActiveWorkspace();
+                setLedgerFlash(message);
+                setActiveTab('ringkasan');
+                window.scrollTo(0, 0);
               }}
-            >
-              Kembali ke Ringkasan
-            </button>
-          </section>
+              onSavedContinue={async () => {
+                await reloadActiveWorkspace();
+              }}
+            />
+          ) : (
+            <section className="panel" aria-label="Memuat formulir catat">
+              <h2>Catat Kas</h2>
+              <p className="muted">
+                {activeLedgerState?.status === 'error'
+                  ? 'Data kas belum berhasil dimuat.'
+                  : 'Memuat data kas untuk pencatatan...'}
+              </p>
+            </section>
+          )
         ) : null}
 
         {effectiveTab === 'laporan' ? (
