@@ -18,9 +18,18 @@ import type {
   MasjidDto,
   MasjidExportDto,
   MeDto,
+  QurbanAnimalDto,
+  QurbanDistributionDto,
+  QurbanParticipantDto,
+  QurbanPeriodDto,
   RegularStudyDto,
   ReportResponseDto,
   TargetDto,
+  TvSettingsDto,
+  ZakatDistributionDto,
+  ZakatMustahikDto,
+  ZakatPeriodDto,
+  ZakatReceiptDto,
 } from '../../src/shared/contracts';
 import type { Role } from '../../src/shared/rbac';
 import { createWorkerApp } from '../../src/worker/app';
@@ -1245,6 +1254,163 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
     );
     expect(invPatchA.res.status).toBe(200);
 
+    // Seed Wave 3 Modul D & Modul E data (9 tables) on Masjid A
+    const zakatPeriodA = await requestJson<ZakatPeriodDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/zakat/periods`,
+      treasurerA.cookie,
+      'POST',
+      {
+        title: 'Ramadhan Ekspor A',
+        year: 2027,
+        fitrahMoneyPerPerson: 45_000,
+        fitrahRiceGramsPerPerson: 2500,
+      },
+    );
+    expect(zakatPeriodA.res.status).toBe(201);
+    if (!zakatPeriodA.body.ok) throw new Error('zakatPeriodA failed');
+
+    const zakatReceiptA = await requestJson<ZakatReceiptDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/zakat/receipts`,
+      treasurerA.cookie,
+      'POST',
+      {
+        periodId: zakatPeriodA.body.data.id,
+        commandId: randomUUID(),
+        date: '2027-03-20',
+        kind: 'fitrah',
+        muzakiName: 'Muzaki Ekspor A',
+        soulCount: 2,
+        moneyAmount: 90_000,
+        riceGrams: 5_000,
+        note: 'Nota Zakat A',
+      },
+    );
+    expect(zakatReceiptA.res.status).toBe(201);
+
+    const zakatMustahikA = await requestJson<ZakatMustahikDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/zakat/mustahiks`,
+      secretaryA.cookie,
+      'POST',
+      {
+        periodId: zakatPeriodA.body.data.id,
+        name: 'Mustahik Ekspor A',
+        asnaf: 'fakir',
+        area: 'RT 01 A',
+        priorityNote: 'Prioritas A',
+      },
+    );
+    expect(zakatMustahikA.res.status).toBe(201);
+    if (!zakatMustahikA.body.ok) throw new Error('zakatMustahikA failed');
+
+    const zakatDistA = await requestJson<ZakatDistributionDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/zakat/distributions`,
+      treasurerA.cookie,
+      'POST',
+      {
+        periodId: zakatPeriodA.body.data.id,
+        mustahikId: zakatMustahikA.body.data.id,
+        date: '2027-03-25',
+        moneyAmount: 50_000,
+        riceGrams: 2_500,
+        status: 'distributed',
+      },
+    );
+    expect(zakatDistA.res.status).toBe(201);
+
+    const qurbanPeriodA = await requestJson<QurbanPeriodDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/qurban/periods`,
+      secretaryA.cookie,
+      'POST',
+      { title: 'Iduladha Ekspor A', year: 2027 },
+    );
+    expect(qurbanPeriodA.res.status).toBe(201);
+    if (!qurbanPeriodA.body.ok) throw new Error('qurbanPeriodA failed');
+
+    const qurbanAnimalA = await requestJson<QurbanAnimalDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/qurban/animals`,
+      secretaryA.cookie,
+      'POST',
+      {
+        periodId: qurbanPeriodA.body.data.id,
+        code: 'SAPI-EXP-A',
+        species: 'cow',
+        pricePerShare: 3_100_000,
+        notes: 'Catatan Sapi A',
+      },
+    );
+    expect(qurbanAnimalA.res.status).toBe(201);
+    if (!qurbanAnimalA.body.ok) throw new Error('qurbanAnimalA failed');
+
+    const qurbanPartA = await requestJson<QurbanParticipantDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/qurban/participants`,
+      treasurerA.cookie,
+      'POST',
+      {
+        animalId: qurbanAnimalA.body.data.id,
+        participantName: 'Peserta Kurban Ekspor A',
+        onBehalfOf: 'Keluarga Ekspor A',
+        paidAmount: 3_100_000,
+        paymentStatus: 'paid',
+      },
+    );
+    expect(qurbanPartA.res.status).toBe(201);
+
+    const qurbanDistA = await requestJson<QurbanDistributionDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/qurban/distributions`,
+      secretaryA.cookie,
+      'POST',
+      {
+        periodId: qurbanPeriodA.body.data.id,
+        recipientGroup: 'Warga Ekspor A',
+        packetCount: 35,
+        distributedAt: '2027-05-18T10:00:00.000Z',
+        note: 'Catatan Daging A',
+      },
+    );
+    expect(qurbanDistA.res.status).toBe(201);
+
+    const tvSettingsA = await requestJson<TvSettingsDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/tv-settings`,
+      secretaryA.cookie,
+      'PUT',
+      {
+        latitude: -6.9175,
+        longitude: 107.6191,
+        calcMethod: 'kemenag',
+        offsetSubuh: 1,
+        offsetDzuhur: 2,
+        offsetAshar: 0,
+        offsetMaghrib: 2,
+        offsetIsya: -1,
+        slideSeconds: 20,
+        showCash: true,
+        showSchedules: true,
+        showTargets: false,
+        showAnnouncements: true,
+        showQris: false,
+        theme: 'high_contrast_light',
+      },
+    );
+    expect(tvSettingsA.res.status).toBe(200);
+
     // Seed secret data on Masjid B to prove zero cross-tenant leakage
     const ledgerB = await requestJson<LedgerSnapshotResponse>(
       app,
@@ -1331,6 +1497,131 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
     );
     expect(invB.res.status).toBe(201);
 
+    // Seed Wave 3 data on Masjid B to prove zero cross-tenant leakage
+    const zPeriodB = await requestJson<ZakatPeriodDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/zakat/periods`,
+      adminB.cookie,
+      'POST',
+      { title: 'RAHASIA-ZAKAT-PERIOD-B', year: 2027, fitrahMoneyPerPerson: 45_000 },
+    );
+    expect(zPeriodB.res.status).toBe(201);
+    if (zPeriodB.body.ok) {
+      await requestJson<ZakatReceiptDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/zakat/receipts`,
+        adminB.cookie,
+        'POST',
+        {
+          periodId: zPeriodB.body.data.id,
+          commandId: randomUUID(),
+          date: '2027-03-20',
+          kind: 'mal',
+          muzakiName: 'RAHASIA-MUZAKI-B',
+          moneyAmount: 500_000,
+        },
+      );
+      const zMustahikB = await requestJson<ZakatMustahikDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/zakat/mustahiks`,
+        adminB.cookie,
+        'POST',
+        {
+          periodId: zPeriodB.body.data.id,
+          name: 'RAHASIA-MUSTAHIK-B',
+          asnaf: 'miskin',
+        },
+      );
+      if (zMustahikB.body.ok) {
+        await requestJson<ZakatDistributionDto>(
+          app,
+          env,
+          `/api/masjids/${masjidB.id}/zakat/distributions`,
+          adminB.cookie,
+          'POST',
+          {
+            periodId: zPeriodB.body.data.id,
+            mustahikId: zMustahikB.body.data.id,
+            date: '2027-03-25',
+            moneyAmount: 100_000,
+          },
+        );
+      }
+    }
+
+    const qPeriodB = await requestJson<QurbanPeriodDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/qurban/periods`,
+      adminB.cookie,
+      'POST',
+      { title: 'RAHASIA-QURBAN-PERIOD-B', year: 2027 },
+    );
+    expect(qPeriodB.res.status).toBe(201);
+    if (qPeriodB.body.ok) {
+      const qAnimalB = await requestJson<QurbanAnimalDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/qurban/animals`,
+        adminB.cookie,
+        'POST',
+        { periodId: qPeriodB.body.data.id, code: 'SAPI-RAHASIA-B', species: 'cow' },
+      );
+      if (qAnimalB.body.ok) {
+        await requestJson<QurbanParticipantDto>(
+          app,
+          env,
+          `/api/masjids/${masjidB.id}/qurban/participants`,
+          adminB.cookie,
+          'POST',
+          {
+            animalId: qAnimalB.body.data.id,
+            participantName: 'RAHASIA-PESERTA-B',
+          },
+        );
+      }
+      await requestJson<QurbanDistributionDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/qurban/distributions`,
+        adminB.cookie,
+        'POST',
+        {
+          periodId: qPeriodB.body.data.id,
+          recipientGroup: 'RAHASIA-PENERIMA-B',
+          packetCount: 99,
+        },
+      );
+    }
+
+    await requestJson<TvSettingsDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/tv-settings`,
+      adminB.cookie,
+      'PUT',
+      {
+        latitude: -2.5916,
+        longitude: 140.669,
+        calcMethod: 'kemenag',
+        offsetSubuh: 0,
+        offsetDzuhur: 0,
+        offsetAshar: 0,
+        offsetMaghrib: 0,
+        offsetIsya: 0,
+        slideSeconds: 30,
+        showCash: false,
+        showSchedules: false,
+        showTargets: false,
+        showAnnouncements: false,
+        showQris: false,
+        theme: 'dark_emerald',
+      },
+    );
+
     // admin, treasurer, auditor receive full MasjidExportDto for Masjid A only
     for (const cookie of [adminA.cookie, treasurerA.cookie, auditorA.cookie]) {
       const exp = await requestJson<MasjidExportDto>(
@@ -1348,6 +1639,13 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
       expect(exp.rawText).not.toContain('INV-B-999');
       expect(exp.rawText).not.toContain('RAHASIA-INVENTARIS-B');
       expect(exp.rawText).not.toContain('Log Rahasia B');
+      expect(exp.rawText).not.toContain('RAHASIA-ZAKAT-PERIOD-B');
+      expect(exp.rawText).not.toContain('RAHASIA-MUZAKI-B');
+      expect(exp.rawText).not.toContain('RAHASIA-MUSTAHIK-B');
+      expect(exp.rawText).not.toContain('RAHASIA-QURBAN-PERIOD-B');
+      expect(exp.rawText).not.toContain('SAPI-RAHASIA-B');
+      expect(exp.rawText).not.toContain('RAHASIA-PESERTA-B');
+      expect(exp.rawText).not.toContain('RAHASIA-PENERIMA-B');
       expect(exp.body.ok).toBe(true);
       if (exp.body.ok) {
         expect(exp.body.data.format).toBe('masjid-lokal-cloud');
@@ -1397,7 +1695,92 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
           action: 'adjust_qty',
           deltaQty: -1,
         });
+        expect(exp.body.data.zakatPeriods).toHaveLength(1);
+        expect(exp.body.data.zakatPeriods[0]).toMatchObject({
+          masjidId: masjidA.id,
+          title: 'Ramadhan Ekspor A',
+          year: 2027,
+        });
+        expect(exp.body.data.zakatReceipts).toHaveLength(1);
+        expect(exp.body.data.zakatReceipts[0]).toMatchObject({
+          masjidId: masjidA.id,
+          muzakiName: 'Muzaki Ekspor A',
+          moneyAmount: 90_000,
+          riceGrams: 5_000,
+        });
+        expect(exp.body.data.zakatMustahiks).toHaveLength(1);
+        expect(exp.body.data.zakatMustahiks[0]).toMatchObject({
+          masjidId: masjidA.id,
+          name: 'Mustahik Ekspor A',
+          asnaf: 'fakir',
+          area: 'RT 01 A',
+        });
+        expect(exp.body.data.zakatDistributions).toHaveLength(1);
+        expect(exp.body.data.zakatDistributions[0]).toMatchObject({
+          masjidId: masjidA.id,
+          moneyAmount: 50_000,
+          riceGrams: 2_500,
+          status: 'distributed',
+        });
+        expect(exp.body.data.qurbanPeriods).toHaveLength(1);
+        expect(exp.body.data.qurbanPeriods[0]).toMatchObject({
+          masjidId: masjidA.id,
+          title: 'Iduladha Ekspor A',
+          year: 2027,
+        });
+        expect(exp.body.data.qurbanAnimals).toHaveLength(1);
+        expect(exp.body.data.qurbanAnimals[0]).toMatchObject({
+          masjidId: masjidA.id,
+          code: 'SAPI-EXP-A',
+          species: 'cow',
+        });
+        expect(exp.body.data.qurbanParticipants).toHaveLength(1);
+        expect(exp.body.data.qurbanParticipants[0]).toMatchObject({
+          masjidId: masjidA.id,
+          participantName: 'Peserta Kurban Ekspor A',
+          onBehalfOf: 'Keluarga Ekspor A',
+          paidAmount: 3_100_000,
+        });
+        expect(exp.body.data.qurbanDistributions).toHaveLength(1);
+        expect(exp.body.data.qurbanDistributions[0]).toMatchObject({
+          masjidId: masjidA.id,
+          recipientGroup: 'Warga Ekspor A',
+          packetCount: 35,
+        });
+        expect(exp.body.data.tvSettings).toMatchObject({
+          masjidId: masjidA.id,
+          latitude: -6.9175,
+          longitude: 107.6191,
+          slideSeconds: 20,
+          showQris: false,
+          theme: 'high_contrast_light',
+        });
       }
+    }
+
+    // Export on a fresh masjid without TV settings returns tvSettings: null and empty Wave 3 arrays
+    const masjidEmpty = await createMasjid(app, env, adminA.cookie, {
+      name: 'Masjid Kosong Ekspor',
+      slug: 'masjid-kosong-ekspor',
+    });
+    const emptyExp = await requestJson<MasjidExportDto>(
+      app,
+      env,
+      `/api/masjids/${masjidEmpty.id}/export/json`,
+      adminA.cookie,
+    );
+    expect(emptyExp.res.status).toBe(200);
+    expect(emptyExp.body.ok).toBe(true);
+    if (emptyExp.body.ok) {
+      expect(emptyExp.body.data.zakatPeriods).toEqual([]);
+      expect(emptyExp.body.data.zakatReceipts).toEqual([]);
+      expect(emptyExp.body.data.zakatMustahiks).toEqual([]);
+      expect(emptyExp.body.data.zakatDistributions).toEqual([]);
+      expect(emptyExp.body.data.qurbanPeriods).toEqual([]);
+      expect(emptyExp.body.data.qurbanAnimals).toEqual([]);
+      expect(emptyExp.body.data.qurbanParticipants).toEqual([]);
+      expect(emptyExp.body.data.qurbanDistributions).toEqual([]);
+      expect(emptyExp.body.data.tvSettings).toBeNull();
     }
 
     // secretary and cross-tenant adminB are rejected 403 FORBIDDEN

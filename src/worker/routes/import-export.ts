@@ -21,15 +21,32 @@ import type {
   LocalDate,
 } from '../../domain/model';
 import { isLocalDate, isUtcTimestamp, isUuidV4, textLength } from '../../domain/primitives';
+import type {
+  QurbanAnimalStatus,
+  QurbanPaymentStatus,
+  QurbanSpecies,
+  SeasonalPeriodStatus,
+  ZakatAsnaf,
+  ZakatDistributionStatus,
+  ZakatKind,
+} from '../../domain/seasonal';
 import { collectDatasetIssues, validateDataset } from '../../domain/validate';
 import type {
   AnnouncementDto,
   FridayScheduleDto,
   ImportResultDto,
   MasjidExportDto,
+  QurbanAnimalDto,
+  QurbanDistributionDto,
+  QurbanParticipantDto,
+  QurbanPeriodDto,
   RegularStudyDto,
   TargetDto,
   TargetStatus,
+  ZakatDistributionDto,
+  ZakatMustahikDto,
+  ZakatPeriodDto,
+  ZakatReceiptDto,
 } from '../../shared/contracts';
 import { newId } from '../auth/crypto';
 import { requireMasjidRole, requireUser, type WorkerAppEnv } from '../auth/middleware';
@@ -43,6 +60,7 @@ import {
   type InventoryItemRow,
   type InventoryLogRow,
 } from './inventory';
+import { toTvSettingsDto, TV_SETTINGS_COLUMNS, type TvSettingsRow } from './tv';
 
 type CsvDelimiter = ';' | ',';
 type MasterKind = 'funds' | 'accounts' | 'categories';
@@ -152,6 +170,99 @@ interface AnnouncementExportRow {
   show_on_tv: number;
   created_by_user_id: string;
   created_at: string;
+}
+
+interface ZakatPeriodExportRow {
+  id: string;
+  masjid_id: string;
+  title: string;
+  year: number;
+  fitrah_money_per_person: number;
+  fitrah_rice_grams_per_person: number;
+  status: SeasonalPeriodStatus;
+  created_at: string;
+}
+
+interface ZakatReceiptExportRow {
+  id: string;
+  masjid_id: string;
+  period_id: string;
+  command_id: string;
+  date: LocalDate;
+  kind: ZakatKind;
+  muzaki_name: string;
+  soul_count: number;
+  money_amount: number;
+  rice_grams: number;
+  note: string;
+  created_by_user_id: string;
+  created_at: string;
+}
+
+interface ZakatMustahikExportRow {
+  id: string;
+  masjid_id: string;
+  period_id: string;
+  name: string;
+  asnaf: ZakatAsnaf;
+  area: string;
+  priority_note: string;
+  created_at: string;
+}
+
+interface ZakatDistributionExportRow {
+  id: string;
+  masjid_id: string;
+  period_id: string;
+  mustahik_id: string;
+  date: LocalDate;
+  money_amount: number;
+  rice_grams: number;
+  status: ZakatDistributionStatus;
+  distributed_at: string | null;
+  actor_user_id: string;
+}
+
+interface QurbanPeriodExportRow {
+  id: string;
+  masjid_id: string;
+  title: string;
+  year: number;
+  status: SeasonalPeriodStatus;
+  created_at: string;
+}
+
+interface QurbanAnimalExportRow {
+  id: string;
+  masjid_id: string;
+  period_id: string;
+  code: string;
+  species: QurbanSpecies;
+  max_shares: number;
+  price_per_share: number;
+  status: QurbanAnimalStatus;
+  notes: string;
+}
+
+interface QurbanParticipantExportRow {
+  id: string;
+  masjid_id: string;
+  animal_id: string;
+  participant_name: string;
+  on_behalf_of: string;
+  paid_amount: number;
+  payment_status: QurbanPaymentStatus;
+  created_at: string;
+}
+
+interface QurbanDistributionExportRow {
+  id: string;
+  masjid_id: string;
+  period_id: string;
+  recipient_group: string;
+  packet_count: number;
+  distributed_at: string;
+  note: string;
 }
 
 const BOM = '\uFEFF';
@@ -2530,6 +2641,64 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
            WHERE l.masjid_id = ?
            ORDER BY l.created_at ASC, l.rowid ASC`,
         ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, title, year, fitrah_money_per_person,
+                  fitrah_rice_grams_per_person, status, created_at
+           FROM zakat_periods
+           WHERE masjid_id = ?
+           ORDER BY year ASC, created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, period_id, command_id, date, kind, muzaki_name,
+                  soul_count, money_amount, rice_grams, note, created_by_user_id, created_at
+           FROM zakat_receipts
+           WHERE masjid_id = ?
+           ORDER BY date ASC, created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, period_id, name, asnaf, area, priority_note, created_at
+           FROM zakat_mustahiks
+           WHERE masjid_id = ?
+           ORDER BY created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, period_id, mustahik_id, date, money_amount,
+                  rice_grams, status, distributed_at, actor_user_id
+           FROM zakat_distributions
+           WHERE masjid_id = ?
+           ORDER BY date ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, title, year, status, created_at
+           FROM qurban_periods
+           WHERE masjid_id = ?
+           ORDER BY year ASC, created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, period_id, code, species, max_shares,
+                  price_per_share, status, notes
+           FROM qurban_animals
+           WHERE masjid_id = ?
+           ORDER BY code ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, animal_id, participant_name, on_behalf_of,
+                  paid_amount, payment_status, created_at
+           FROM qurban_participants
+           WHERE masjid_id = ?
+           ORDER BY created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, period_id, recipient_group, packet_count, distributed_at, note
+           FROM qurban_distributions
+           WHERE masjid_id = ?
+           ORDER BY distributed_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT ${TV_SETTINGS_COLUMNS}
+           FROM tv_settings
+           WHERE masjid_id = ?`,
+        ).bind(masjidId),
       ]);
 
       const targetRows = (exportResults[0]?.results ?? []) as TargetRow[];
@@ -2538,6 +2707,16 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
       const announcementRows = (exportResults[3]?.results ?? []) as AnnouncementExportRow[];
       const inventoryItemRows = (exportResults[4]?.results ?? []) as InventoryItemRow[];
       const inventoryLogRows = (exportResults[5]?.results ?? []) as InventoryLogRow[];
+      const zakatPeriodRows = (exportResults[6]?.results ?? []) as ZakatPeriodExportRow[];
+      const zakatReceiptRows = (exportResults[7]?.results ?? []) as ZakatReceiptExportRow[];
+      const zakatMustahikRows = (exportResults[8]?.results ?? []) as ZakatMustahikExportRow[];
+      const zakatDistRows = (exportResults[9]?.results ?? []) as ZakatDistributionExportRow[];
+      const qurbanPeriodRows = (exportResults[10]?.results ?? []) as QurbanPeriodExportRow[];
+      const qurbanAnimalRows = (exportResults[11]?.results ?? []) as QurbanAnimalExportRow[];
+      const qurbanParticipantRows = (exportResults[12]?.results ??
+        []) as QurbanParticipantExportRow[];
+      const qurbanDistRows = (exportResults[13]?.results ?? []) as QurbanDistributionExportRow[];
+      const tvSettingsRow = (exportResults[14]?.results[0] as TvSettingsRow | undefined) ?? null;
 
       const targets: Omit<TargetDto, 'progress'>[] = targetRows.map((row) => ({
         id: row.id,
@@ -2594,6 +2773,99 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         createdAt: row.created_at,
       }));
 
+      const zakatPeriods: ZakatPeriodDto[] = zakatPeriodRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        title: row.title,
+        year: row.year,
+        fitrahMoneyPerPerson: row.fitrah_money_per_person,
+        fitrahRiceGramsPerPerson: row.fitrah_rice_grams_per_person,
+        status: row.status,
+        createdAt: row.created_at,
+      }));
+
+      const zakatReceipts: ZakatReceiptDto[] = zakatReceiptRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        periodId: row.period_id,
+        commandId: row.command_id,
+        date: row.date,
+        kind: row.kind,
+        muzakiName: row.muzaki_name,
+        soulCount: row.soul_count,
+        moneyAmount: row.money_amount,
+        riceGrams: row.rice_grams,
+        note: row.note,
+        createdByUserId: row.created_by_user_id,
+        createdAt: row.created_at,
+      }));
+
+      const zakatMustahiks: ZakatMustahikDto[] = zakatMustahikRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        periodId: row.period_id,
+        name: row.name,
+        asnaf: row.asnaf,
+        area: row.area,
+        priorityNote: row.priority_note,
+        createdAt: row.created_at,
+      }));
+
+      const zakatDistributions: ZakatDistributionDto[] = zakatDistRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        periodId: row.period_id,
+        mustahikId: row.mustahik_id,
+        date: row.date,
+        moneyAmount: row.money_amount,
+        riceGrams: row.rice_grams,
+        status: row.status,
+        distributedAt: row.distributed_at,
+        actorUserId: row.actor_user_id,
+      }));
+
+      const qurbanPeriods: QurbanPeriodDto[] = qurbanPeriodRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        title: row.title,
+        year: row.year,
+        status: row.status,
+        createdAt: row.created_at,
+      }));
+
+      const qurbanAnimals: QurbanAnimalDto[] = qurbanAnimalRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        periodId: row.period_id,
+        code: row.code,
+        species: row.species,
+        maxShares: row.max_shares,
+        pricePerShare: row.price_per_share,
+        status: row.status,
+        notes: row.notes,
+      }));
+
+      const qurbanParticipants: QurbanParticipantDto[] = qurbanParticipantRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        animalId: row.animal_id,
+        participantName: row.participant_name,
+        onBehalfOf: row.on_behalf_of,
+        paidAmount: row.paid_amount,
+        paymentStatus: row.payment_status,
+        createdAt: row.created_at,
+      }));
+
+      const qurbanDistributions: QurbanDistributionDto[] = qurbanDistRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        periodId: row.period_id,
+        recipientGroup: row.recipient_group,
+        packetCount: row.packet_count,
+        distributedAt: row.distributed_at,
+        note: row.note,
+      }));
+
       const payload: MasjidExportDto = {
         format: 'masjid-lokal-cloud',
         schemaVersion: 2,
@@ -2610,6 +2882,15 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         announcements,
         inventoryItems: inventoryItemRows.map(toInventoryItemDto),
         inventoryLogs: inventoryLogRows.map(toInventoryLogDto),
+        zakatPeriods,
+        zakatReceipts,
+        zakatMustahiks,
+        zakatDistributions,
+        qurbanPeriods,
+        qurbanAnimals,
+        qurbanParticipants,
+        qurbanDistributions,
+        tvSettings: tvSettingsRow === null ? null : toTvSettingsDto(tvSettingsRow),
       };
 
       return okJson(c, payload, 200);

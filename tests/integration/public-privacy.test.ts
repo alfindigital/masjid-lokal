@@ -13,8 +13,17 @@ import type {
   MasjidDto,
   MeDto,
   PublicSummaryDto,
+  PublicTvDto,
+  QurbanAnimalDto,
+  QurbanDistributionDto,
+  QurbanParticipantDto,
+  QurbanPeriodDto,
   RegularStudyDto,
   TargetDto,
+  ZakatDistributionDto,
+  ZakatMustahikDto,
+  ZakatPeriodDto,
+  ZakatReceiptDto,
 } from '../../src/shared/contracts';
 import type { Role } from '../../src/shared/rbac';
 import { createWorkerApp } from '../../src/worker/app';
@@ -768,7 +777,7 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
   );
 
   test(
-    'caps recentLines to latest 20 entries and rejects invalid slugs or out-of-scope tv route with 404',
+    'caps recentLines to latest 20 entries, serves public /tv when enabled, and rejects invalid/disabled slugs with 404',
     async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
@@ -856,16 +865,57 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
     expect(emptyRes.body.data.cash).toBeNull();
     expect(emptyRes.body.data.targets).toEqual([]);
 
+    const tvActiveRes = await requestJson<PublicTvDto>(
+      app,
+      env,
+      '/api/public/al-ikhlas/tv',
+      null,
+    );
+    expect(tvActiveRes.res.status).toBe(200);
+    assertSecurityHeaders(tvActiveRes.res);
+    expect(tvActiveRes.res.headers.get('cache-control')).toBe('no-store');
+    expect(tvActiveRes.body.ok).toBe(true);
+
     for (const invalidPath of [
       '/api/public/ab/summary',
+      '/api/public/ab/tv',
       '/api/public/INVALID_SLUG/summary',
+      '/api/public/INVALID_SLUG/tv',
       '/api/public/api/summary',
-      '/api/public/al-ikhlas/tv',
+      '/api/public/api/tv',
+      '/api/public/tidak-dikenal/tv',
     ]) {
       const invalidRes = await app.fetch(new Request(`http://localhost${invalidPath}`), env);
       expect(invalidRes.status).toBe(404);
       assertSecurityHeaders(invalidRes);
     }
+
+    // Disabling publicEnabled makes /tv return identical 404 to unknown slug
+    const disablePub = await requestJson<MasjidDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}`,
+      admin.cookie,
+      'PATCH',
+      { publicEnabled: false },
+    );
+    expect(disablePub.res.status).toBe(200);
+    const tvDisabled = await requestJson<PublicTvDto>(
+      app,
+      env,
+      '/api/public/al-ikhlas/tv',
+      null,
+    );
+    const tvMissing = await requestJson<PublicTvDto>(
+      app,
+      env,
+      '/api/public/tidak-dikenal/tv',
+      null,
+    );
+    expect(tvDisabled.res.status).toBe(404);
+    expect(tvMissing.res.status).toBe(404);
+    assertSecurityHeaders(tvDisabled.res);
+    expect(tvDisabled.body).toEqual(tvMissing.body);
   },
   15_000,
   );
@@ -1372,7 +1422,14 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
       expect(body.ok).toBe(true);
       if (!body.ok) throw new Error('public summary failed');
 
-      expect(Object.keys(body.data).sort()).toEqual(['cash', 'masjid', 'schedules', 'targets']);
+      expect(Object.keys(body.data).sort()).toEqual([
+        'cash',
+        'masjid',
+        'schedules',
+        'seasonal',
+        'targets',
+      ]);
+      expect(body.data.seasonal).toBeNull();
       for (const secret of [
         'INV-RAHASIA-705',
         'Brankas Bendahara Rahasia',
@@ -1384,6 +1441,326 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
         'inventoryLogs',
       ]) {
         expect(rawText).not.toContain(secret);
+      }
+    },
+    15_000,
+  );
+
+  test(
+    'never leaks Zakat or Kurban PII (muzaki, mustahik, area, participant, onBehalfOf, recipientGroup, notes) on /summary or /tv, even when publicShowCash/Targets/Schedules are false (Review Focus #1)',
+    async () => {
+      const ctx = await createTestDb();
+      dispose = ctx.dispose;
+      const app = createWorkerApp();
+      const env: WorkerEnv = { DB: ctx.db };
+
+      const adminA = await registerUser(
+        app,
+        env,
+        {
+          name: 'Ketua Zakat A',
+          email: 'ketua-zakat-pub@masjid.test',
+          password: 'password-ketua-zakat-pub',
+        },
+        '198.51.100.70',
+      );
+      const adminB = await registerUser(
+        app,
+        env,
+        {
+          name: 'Ketua Zakat B',
+          email: 'ketua-zakat-pub-b@masjid.test',
+          password: 'password-ketua-zakat-b',
+        },
+        '198.51.100.71',
+      );
+
+      const masjidA = await createMasjid(app, env, adminA.cookie, {
+        name: 'Masjid Al-Amanah',
+        slug: 'al-amanah-seasonal',
+        startDate: '2026-10-01',
+      });
+      const masjidB = await createMasjid(app, env, adminB.cookie, {
+        name: 'Masjid Lain',
+        slug: 'masjid-lain-seasonal',
+        startDate: '2026-10-01',
+      });
+
+      // Seed Zakat & Kurban with Review Focus #1 sentinel PII strings on Masjid A
+      const zPeriod = await requestJson<ZakatPeriodDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/zakat/periods`,
+        adminA.cookie,
+        'POST',
+        {
+          title: 'Ramadhan 1448H',
+          year: 2027,
+          fitrahMoneyPerPerson: 45_000,
+          fitrahRiceGramsPerPerson: 2500,
+        },
+      );
+      expect(zPeriod.res.status).toBe(201);
+      if (!zPeriod.body.ok) throw new Error('zPeriod failed');
+
+      const zReceipt = await requestJson<ZakatReceiptDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/zakat/receipts`,
+        adminA.cookie,
+        'POST',
+        {
+          periodId: zPeriod.body.data.id,
+          commandId: randomUUID(),
+          date: '2027-03-20',
+          kind: 'fitrah',
+          muzakiName: 'RAHASIA-MUZAKI-801',
+          soulCount: 3,
+          moneyAmount: 135_000,
+          riceGrams: 7_500,
+          note: 'RAHASIA-NOTA-ZAKAT-807',
+        },
+      );
+      expect(zReceipt.res.status).toBe(201);
+
+      const zMustahik = await requestJson<ZakatMustahikDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/zakat/mustahiks`,
+        adminA.cookie,
+        'POST',
+        {
+          periodId: zPeriod.body.data.id,
+          name: 'RAHASIA-MUSTAHIK-802',
+          asnaf: 'fakir',
+          area: 'RAHASIA-ALAMAT-803',
+          priorityNote: 'RAHASIA-PRIORITAS-808',
+        },
+      );
+      expect(zMustahik.res.status).toBe(201);
+      if (!zMustahik.body.ok) throw new Error('zMustahik failed');
+
+      const zDist = await requestJson<ZakatDistributionDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/zakat/distributions`,
+        adminA.cookie,
+        'POST',
+        {
+          periodId: zPeriod.body.data.id,
+          mustahikId: zMustahik.body.data.id,
+          date: '2027-03-26',
+          moneyAmount: 100_000,
+          riceGrams: 2_500,
+          status: 'distributed',
+        },
+      );
+      expect(zDist.res.status).toBe(201);
+
+      const qPeriod = await requestJson<QurbanPeriodDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/qurban/periods`,
+        adminA.cookie,
+        'POST',
+        { title: 'Iduladha 1448H', year: 2027 },
+      );
+      expect(qPeriod.res.status).toBe(201);
+      if (!qPeriod.body.ok) throw new Error('qPeriod failed');
+
+      const qAnimal = await requestJson<QurbanAnimalDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/qurban/animals`,
+        adminA.cookie,
+        'POST',
+        {
+          periodId: qPeriod.body.data.id,
+          code: 'SAPI-RAHASIA-01',
+          species: 'cow',
+          pricePerShare: 3_500_000,
+          notes: 'RAHASIA-CATATAN-HEWAN-809',
+        },
+      );
+      expect(qAnimal.res.status).toBe(201);
+      if (!qAnimal.body.ok) throw new Error('qAnimal failed');
+
+      const qPart = await requestJson<QurbanParticipantDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/qurban/participants`,
+        adminA.cookie,
+        'POST',
+        {
+          animalId: qAnimal.body.data.id,
+          participantName: 'RAHASIA-KURBAN-804',
+          onBehalfOf: 'RAHASIA-ATASNAMA-805',
+          paidAmount: 3_500_000,
+          paymentStatus: 'paid',
+        },
+      );
+      expect(qPart.res.status).toBe(201);
+
+      const qDist = await requestJson<QurbanDistributionDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/qurban/distributions`,
+        adminA.cookie,
+        'POST',
+        {
+          periodId: qPeriod.body.data.id,
+          recipientGroup: 'RAHASIA-PENERIMA-806',
+          packetCount: 40,
+          note: 'RAHASIA-CATATAN-KURBAN-810',
+        },
+      );
+      expect(qDist.res.status).toBe(201);
+
+      // Seed Masjid B seasonal data to verify zero cross-tenant leakage
+      const zPeriodB = await requestJson<ZakatPeriodDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/zakat/periods`,
+        adminB.cookie,
+        'POST',
+        { title: 'MASJID-B-ZAKAT', year: 2027, fitrahMoneyPerPerson: 50_000 },
+      );
+      if (zPeriodB.body.ok) {
+        await requestJson<ZakatReceiptDto>(
+          app,
+          env,
+          `/api/masjids/${masjidB.id}/zakat/receipts`,
+          adminB.cookie,
+          'POST',
+          {
+            periodId: zPeriodB.body.data.id,
+            commandId: randomUUID(),
+            date: '2027-03-20',
+            kind: 'mal',
+            muzakiName: 'MASJID-B-MUZAKI',
+            moneyAmount: 9_999_000,
+          },
+        );
+      }
+
+      // Default publicShowSeasonal=false -> seasonal: null and 0 totals/PII on both /summary & /tv
+      for (const path of [
+        '/api/public/al-amanah-seasonal/summary',
+        '/api/public/al-amanah-seasonal/tv',
+      ]) {
+        const hidden = await requestJson<{ seasonal: unknown }>(app, env, path, null);
+        expect(hidden.res.status).toBe(200);
+        if (!hidden.body.ok) throw new Error('hidden failed');
+        expect(hidden.body.data.seasonal).toBeNull();
+        expect(hidden.rawText).not.toContain('RAHASIA-MUZAKI-801');
+        expect(hidden.rawText).not.toContain('135000');
+      }
+
+      // Enable ONLY publicShowSeasonal=true while setting publicShowCash=false, Targets=false, Schedules=false
+      const toggleRes = await requestJson<MasjidDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}`,
+        adminA.cookie,
+        'PATCH',
+        {
+          publicShowCash: false,
+          publicShowTargets: false,
+          publicShowSchedules: false,
+          publicShowSeasonal: true,
+        },
+      );
+      expect(toggleRes.res.status).toBe(200);
+
+      const summaryRes = await requestJson<PublicSummaryDto>(
+        app,
+        env,
+        '/api/public/al-amanah-seasonal/summary',
+        null,
+      );
+      const tvRes = await requestJson<PublicTvDto>(
+        app,
+        env,
+        '/api/public/al-amanah-seasonal/tv',
+        null,
+      );
+
+      expect(summaryRes.res.status).toBe(200);
+      expect(tvRes.res.status).toBe(200);
+      assertSecurityHeaders(summaryRes.res);
+      assertSecurityHeaders(tvRes.res);
+      if (!summaryRes.body.ok || !tvRes.body.ok) throw new Error('expected ok public seasonal');
+
+      const expectedSeasonal = {
+        zakat: {
+          periodTitle: 'Ramadhan 1448H',
+          year: 2027,
+          status: 'open',
+          summary: {
+            collectedMoneyAmount: 135_000,
+            collectedRiceGrams: 7_500,
+            distributedMoneyAmount: 100_000,
+            distributedRiceGrams: 2_500,
+            plannedMoneyAmount: 0,
+            plannedRiceGrams: 0,
+            remainingMoneyAmount: 35_000,
+            remainingRiceGrams: 5_000,
+            isMoneyOverDistributed: false,
+            isRiceOverDistributed: false,
+            receiptCount: 1,
+            totalSouls: 3,
+            mustahikCount: 1,
+            distributedCount: 1,
+            plannedCount: 0,
+          },
+        },
+        qurban: {
+          periodTitle: 'Iduladha 1448H',
+          year: 2027,
+          status: 'open',
+          summary: {
+            animalCount: 1,
+            cowCount: 1,
+            goatSheepCount: 0,
+            totalSharesMax: 7,
+            participantCount: 1,
+            totalPaidAmount: 3_500_000,
+            totalPackets: 40,
+          },
+        },
+      };
+
+      expect(summaryRes.body.data.cash).toBeNull();
+      expect(summaryRes.body.data.targets).toEqual([]);
+      expect(summaryRes.body.data.schedules).toBeNull();
+      expect(summaryRes.body.data.seasonal).toEqual(expectedSeasonal);
+      expect(tvRes.body.data.seasonal).toEqual(expectedSeasonal);
+
+      const forbiddenStrings = [
+        'RAHASIA-MUZAKI-801',
+        'RAHASIA-MUSTAHIK-802',
+        'RAHASIA-ALAMAT-803',
+        'RAHASIA-KURBAN-804',
+        'RAHASIA-ATASNAMA-805',
+        'RAHASIA-PENERIMA-806',
+        'RAHASIA-NOTA-ZAKAT-807',
+        'RAHASIA-PRIORITAS-808',
+        'RAHASIA-CATATAN-HEWAN-809',
+        'RAHASIA-CATATAN-KURBAN-810',
+        'SAPI-RAHASIA-01',
+        'MASJID-B-ZAKAT',
+        'MASJID-B-MUZAKI',
+        'ketua-zakat-pub@masjid.test',
+        'muzakiName',
+        'participantName',
+        'onBehalfOf',
+        'recipientGroup',
+        'priorityNote',
+      ];
+      for (const raw of [summaryRes.rawText, tvRes.rawText]) {
+        for (const secret of forbiddenStrings) {
+          expect(raw).not.toContain(secret);
+        }
       }
     },
     15_000,

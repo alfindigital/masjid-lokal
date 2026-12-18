@@ -277,15 +277,15 @@ export interface MasjidExportDto {
   announcements: AnnouncementDto[];
   inventoryItems: InventoryItemDto[];
   inventoryLogs: InventoryLogDto[];
-  zakatPeriods?: ZakatPeriodDto[];
-  zakatReceipts?: ZakatReceiptDto[];
-  zakatMustahiks?: ZakatMustahikDto[];
-  zakatDistributions?: ZakatDistributionDto[];
-  qurbanPeriods?: QurbanPeriodDto[];
-  qurbanAnimals?: QurbanAnimalDto[];
-  qurbanParticipants?: QurbanParticipantDto[];
-  qurbanDistributions?: QurbanDistributionDto[];
-  tvSettings?: TvSettingsDto | null;
+  zakatPeriods: ZakatPeriodDto[];
+  zakatReceipts: ZakatReceiptDto[];
+  zakatMustahiks: ZakatMustahikDto[];
+  zakatDistributions: ZakatDistributionDto[];
+  qurbanPeriods: QurbanPeriodDto[];
+  qurbanAnimals: QurbanAnimalDto[];
+  qurbanParticipants: QurbanParticipantDto[];
+  qurbanDistributions: QurbanDistributionDto[];
+  tvSettings: TvSettingsDto | null;
 }
 
 // Wave 2: Schedules, Regular Studies & Announcements (FR-11)
@@ -455,7 +455,7 @@ export interface PublicSummaryDto {
   cash: PublicCashSummaryDto | null;
   targets: PublicTargetDto[];
   schedules: PublicSchedulesDto | null;
-  seasonal?: PublicSeasonalAggregateDto | null;
+  seasonal: PublicSeasonalAggregateDto | null;
 }
 
 // Wave 3: Zakat (FR-13)

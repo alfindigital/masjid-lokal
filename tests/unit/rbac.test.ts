@@ -218,6 +218,7 @@ describe('Shared v2 contracts shape check', () => {
       cash: null,
       targets: [],
       schedules: pubSchedules,
+      seasonal: null,
     };
     const friday: FridayScheduleDto = {
       id: 'fs-1',
