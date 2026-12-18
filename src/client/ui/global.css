@@ -760,12 +760,15 @@ input[type='file']::file-selector-button {
 }
 
 .hub-row-title {
+  margin: 0;
   font-size: 14.5px;
   font-weight: 600;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .hub-row-sub {
+  margin: 0;
   font-size: 12.5px;
   color: var(--muted-text);
   overflow-wrap: anywhere;
@@ -1007,10 +1010,12 @@ input[type='file']::file-selector-button {
   display: grid;
   gap: 7px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .public-target-card h3 {
   font-size: 15.5px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1165,9 +1170,16 @@ input[type='file']::file-selector-button {
 
 .target-mini-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.target-mini-head h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .target-mini-eyebrow {
@@ -1348,15 +1360,18 @@ input[type='file']::file-selector-button {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
 }
 
 .entry-badge {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   font-size: 11px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .entry-badge-neutral {
@@ -1858,6 +1873,12 @@ input[type='file']::file-selector-button {
   gap: 6px;
 }
 
+.panel h2,
+.panel h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .inventory-export-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1867,6 +1888,9 @@ input[type='file']::file-selector-button {
 .inventory-export-actions button {
   width: 100%;
   min-width: 0;
+  padding: 6px 10px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .inventory-item-head {

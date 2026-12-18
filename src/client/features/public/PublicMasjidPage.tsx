@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dayOfWeekLabel } from '../../../domain/schedule';
 import type { PublicSummaryDto } from '../../../shared/contracts';
 import { apiClient } from '../../api/client';
 import { readReadCache, writeReadCache } from '../../api/read-cache';
@@ -131,6 +132,14 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
 
   const { summary, fromCache } = activeState;
   const { masjid, cash, targets } = summary;
+  const schedules = summary.schedules ?? null;
+  const fridaySchedules = schedules?.fridaySchedules ?? [];
+  const regularStudies = schedules?.regularStudies ?? [];
+  const announcements = schedules?.announcements ?? [];
+  const hasScheduleItems =
+    fridaySchedules.length > 0 || regularStudies.length > 0 || announcements.length > 0;
+  const showCashHiddenNotice =
+    cash === null && !(targets.length === 0 && schedules !== null && hasScheduleItems);
   const weekConventionLabel =
     masjid.fridayWeekMode === 'fri_thu' ? 'Jumat - Kamis' : 'Sabtu - Jumat';
 
@@ -160,12 +169,14 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
 
       <div className="data-stack">
         {cash === null ? (
-          <section className="panel" aria-label="Informasi kas publik">
-            <h2>Transparansi Kas</h2>
-            <p className="muted">
-              Masjid tidak menampilkan ringkasan kas pada halaman publik ini.
-            </p>
-          </section>
+          showCashHiddenNotice ? (
+            <section className="panel" aria-label="Informasi kas publik">
+              <h2>Transparansi Kas</h2>
+              <p className="muted">
+                Masjid tidak menampilkan ringkasan kas pada halaman publik ini.
+              </p>
+            </section>
+          ) : null
         ) : (
           <>
             <section className="panel" aria-label="Ringkasan kas Jumat">
@@ -361,6 +372,98 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
               })}
             </div>
           </section>
+        ) : null}
+
+        {schedules !== null ? (
+          <>
+            {fridaySchedules.length > 0 ? (
+              <section className="panel" aria-label="Jadwal khutbah Jumat">
+                <h2>Jadwal Khutbah Jumat</h2>
+                <div className="public-targets-list">
+                  {fridaySchedules.map((item, index) => {
+                    const officers = [
+                      item.imam.trim() !== '' ? `Imam: ${item.imam}` : '',
+                      item.muazin.trim() !== '' ? `Muazin: ${item.muazin}` : '',
+                      item.bilal.trim() !== '' ? `Bilal: ${item.bilal}` : '',
+                    ].filter((part) => part !== '');
+                    return (
+                      <article key={item.id} className="public-target-card">
+                        <div className="target-mini-head">
+                          <h3>{formatDate(item.fridayDate)}</h3>
+                          {index === 0 ? (
+                            <span className="entry-badge entry-badge-primary">Terdekat</span>
+                          ) : null}
+                        </div>
+                        <p className="hub-row-title">Khatib: {item.khatib}</p>
+                        {officers.length > 0 ? (
+                          <p className="hub-row-sub">{officers.join(' · ')}</p>
+                        ) : null}
+                        {item.topic.trim() !== '' ? (
+                          <p className="hub-row-sub">Topik: {item.topic}</p>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
+            {regularStudies.length > 0 ? (
+              <section className="panel" aria-label="Jadwal kajian rutin">
+                <h2>Kajian Rutin</h2>
+                <div className="public-targets-list">
+                  {regularStudies.map((study) => {
+                    const dayLabel =
+                      Number.isInteger(study.dayOfWeek) &&
+                      study.dayOfWeek >= 0 &&
+                      study.dayOfWeek <= 6
+                        ? dayOfWeekLabel(study.dayOfWeek)
+                        : '';
+                    const scheduleTime = [dayLabel, study.startTime]
+                      .filter((part) => part !== '')
+                      .join(' ');
+                    const metaParts = [
+                      `Pemateri: ${study.speaker}`,
+                      study.location.trim() !== '' ? `Lokasi: ${study.location}` : '',
+                    ].filter((part) => part !== '');
+                    return (
+                      <article key={study.id} className="public-target-card">
+                        <div className="target-mini-head">
+                          <h3>{study.title}</h3>
+                          {scheduleTime !== '' ? (
+                            <span className="entry-badge entry-badge-neutral tabular-nums">
+                              {scheduleTime}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="hub-row-sub">{metaParts.join(' · ')}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
+            {announcements.length > 0 ? (
+              <section className="panel" aria-label="Pengumuman masjid">
+                <h2>Pengumuman Masjid</h2>
+                <div className="public-targets-list">
+                  {announcements.map((ann) => (
+                    <article key={ann.id} className="public-target-card">
+                      <h3>{ann.title}</h3>
+                      <p className="schedule-ann-body">{ann.body}</p>
+                      <p className="field-hint">
+                        Berlaku {formatDate(ann.startsAt)}
+                        {ann.endsAt !== null
+                          ? ` s.d. ${formatDate(ann.endsAt)}`
+                          : ' hingga selesai'}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </>
         ) : null}
 
         {masjid.qrisDataUrl !== null ? (

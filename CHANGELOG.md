@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-18 — Implementasi Gelombang 2 v2.0 (`2.0.0-alpha.1`): Jadwal, Pengumuman Gabungan & Inventaris Aset
+
+- **Skema D1 & Domain Murni (`migrations/0002_wave2.sql`, `src/domain/schedule.ts`, `src/domain/inventory.ts`, `src/shared/`):**
+  - Menambahkan 5 tabel D1 (`friday_schedules`, `regular_studies`, `announcements`, `inventory_items`, `inventory_logs`) beserta indeks dan *constraint* integritas (`UNIQUE`, `CHECK`, `ON DELETE CASCADE`).
+  - Menambahkan helper domain murni untuk validasi hari Jumat, format jam `HH:MM`, pemformatan teks **Pengumuman Jumat Gabungan** WhatsApp bebas baris/catatan internal, ringkasan inventaris aktif (mengabaikan item `disposed`), dan ekspor CSV serah terima aman *formula injection*.
+  - Menambahkan izin RBAC Gelombang 2 (`schedules:write`, `inventory:write`) khusus untuk `admin` dan `secretary`, sementara `treasurer` dan `auditor` memiliki akses baca saja.
+- **Worker API & Privasi Publik (`src/worker/routes/schedules.ts`, `src/worker/routes/inventory.ts`, `src/worker/routes/public.ts`, `src/worker/routes/import-export.ts`):**
+  - Menyediakan CRUD Jadwal Jumat (`PUT` upsert per tanggal Jumat tanpa duplikasi baris), Kajian Rutin, dan Pengumuman Masjid tanpa mengubah `ledger_revision`, serta pencatatan `audit_events`.
+  - Menyediakan manajemen Inventaris Aset (`GET/POST/PATCH` tanpa hapus permanen, kode unik per masjid `409 CONFLICT`), pencatatan atomik `inventory_logs` (`create`, `adjust_qty`, `condition_change`, `update`), dan perluasan ekspor JSON penuh masjid (`fridaySchedules`, `regularStudies`, `announcements`, `inventoryItems`, `inventoryLogs`).
+  - Memperluas `/api/public/:slug/summary` dengan allowlist `schedules` (dikontrol toggle `publicShowSchedules`, tanpa `notes`, kajian nonaktif, pengumuman internal/kedaluwarsa/mendatang, maupun data inventaris).
+- **Antarmuka Pengurus & Halaman Publik (`src/client/`):**
+  - Layar **Jadwal & Pengumuman** (`SchedulesPage.tsx`) 3 sub-tab, tombol **Salin Pengumuman Jumat Gabungan** pada layar Jadwal dan Laporan Pekan Jumat, banner mini **Jadwal Jumat Mendatang** pada Ringkasan, serta toggle `publicShowSchedules` pada Pengaturan Publik.
+  - Layar **Inventaris Aset & Wakaf** (`InventoryPage.tsx`) lengkap dengan pencarian/filter, modal **Riwayat Perubahan**, cetak A4 **Daftar Serah Terima Inventaris** (`handover-print.ts`) tanpa `innerHTML` maupun inline `style`, dan unduhan CSV aman formula.
+  - Pembaruan Halaman Publik `/m/:slug` (`PublicMasjidPage.tsx`) untuk merender Jadwal Khutbah Jumat, Kajian Rutin, dan Pengumuman Masjid secara terpisah dari kas/target (termasuk mode jadwal saja), tanpa pernah menampilkan data inventaris atau catatan internal; Gelombang 3 tetap berstatus `PLANNED`.
+- **Verifikasi Otomatis (2026-12-18, pasca-perubahan final):**
+  - `npm run typecheck`, `npm run lint`, `npm test` (39 file, 654 tes unit + integrasi Worker/D1), `npm run build` (Worker + Static Assets Cloudflare), dan `npm run test:e2e` (4 suite full-stack Windows Chrome melawan build nyata + Miniflare D1: 3 suite G1 + `wave2-schedules-inventory.spec.ts`, 0 CSP violation, 0 horizontal overflow pada 360px/1280px/683px, target sentuh >=44px). Tetap dibatasi oleh `docs/ACCEPTANCE_MATRIX.md §3` (belum diuji di perangkat Android/TV fisik, printer A4/Excel nyata, maupun produksi Cloudflare).
+
 ## 2026-12-17 — Implementasi Gelombang 1 v2.0 (`2.0.0-alpha.1`): Cloud Multi-Masjid & Kas Plus
 
 - **Cloudflare Workers + D1 SQLite (`migrations/0001_wave1.sql`, `src/worker/`):**
