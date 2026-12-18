@@ -1824,6 +1824,27 @@ input[type='file']::file-selector-button {
   height: 15px;
 }
 
+.report-combined-btn {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.schedule-mini-date {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted-text);
+  white-space: nowrap;
+}
+
+.schedule-ann-body {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Receipt Preview inside Modal */
 
 .receipt-preview {

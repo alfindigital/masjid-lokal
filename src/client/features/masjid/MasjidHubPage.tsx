@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  FridayScheduleDto,
   MasjidMembershipSummaryDto,
   MeDto,
   TargetDto,
@@ -8,9 +9,10 @@ import { canPerform } from '../../../shared/rbac';
 import type { LedgerResponseDto } from '../../api/client';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { writeClipboard } from '../../ui/clipboard';
-import { formatRoleLabel, formatTimeZoneLabel } from '../../ui/format';
+import { formatDate, formatRoleLabel, formatTimeZoneLabel } from '../../ui/format';
 import { CopyIcon } from '../../ui/icons';
 import { CopyFallbackModal } from '../reports/CopyFallbackModal';
+import { SchedulesPage } from '../schedules/SchedulesPage';
 import { ImportExportPage } from './ImportExportPage';
 import { MastersPage } from './MastersPage';
 import { PublicSettingsPage } from './PublicSettingsPage';
@@ -19,6 +21,7 @@ import { TeamInvitesPage } from './TeamInvitesPage';
 
 type HubSubView =
   | 'hub'
+  | 'schedules'
   | 'targets'
   | 'public-settings'
   | 'team'
@@ -30,6 +33,8 @@ interface MasjidHubPageProps {
   activeMembership: MasjidMembershipSummaryDto;
   ledger: LedgerResponseDto | null;
   targets: readonly TargetDto[];
+  upcomingFriday?: FridayScheduleDto | null | undefined;
+  onSchedulesChanged?: (() => void) | undefined;
   onReloadWorkspace: () => Promise<LedgerResponseDto | null>;
   onSelfMembershipChanged: (notice?: string) => Promise<void>;
   onOpenPublicPage: (slug: string) => void;
@@ -42,6 +47,8 @@ export function MasjidHubPage({
   activeMembership,
   ledger,
   targets,
+  upcomingFriday = null,
+  onSchedulesChanged,
   onReloadWorkspace,
   onSelfMembershipChanged,
   onOpenPublicPage,
@@ -53,6 +60,7 @@ export function MasjidHubPage({
   const [copyFallbackUrl, setCopyFallbackUrl] = useState<string | null>(null);
 
   const role = activeMembership.role;
+  const canWriteSchedules = canPerform(role, 'schedules:write');
   const canWriteTargets = canPerform(role, 'targets:write');
   const canWriteMasters = canPerform(role, 'masters:write');
   const canAdminMasjid = canPerform(role, 'masjid:admin');
@@ -87,6 +95,23 @@ export function MasjidHubPage({
     setSubView('hub');
     setStatusBanner(notice ?? 'Peran keanggotaan Anda pada masjid ini telah diperbarui.');
     window.scrollTo(0, 0);
+  }
+
+  if (subView === 'schedules') {
+    return (
+      <SchedulesPage
+        key={activeMembership.masjidId}
+        masjidId={activeMembership.masjidId}
+        masjidName={masjid?.name ?? activeMembership.name}
+        masjidCity={masjid?.city ?? activeMembership.city}
+        masjidSlug={activeSlug}
+        publicEnabled={isPublicEnabled}
+        timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
+        role={role}
+        onSchedulesChanged={onSchedulesChanged}
+        onBack={goBackToHub}
+      />
+    );
   }
 
   if (subView === 'targets') {
@@ -228,6 +253,33 @@ export function MasjidHubPage({
           </div>
         </section>
       ) : null}
+
+      <section className="panel" aria-label="Operasional dan program masjid">
+        <h2>Operasional & Program</h2>
+        <ul className="hub-list">
+          <li className="hub-row">
+            <div className="hub-row-main">
+              <span className="hub-row-title">Jadwal Khatib, Kajian & Pengumuman</span>
+              <span className="hub-row-sub">
+                {upcomingFriday !== null
+                  ? `Jumat terdekat: ${formatDate(upcomingFriday.fridayDate)} (${upcomingFriday.khatib})`
+                  : canWriteSchedules
+                    ? 'Atur jadwal khatib Jumat, kajian rutin, dan pengumuman jamaah'
+                    : 'Lihat jadwal Jumat, kajian rutin, dan salin pengumuman gabungan'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button-secondary button-compact"
+              onClick={() => {
+                setSubView('schedules');
+              }}
+            >
+              Buka
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <section className="panel" aria-label="Program dan tata kelola kas">
         <h2>Program & Kas Masjid</h2>

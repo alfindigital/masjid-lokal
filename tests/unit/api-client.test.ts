@@ -11,6 +11,10 @@ import {
 } from '../../src/client/api/read-cache';
 import { parseAppLocation } from '../../src/client/routing';
 import {
+  buildCombinedFridayWaText,
+  nextUpcomingFriday,
+} from '../../src/client/features/schedules/combined-friday-wa';
+import {
   loadMasjidWorkspace,
   resolveFreshReloadLedger,
   type WorkspaceClient,
@@ -203,6 +207,290 @@ describe('typed apiClient', () => {
 
     await client.getPublicSummary('masjid-al-ikhlas');
     expect(fetchMock.mock.calls[4]?.[0]).toBe('/api/public/masjid-al-ikhlas/summary');
+  });
+
+  test('builds accurate Wave 2 schedules & inventory URLs, methods, queries, payloads, and error mappings', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ ok: true, data: {} })));
+    const client = createApiClient(fetchMock);
+
+    await client.listFridaySchedules('m/2', { from: '2026-12-01', to: '2026-12-31' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/masjids/m%2F2/friday-schedules?from=2026-12-01&to=2026-12-31',
+    );
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('GET');
+
+    await client.upsertFridaySchedule('m2', {
+      fridayDate: '2026-12-18',
+      khatib: 'Ust. Ahmad',
+      imam: 'Ust. Budi',
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/masjids/m2/friday-schedules');
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('PUT');
+
+    await client.deleteFridaySchedule('m2', 'fs/1');
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/masjids/m2/friday-schedules/fs%2F1');
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('DELETE');
+
+    await client.listStudies('m2');
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/masjids/m2/studies');
+
+    await client.createStudy('m2', {
+      title: 'Kajian Subuh',
+      dayOfWeek: 0,
+      startTime: '05:30',
+      speaker: 'Ust. Ali',
+    });
+    expect(fetchMock.mock.calls[4]?.[0]).toBe('/api/masjids/m2/studies');
+    expect(fetchMock.mock.calls[4]?.[1]?.method).toBe('POST');
+
+    await client.updateStudy('m2', 'st/1', { isActive: false });
+    expect(fetchMock.mock.calls[5]?.[0]).toBe('/api/masjids/m2/studies/st%2F1');
+    expect(fetchMock.mock.calls[5]?.[1]?.method).toBe('PATCH');
+
+    await client.deleteStudy('m2', 'st/1');
+    expect(fetchMock.mock.calls[6]?.[0]).toBe('/api/masjids/m2/studies/st%2F1');
+    expect(fetchMock.mock.calls[6]?.[1]?.method).toBe('DELETE');
+
+    await client.listAnnouncements('m2');
+    expect(fetchMock.mock.calls[7]?.[0]).toBe('/api/masjids/m2/announcements');
+
+    await client.createAnnouncement('m2', {
+      title: 'Kerja Bakti',
+      body: 'Ahad pagi',
+      startsAt: '2026-12-18',
+      endsAt: null,
+      showOnPublic: true,
+    });
+    expect(fetchMock.mock.calls[8]?.[0]).toBe('/api/masjids/m2/announcements');
+    expect(fetchMock.mock.calls[8]?.[1]?.method).toBe('POST');
+
+    await client.updateAnnouncement('m2', 'an/1', { showOnPublic: false });
+    expect(fetchMock.mock.calls[9]?.[0]).toBe('/api/masjids/m2/announcements/an%2F1');
+    expect(fetchMock.mock.calls[9]?.[1]?.method).toBe('PATCH');
+
+    await client.deleteAnnouncement('m2', 'an/1');
+    expect(fetchMock.mock.calls[10]?.[0]).toBe('/api/masjids/m2/announcements/an%2F1');
+    expect(fetchMock.mock.calls[10]?.[1]?.method).toBe('DELETE');
+
+    await client.listInventory('m/2', {
+      q: 'mic',
+      condition: 'good',
+      source: 'wakaf',
+      location: 'Aula',
+    });
+    expect(fetchMock.mock.calls[11]?.[0]).toBe(
+      '/api/masjids/m%2F2/inventory?q=mic&condition=good&source=wakaf&location=Aula',
+    );
+
+    await client.createInventoryItem('m2', {
+      code: 'INV-001',
+      name: 'Mikrofon Wireless',
+      quantity: 2,
+      source: 'wakaf',
+    });
+    expect(fetchMock.mock.calls[12]?.[0]).toBe('/api/masjids/m2/inventory');
+    expect(fetchMock.mock.calls[12]?.[1]?.method).toBe('POST');
+
+    await client.updateInventoryItem('m2', 'inv/1', {
+      quantity: 3,
+      acquiredYear: null,
+    });
+    expect(fetchMock.mock.calls[13]?.[0]).toBe('/api/masjids/m2/inventory/inv%2F1');
+    expect(fetchMock.mock.calls[13]?.[1]?.method).toBe('PATCH');
+    const patchBody = fetchMock.mock.calls[13]?.[1]?.body;
+    expect(typeof patchBody).toBe('string');
+    expect(JSON.parse(patchBody as string)).toEqual({
+      quantity: 3,
+      acquiredYear: null,
+    });
+
+    await client.listInventoryLogs('m2', 'inv/1');
+    expect(fetchMock.mock.calls[14]?.[0]).toBe('/api/masjids/m2/inventory/inv%2F1/logs');
+    expect(fetchMock.mock.calls[14]?.[1]?.method).toBe('GET');
+
+    await client.updateMasjid('m2', { publicShowSchedules: false });
+    expect(fetchMock.mock.calls[15]?.[0]).toBe('/api/masjids/m2');
+    expect(fetchMock.mock.calls[15]?.[1]?.method).toBe('PATCH');
+    const masjidBody = fetchMock.mock.calls[15]?.[1]?.body;
+    expect(typeof masjidBody).toBe('string');
+    expect(JSON.parse(masjidBody as string)).toEqual({
+      publicShowSchedules: false,
+    });
+
+    const errorFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            ok: false,
+            error: {
+              code: 'CONFLICT',
+              message: 'Kode aset sudah dipakai oleh barang lain di masjid ini.',
+              fieldErrors: { code: 'Kode aset sudah dipakai di masjid ini.' },
+            },
+          },
+          409,
+        ),
+      )
+      .mockRejectedValueOnce(new TypeError('Offline'));
+    const errorClient = createApiClient(errorFetch);
+
+    const conflictRes = await errorClient.createInventoryItem('m2', {
+      code: 'INV-001',
+      name: 'Speaker',
+      quantity: 1,
+    });
+    expect(conflictRes).toEqual({
+      ok: false,
+      error: {
+        code: 'CONFLICT',
+        message: 'Kode aset sudah dipakai oleh barang lain di masjid ini.',
+        fieldErrors: { code: 'Kode aset sudah dipakai di masjid ini.' },
+      },
+    });
+
+    const netRes = await errorClient.upsertFridaySchedule('m2', {
+      fridayDate: '2026-12-18',
+      khatib: 'Ust. Ahmad',
+    });
+    expect(netRes.ok).toBe(false);
+    if (!netRes.ok) {
+      expect(netRes.error.code).toBe('NETWORK_ERROR');
+      expect(netRes.error.message).toContain('Belum tersimpan ke server');
+      expect(netRes.error.message).not.toContain('—');
+    }
+  });
+});
+
+describe('combined Friday WA text builder and upcoming Friday date helper', () => {
+  test('nextUpcomingFriday resolves same Friday or nearest following Friday', () => {
+    expect(nextUpcomingFriday('2026-12-17')).toBe('2026-12-18');
+    expect(nextUpcomingFriday('2026-12-18')).toBe('2026-12-18');
+    expect(nextUpcomingFriday('2026-12-19')).toBe('2026-12-25');
+  });
+
+  test('buildCombinedFridayWaText projects only public fields and excludes notes, inactive studies, and non-public/expired announcements', () => {
+    const text = buildCombinedFridayWaText({
+      masjid: {
+        name: 'Masjid Al-Ikhlas',
+        city: 'Bekasi',
+        slug: 'masjid-al-ikhlas',
+        timeZone: 'Asia/Jakarta',
+        publicEnabled: true,
+      },
+      report: {
+        period: { from: '2026-12-12', to: '2026-12-18' },
+        summary: {
+          openingBalance: 1_000_000,
+          openingMovements: 0,
+          adjustments: 0,
+          income: 500_000,
+          expense: 100_000,
+          transferIn: 0,
+          transferOut: 0,
+          closingBalance: 1_400_000,
+        },
+        issuedAt: '2026-12-18T04:00:00.000Z',
+      },
+      fridaySchedules: [
+        {
+          id: 'fs-1',
+          masjidId: 'm1',
+          fridayDate: '2026-12-18',
+          khatib: 'Ust. Ahmad',
+          imam: 'Ust. Budi',
+          muazin: 'Pak Hasan',
+          bilal: '',
+          topic: 'Amanah Harta',
+          notes: 'RAHASIA-JADWAL-INTERNAL',
+          updatedByUserId: 'u1',
+          updatedAt: '2026-12-18T00:00:00.000Z',
+        },
+      ],
+      studies: [
+        {
+          id: 'st-1',
+          masjidId: 'm1',
+          title: 'Kajian Subuh',
+          dayOfWeek: 0,
+          startTime: '05:30',
+          speaker: 'Ust. Ali',
+          location: 'Ruang Utama',
+          isActive: true,
+          notes: 'RAHASIA-KAJIAN-INTERNAL',
+          updatedAt: '2026-12-18T00:00:00.000Z',
+        },
+        {
+          id: 'st-2',
+          masjidId: 'm1',
+          title: 'KAJIAN-NONAKTIF',
+          dayOfWeek: 2,
+          startTime: '19:30',
+          speaker: 'Ust. Nonaktif',
+          location: '',
+          isActive: false,
+          notes: '',
+          updatedAt: '2026-12-18T00:00:00.000Z',
+        },
+      ],
+      announcements: [
+        {
+          id: 'an-1',
+          masjidId: 'm1',
+          title: 'Kerja Bakti',
+          body: 'Hadir pukul 07.00 WIB.',
+          startsAt: '2026-12-15',
+          endsAt: '2026-12-20',
+          showOnPublic: true,
+          showOnTv: true,
+          createdByUserId: 'u1',
+          createdAt: '2026-12-15T00:00:00.000Z',
+        },
+        {
+          id: 'an-2',
+          masjidId: 'm1',
+          title: 'PENGUMUMAN-INTERNAL',
+          body: 'Rapat pengurus internal',
+          startsAt: '2026-12-15',
+          endsAt: null,
+          showOnPublic: false,
+          showOnTv: false,
+          createdByUserId: 'u1',
+          createdAt: '2026-12-15T00:00:00.000Z',
+        },
+        {
+          id: 'an-3',
+          masjidId: 'm1',
+          title: 'PENGUMUMAN-KADALUARSA',
+          body: 'Sudah lewat',
+          startsAt: '2026-12-01',
+          endsAt: '2026-12-17',
+          showOnPublic: true,
+          showOnTv: true,
+          createdByUserId: 'u1',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+      today: '2026-12-18',
+      origin: 'https://masjid.test',
+    });
+
+    expect(text).toContain('Masjid Al-Ikhlas (Bekasi)');
+    expect(text).toContain('Rp1.400.000');
+    expect(text).toContain('Khatib: Ust. Ahmad');
+    expect(text).toContain('Imam: Ust. Budi');
+    expect(text).toContain('Ahad 05:30: Kajian Subuh');
+    expect(text).toContain('Kerja Bakti');
+    expect(text).toContain('https://masjid.test/m/masjid-al-ikhlas');
+
+    expect(text).not.toContain('RAHASIA-JADWAL-INTERNAL');
+    expect(text).not.toContain('RAHASIA-KAJIAN-INTERNAL');
+    expect(text).not.toContain('KAJIAN-NONAKTIF');
+    expect(text).not.toContain('PENGUMUMAN-INTERNAL');
+    expect(text).not.toContain('PENGUMUMAN-KADALUARSA');
+    expect(text).not.toContain('—');
   });
 });
 

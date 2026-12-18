@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Id } from '../../../domain/model';
-import type { EntryDto, TargetDto } from '../../../shared/contracts';
+import type { EntryDto, FridayScheduleDto, TargetDto } from '../../../shared/contracts';
 import { apiClient, type LedgerQuery, type LedgerResponseDto } from '../../api/client';
 import { StatusBanner } from '../../ui/StatusBanner';
-import { formatRupiah, formatSignedRupiah, todayIn } from '../../ui/format';
+import { formatDate, formatRupiah, formatSignedRupiah, todayIn } from '../../ui/format';
 import {
   ArrowDownLeftIcon,
   ArrowLeftRightIcon,
@@ -34,6 +34,7 @@ import {
 interface SummaryPageProps {
   ledger: LedgerResponseDto;
   targets: readonly TargetDto[];
+  upcomingFriday?: FridayScheduleDto | null | undefined;
   canWrite: boolean;
   flashMessage?: string | null;
   onQuickCreate: (kind: QuickEntryKind) => void;
@@ -162,6 +163,7 @@ function EntryCircleIcon({
 export function SummaryPage({
   ledger,
   targets,
+  upcomingFriday = null,
   canWrite,
   flashMessage = null,
   onQuickCreate,
@@ -632,6 +634,24 @@ export function SummaryPage({
               <span>+{String(activeTargets.length - 1)} target lainnya</span>
             ) : null}
           </div>
+        </section>
+      ) : null}
+
+      {upcomingFriday !== null ? (
+        <section className="target-mini-card" aria-label="Jadwal Jumat mendatang">
+          <div className="target-mini-head">
+            <span className="target-mini-eyebrow">Jadwal Jumat Mendatang</span>
+            <span className="schedule-mini-date">{formatDate(upcomingFriday.fridayDate)}</span>
+          </div>
+          <p className="target-mini-title">Khatib: {upcomingFriday.khatib}</p>
+          {upcomingFriday.imam.trim() !== '' || upcomingFriday.topic.trim() !== '' ? (
+            <div className="target-mini-meta">
+              {upcomingFriday.imam.trim() !== '' ? <span>Imam: {upcomingFriday.imam}</span> : null}
+              {upcomingFriday.topic.trim() !== '' ? (
+                <span>Topik: {upcomingFriday.topic}</span>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       ) : null}
 

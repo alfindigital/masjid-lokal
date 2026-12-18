@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { pickUpcomingFridaySchedule } from '../domain/schedule';
 import type {
   EntryDto,
+  FridayScheduleDto,
   MasjidDto,
   MasjidMembershipSummaryDto,
   MeDto,
@@ -22,7 +24,7 @@ import { PublicMasjidPage } from './features/public/PublicMasjidPage';
 import { ReceiptModal } from './features/reports/ReceiptModal';
 import { ReportsPage } from './features/reports/ReportsPage';
 import { StatusBanner } from './ui/StatusBanner';
-import { formatRoleLabel, formatRupiah } from './ui/format';
+import { formatRoleLabel, formatRupiah, todayIn } from './ui/format';
 import {
   BrandMark,
   BuildingIcon,
@@ -72,6 +74,11 @@ export function App() {
   const [ledgerResult, setLedgerResult] = useState<LedgerLoadResult | null>(null);
   const [targetsResult, setTargetsResult] = useState<TargetsLoadResult | null>(null);
   const [ledgerReloadCount, setLedgerReloadCount] = useState(0);
+  const [schedulesReloadCount, setSchedulesReloadCount] = useState(0);
+  const [fridaySchedulesState, setFridaySchedulesState] = useState<{
+    masjidId: string;
+    items: FridayScheduleDto[];
+  } | null>(null);
   const activeMasjidRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -156,6 +163,34 @@ export function App() {
     };
   }, [locationState.kind, authState, creatingMasjid, resolvedMasjidId, ledgerReloadCount]);
 
+  useEffect(() => {
+    if (
+      locationState.kind !== 'app' ||
+      authState !== 'authenticated' ||
+      creatingMasjid ||
+      resolvedMasjidId === null
+    ) {
+      return undefined;
+    }
+
+    const masjidId = resolvedMasjidId;
+    let active = true;
+    void apiClient.listFridaySchedules(masjidId).then((res) => {
+      if (!active) return;
+      if (res.ok) {
+        setFridaySchedulesState({ masjidId, items: res.data });
+      } else {
+        setFridaySchedulesState((prev) =>
+          prev?.masjidId === masjidId ? prev : { masjidId, items: [] },
+        );
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [locationState.kind, authState, creatingMasjid, resolvedMasjidId, schedulesReloadCount]);
+
   const reloadActiveWorkspace = useCallback(async (): Promise<LedgerResponseDto | null> => {
     const masjidId = activeMasjidRef.current;
     if (masjidId === null) return null;
@@ -230,6 +265,7 @@ export function App() {
     setLastMasjidId(nextSelected);
     setLedgerResult(null);
     setTargetsResult(null);
+    setFridaySchedulesState(null);
     setReceiptEntry(null);
     setQuickKind('income');
     setActiveTab('ringkasan');
@@ -259,6 +295,7 @@ export function App() {
     setReceiptEntry(null);
     setLedgerResult(null);
     setTargetsResult(null);
+    setFridaySchedulesState(null);
     setAuthState('guest');
   }, []);
 
@@ -422,6 +459,14 @@ export function App() {
   const ledger = activeLedgerState?.status === 'ready' ? activeLedgerState.data : null;
   const activeTargets =
     targetsResult?.masjidId === activeMembership.masjidId ? targetsResult.targets : [];
+  const activeFridaySchedules =
+    fridaySchedulesState?.masjidId === activeMembership.masjidId
+      ? fridaySchedulesState.items
+      : [];
+  const upcomingFriday =
+    ledger !== null
+      ? pickUpcomingFridaySchedule(activeFridaySchedules, todayIn(ledger.masjid.timeZone))
+      : null;
   const totalBalanceText = ledger !== null ? formatRupiah(ledger.balances.total) : 'Memuat...';
 
   function switchTab(nextTab: AppTab) {
@@ -542,6 +587,7 @@ export function App() {
               key={ledger.masjid.id}
               ledger={ledger}
               targets={activeTargets}
+              upcomingFriday={upcomingFriday}
               canWrite={canWriteLedger}
               flashMessage={ledgerFlash}
               onQuickCreate={handleQuickCreate}
@@ -616,6 +662,10 @@ export function App() {
             activeMembership={activeMembership}
             ledger={ledger}
             targets={activeTargets}
+            upcomingFriday={upcomingFriday}
+            onSchedulesChanged={() => {
+              setSchedulesReloadCount((c) => c + 1);
+            }}
             onReloadWorkspace={reloadActiveWorkspace}
             onSelfMembershipChanged={handleSelfMembershipChanged}
             onOpenPublicPage={(slug) => {

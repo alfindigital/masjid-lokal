@@ -17,6 +17,7 @@ import { formatDate, formatDateTime, formatRupiah, todayIn } from '../../ui/form
 import { CopyIcon, DownloadIcon, PrinterIcon } from '../../ui/icons';
 import { CategoryChartSvg } from './CategoryChartSvg';
 import { CopyFallbackModal } from './CopyFallbackModal';
+import { buildCombinedFridayWaText } from '../schedules/combined-friday-wa';
 import { downloadPngBlob } from './canvas-utils';
 import {
   formatPublicReportCsv,
@@ -164,11 +165,13 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
   const [loadState, setLoadState] = useState<ReportLoadState | null>(null);
   const [posterBusy, setPosterBusy] = useState(false);
+  const [combinedCopyBusy, setCombinedCopyBusy] = useState(false);
   const [actionBanner, setActionBanner] = useState<{
     tone: 'success' | 'danger';
     text: string;
   } | null>(null);
   const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
+  const [copyFallbackTitle, setCopyFallbackTitle] = useState('Salin Teks Laporan');
 
   useEffect(() => {
     return () => {
@@ -407,7 +410,55 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
       setActionBanner({ tone: 'success', text: 'Teks laporan disalin ke papan klip.' });
       return;
     }
+    setCopyFallbackTitle('Salin Teks Laporan');
     setCopyFallbackText(text);
+  }
+
+  async function handleCopyCombinedFriday() {
+    if (report === null) return;
+    if (report.mode !== 'friday' || combinedCopyBusy) return;
+    setCombinedCopyBusy(true);
+    setActionBanner(null);
+    try {
+      const [fridayRes, studiesRes, annRes] = await Promise.all([
+        apiClient.listFridaySchedules(ledger.masjid.id),
+        apiClient.listStudies(ledger.masjid.id),
+        apiClient.listAnnouncements(ledger.masjid.id),
+      ]);
+      if (!fridayRes.ok) {
+        setActionBanner({ tone: 'danger', text: fridayRes.error.message });
+        return;
+      }
+      if (!studiesRes.ok) {
+        setActionBanner({ tone: 'danger', text: studiesRes.error.message });
+        return;
+      }
+      if (!annRes.ok) {
+        setActionBanner({ tone: 'danger', text: annRes.error.message });
+        return;
+      }
+      const text = buildCombinedFridayWaText({
+        masjid: ledger.masjid,
+        report,
+        fridaySchedules: fridayRes.data,
+        studies: studiesRes.data,
+        announcements: annRes.data,
+        today,
+        preferPeriodMatch: rangeOverride !== null,
+      });
+      const copied = await writeClipboard(text);
+      if (copied) {
+        setActionBanner({
+          tone: 'success',
+          text: 'Pengumuman Jumat gabungan disalin ke papan klip.',
+        });
+        return;
+      }
+      setCopyFallbackTitle('Salin Pengumuman Jumat Gabungan');
+      setCopyFallbackText(text);
+    } finally {
+      setCombinedCopyBusy(false);
+    }
   }
 
   function handleDownloadCsv(delimiter: CsvDelimiter) {
@@ -763,6 +814,23 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 <span>Salin Teks</span>
               </button>
             </div>
+            {report.mode === 'friday' ? (
+              <button
+                type="button"
+                className="report-sub-btn report-combined-btn"
+                disabled={combinedCopyBusy}
+                onClick={() => {
+                  void handleCopyCombinedFriday();
+                }}
+              >
+                <CopyIcon />
+                <span>
+                  {combinedCopyBusy
+                    ? 'Menyiapkan pengumuman...'
+                    : 'Salin Pengumuman Jumat Gabungan'}
+                </span>
+              </button>
+            ) : null}
             <div className="report-dock-secondary">
               <button
                 type="button"
@@ -797,7 +865,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
       {copyFallbackText !== null ? (
         <CopyFallbackModal
-          title="Salin Teks Laporan"
+          title={copyFallbackTitle}
           description="Akses papan klip dibatasi browser. Salin seluruh teks laporan dari kotak di bawah ini."
           value={copyFallbackText}
           fieldLabel="Teks laporan publik"

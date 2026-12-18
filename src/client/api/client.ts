@@ -3,13 +3,20 @@ import type { EntryKind, Id, LocalDate, Posting, Summary, TimeZone } from '../..
 import type { FridayWeekMode } from '../../domain/report-modes';
 import type {
   AccountDto,
+  AnnouncementDto,
   ApiError,
   ApiResult,
   CategoryDto,
   EntryDto,
   ErrorCode,
+  FridayScheduleDto,
   FundDto,
   ImportResultDto,
+  InventoryCondition,
+  InventoryItemDto,
+  InventoryListResponseDto,
+  InventoryLogDto,
+  InventorySource,
   InviteDto,
   InvitePreviewDto,
   MasjidDto,
@@ -19,6 +26,7 @@ import type {
   MemberDto,
   MembershipStatus,
   PublicSummaryDto,
+  RegularStudyDto,
   ReportMode,
   ReportResponseDto,
   TargetDto,
@@ -339,6 +347,103 @@ export interface CsvImportPreviewDto extends ImportResultDto {
 export type ImportV1JsonRequest =
   | { backupText: string; commandId?: Id; expectedRevision?: number }
   | { backup: unknown; commandId?: Id; expectedRevision?: number };
+
+export interface DeletedEntityDto {
+  deletedId: Id;
+}
+
+export interface FridayScheduleQuery {
+  from?: LocalDate;
+  to?: LocalDate;
+}
+
+export interface UpsertFridayScheduleRequest {
+  fridayDate: LocalDate;
+  khatib: string;
+  imam?: string;
+  muazin?: string;
+  bilal?: string;
+  topic?: string;
+  notes?: string;
+}
+
+export interface CreateStudyRequest {
+  title: string;
+  dayOfWeek: number;
+  startTime: string;
+  speaker: string;
+  location?: string;
+  isActive?: boolean;
+  notes?: string;
+}
+
+export interface UpdateStudyRequest {
+  title?: string;
+  dayOfWeek?: number;
+  startTime?: string;
+  speaker?: string;
+  location?: string;
+  isActive?: boolean;
+  notes?: string;
+}
+
+export interface CreateAnnouncementRequest {
+  title: string;
+  body: string;
+  startsAt: LocalDate;
+  endsAt?: LocalDate | null;
+  showOnPublic?: boolean;
+  showOnTv?: boolean;
+}
+
+export interface UpdateAnnouncementRequest {
+  title?: string;
+  body?: string;
+  startsAt?: LocalDate;
+  endsAt?: LocalDate | null;
+  showOnPublic?: boolean;
+  showOnTv?: boolean;
+}
+
+export interface InventoryQuery {
+  q?: string;
+  condition?: InventoryCondition;
+  source?: InventorySource;
+  location?: string;
+}
+
+export interface CreateInventoryItemRequest {
+  code: string;
+  name: string;
+  category?: string;
+  quantity: number;
+  unit?: string;
+  location?: string;
+  condition?: InventoryCondition;
+  acquiredYear?: number | null;
+  source?: InventorySource;
+  notes?: string;
+  logNote?: string;
+}
+
+export interface UpdateInventoryItemRequest {
+  code?: string;
+  name?: string;
+  category?: string;
+  quantity?: number;
+  unit?: string;
+  location?: string;
+  condition?: InventoryCondition;
+  acquiredYear?: number | null;
+  source?: InventorySource;
+  notes?: string;
+  logNote?: string;
+}
+
+export interface InventoryMutationResultDto {
+  item: InventoryItemDto;
+  log: InventoryLogDto;
+}
 
 const KNOWN_ERROR_CODES = new Set<string>([
   'VALIDATION_ERROR',
@@ -682,6 +787,96 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => globalThi
       }),
     exportMasjidJson: (masjidId: Id) =>
       request<MasjidExportDto>(`/api/masjids/${encodeSegment(masjidId)}/export/json`),
+
+    // Wave 2: Schedules, Regular Studies & Announcements (Modul B)
+    listFridaySchedules: (masjidId: Id, filters?: FridayScheduleQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              from: filters.from,
+              to: filters.to,
+            });
+      return request<FridayScheduleDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/friday-schedules${qs}`,
+      );
+    },
+    upsertFridaySchedule: (masjidId: Id, input: UpsertFridayScheduleRequest) =>
+      request<FridayScheduleDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/friday-schedules`,
+        { method: 'PUT', body: input },
+      ),
+    deleteFridaySchedule: (masjidId: Id, scheduleId: Id) =>
+      request<DeletedEntityDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/friday-schedules/${encodeSegment(scheduleId)}`,
+        { method: 'DELETE' },
+      ),
+
+    listStudies: (masjidId: Id) =>
+      request<RegularStudyDto[]>(`/api/masjids/${encodeSegment(masjidId)}/studies`),
+    createStudy: (masjidId: Id, input: CreateStudyRequest) =>
+      request<RegularStudyDto>(`/api/masjids/${encodeSegment(masjidId)}/studies`, {
+        method: 'POST',
+        body: input,
+      }),
+    updateStudy: (masjidId: Id, studyId: Id, input: UpdateStudyRequest) =>
+      request<RegularStudyDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/studies/${encodeSegment(studyId)}`,
+        { method: 'PATCH', body: input },
+      ),
+    deleteStudy: (masjidId: Id, studyId: Id) =>
+      request<DeletedEntityDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/studies/${encodeSegment(studyId)}`,
+        { method: 'DELETE' },
+      ),
+
+    listAnnouncements: (masjidId: Id) =>
+      request<AnnouncementDto[]>(`/api/masjids/${encodeSegment(masjidId)}/announcements`),
+    createAnnouncement: (masjidId: Id, input: CreateAnnouncementRequest) =>
+      request<AnnouncementDto>(`/api/masjids/${encodeSegment(masjidId)}/announcements`, {
+        method: 'POST',
+        body: input,
+      }),
+    updateAnnouncement: (masjidId: Id, announcementId: Id, input: UpdateAnnouncementRequest) =>
+      request<AnnouncementDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/announcements/${encodeSegment(announcementId)}`,
+        { method: 'PATCH', body: input },
+      ),
+    deleteAnnouncement: (masjidId: Id, announcementId: Id) =>
+      request<DeletedEntityDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/announcements/${encodeSegment(announcementId)}`,
+        { method: 'DELETE' },
+      ),
+
+    // Wave 2: Inventory Items & History Logs (Modul C)
+    listInventory: (masjidId: Id, filters?: InventoryQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              q: filters.q,
+              condition: filters.condition,
+              source: filters.source,
+              location: filters.location,
+            });
+      return request<InventoryListResponseDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/inventory${qs}`,
+      );
+    },
+    createInventoryItem: (masjidId: Id, input: CreateInventoryItemRequest) =>
+      request<InventoryMutationResultDto>(`/api/masjids/${encodeSegment(masjidId)}/inventory`, {
+        method: 'POST',
+        body: input,
+      }),
+    updateInventoryItem: (masjidId: Id, itemId: Id, input: UpdateInventoryItemRequest) =>
+      request<InventoryMutationResultDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/inventory/${encodeSegment(itemId)}`,
+        { method: 'PATCH', body: input },
+      ),
+    listInventoryLogs: (masjidId: Id, itemId: Id) =>
+      request<InventoryLogDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/inventory/${encodeSegment(itemId)}/logs`,
+      ),
 
     // Public Allowlist
     getPublicSummary: (slug: string) =>

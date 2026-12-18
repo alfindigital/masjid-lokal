@@ -56,6 +56,7 @@ export function PublicSettingsPage({
   const [publicEnabled, setPublicEnabled] = useState(masjid.publicEnabled);
   const [publicShowCash, setPublicShowCash] = useState(masjid.publicShowCash);
   const [publicShowTargets, setPublicShowTargets] = useState(masjid.publicShowTargets);
+  const [publicShowSchedules, setPublicShowSchedules] = useState(masjid.publicShowSchedules);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(masjid.logoDataUrl);
   const [qrisDataUrl, setQrisDataUrl] = useState<string | null>(masjid.qrisDataUrl);
   const [qrisLabel, setQrisLabel] = useState(masjid.qrisLabel);
@@ -189,6 +190,9 @@ export function PublicSettingsPage({
     if (publicEnabled !== masjid.publicEnabled) patch.publicEnabled = publicEnabled;
     if (publicShowCash !== masjid.publicShowCash) patch.publicShowCash = publicShowCash;
     if (publicShowTargets !== masjid.publicShowTargets) patch.publicShowTargets = publicShowTargets;
+    if (publicShowSchedules !== masjid.publicShowSchedules) {
+      patch.publicShowSchedules = publicShowSchedules;
+    }
     if (logoDataUrl !== masjid.logoDataUrl) patch.logoDataUrl = logoDataUrl;
     if (qrisDataUrl !== masjid.qrisDataUrl) patch.qrisDataUrl = qrisDataUrl;
     if (trimmedQrisLabel !== masjid.qrisLabel) patch.qrisLabel = trimmedQrisLabel;
@@ -381,6 +385,20 @@ export function PublicSettingsPage({
               />
               <label htmlFor={`${prefix}-publicShowTargets`}>
                 Tampilkan progres target dana publik
+              </label>
+            </div>
+            <div className="field-check">
+              <input
+                id={`${prefix}-publicShowSchedules`}
+                type="checkbox"
+                checked={publicShowSchedules}
+                disabled={busy || !publicEnabled}
+                onChange={(e) => {
+                  setPublicShowSchedules(e.currentTarget.checked);
+                }}
+              />
+              <label htmlFor={`${prefix}-publicShowSchedules`}>
+                Tampilkan jadwal khatib, kajian & pengumuman di halaman publik
               </label>
             </div>
           </div>
