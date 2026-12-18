@@ -1137,6 +1137,151 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
     expect(reopenFullCow.res.status).toBe(409);
     assertCleanIndonesianError(reopenFullCow.body, 'ANIMAL_FULL');
 
+    // Auto status transitions on maxShares shrink/expand + concurrent POST /participants vs PATCH /animals TOCTOU guards
+    const cow2Res = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals`,
+      secretary.cookie,
+      'POST',
+      { periodId: period.id, code: 'S-02', species: 'cow', maxShares: 2 },
+    );
+    expect(cow2Res.res.status).toBe(201);
+    if (!cow2Res.body.ok) throw new Error('expected cow2 created');
+    const cow2 = cow2Res.body.data;
+
+    const cow2P1 = await requestJson<QurbanParticipantDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/participants`,
+      secretary.cookie,
+      'POST',
+      { animalId: cow2.id, participantName: 'Peserta S2-1' },
+    );
+    expect(cow2P1.res.status).toBe(201);
+
+    // Shrink maxShares from 2 -> 1 flips open -> full; subsequent reopen fails 409 ANIMAL_FULL
+    const shrinkToExact = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals/${cow2.id}`,
+      secretary.cookie,
+      'PATCH',
+      { maxShares: 1 },
+    );
+    expect(shrinkToExact.res.status).toBe(200);
+    if (!shrinkToExact.body.ok) throw new Error('expected shrink ok');
+    expect(shrinkToExact.body.data.status).toBe('full');
+
+    const reopenShrunk = await requestJson<unknown>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals/${cow2.id}`,
+      secretary.cookie,
+      'PATCH',
+      { status: 'open' },
+    );
+    expect(reopenShrunk.res.status).toBe(409);
+    assertCleanIndonesianError(reopenShrunk.body, 'ANIMAL_FULL');
+
+    // Expand maxShares from 1 -> 2 flips full -> open
+    const expandCow2 = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals/${cow2.id}`,
+      secretary.cookie,
+      'PATCH',
+      { maxShares: 2 },
+    );
+    expect(expandCow2.res.status).toBe(200);
+    if (!expandCow2.body.ok) throw new Error('expected expand ok');
+    expect(expandCow2.body.data.status).toBe('open');
+
+    // Concurrent race A: POST final share vs PATCH { status: 'open', notes } on 1/2 cow2
+    const [racePart2, racePatchOpen] = await Promise.all([
+      requestJson<QurbanParticipantDto>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/qurban/participants`,
+        secretary.cookie,
+        'POST',
+        { animalId: cow2.id, participantName: 'Peserta S2-2' },
+      ),
+      requestJson<QurbanAnimalWithParticipantsDto>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/qurban/animals/${cow2.id}`,
+        admin.cookie,
+        'PATCH',
+        { status: 'open', notes: 'Sinkron status paralel' },
+      ),
+    ]);
+    expect(racePart2.res.status).toBe(201);
+    expect([200, 409]).toContain(racePatchOpen.res.status);
+    if (racePatchOpen.res.status === 409) {
+      assertCleanIndonesianError(racePatchOpen.body, 'ANIMAL_FULL');
+    }
+
+    // Concurrent race B: POST final share vs PATCH { notes } on 1/2 cow3
+    const cow3Res = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals`,
+      secretary.cookie,
+      'POST',
+      { periodId: period.id, code: 'S-03', species: 'cow', maxShares: 2 },
+    );
+    expect(cow3Res.res.status).toBe(201);
+    if (!cow3Res.body.ok) throw new Error('expected cow3 created');
+    const cow3 = cow3Res.body.data;
+    await requestJson<QurbanParticipantDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/participants`,
+      secretary.cookie,
+      'POST',
+      { animalId: cow3.id, participantName: 'Peserta S3-1' },
+    );
+
+    const [racePart3, racePatchNotes3] = await Promise.all([
+      requestJson<QurbanParticipantDto>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/qurban/participants`,
+        secretary.cookie,
+        'POST',
+        { animalId: cow3.id, participantName: 'Peserta S3-2' },
+      ),
+      requestJson<QurbanAnimalWithParticipantsDto>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/qurban/animals/${cow3.id}`,
+        admin.cookie,
+        'PATCH',
+        { notes: 'Catatan paralel saat penuh' },
+      ),
+    ]);
+    expect(racePart3.res.status).toBe(201);
+    expect(racePatchNotes3.res.status).toBe(200);
+
+    // Neither cow2 nor cow3 may EVER end up full (2/2) with status === 'open'
+    const postRaceAnimals = await requestJson<QurbanAnimalWithParticipantsDto[]>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals?periodId=${period.id}`,
+      admin.cookie,
+    );
+    expect(postRaceAnimals.res.status).toBe(200);
+    if (!postRaceAnimals.body.ok) throw new Error('expected post-race animals');
+    const finalCow2 = postRaceAnimals.body.data.find((a) => a.id === cow2.id);
+    const finalCow3 = postRaceAnimals.body.data.find((a) => a.id === cow3.id);
+    expect(finalCow2?.participantCount).toBe(2);
+    expect(finalCow2?.status).toBe('full');
+    expect(finalCow3?.participantCount).toBe(2);
+    expect(finalCow3?.status).toBe('full');
+
+    // Also verify expected period summary counts later: mark cow2 & cow3 expectations!
+
     // 5. Patch participant payment status (still allowed while animal is full and period is open)
     const firstCowParticipant = cowParticipantIds[0] ?? '';
     const patchParticipant = await requestJson<QurbanParticipantDto>(
@@ -1222,11 +1367,11 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
     expect(periodsList.res.status).toBe(200);
     if (!periodsList.body.ok) throw new Error('expected qurban periods');
     expect(periodsList.body.data[0]?.summary).toMatchObject({
-      animalCount: 3,
-      cowCount: 1,
+      animalCount: 5,
+      cowCount: 3,
       goatSheepCount: 2,
-      totalSharesMax: 9,
-      participantCount: 8,
+      totalSharesMax: 13,
+      participantCount: 12,
       totalPackets: 140,
     });
 
@@ -1787,5 +1932,188 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
       const listRes = await requestJson<unknown>(app, env, noPeriodPath, adminA.cookie, 'GET');
       expect(listRes.res.status, `GET ${noPeriodPath}`).toBe(200);
     }
+  });
+
+  test('PATCH /qurban/animals/:animalId prevents TOCTOU status-sync races with concurrent POST /qurban/participants', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env: WorkerEnv = { DB: ctx.db };
+
+    const admin = await registerUser(
+      app,
+      env,
+      { name: 'Admin Race', email: 'admin-race@masjid.id', password: 'password-race-kuat' },
+      '198.51.100.41',
+    );
+    const masjid = await createMasjid(app, env, admin.cookie, {
+      name: 'Masjid Race',
+      slug: 'masjid-race',
+    });
+
+    const periodRes = await requestJson<QurbanPeriodWithSummaryDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/periods`,
+      admin.cookie,
+      'POST',
+      { title: 'Iduladha Race', year: 2027 },
+    );
+    expect(periodRes.res.status).toBe(201);
+    if (!periodRes.body.ok) throw new Error('expected qurban period');
+    const periodId = periodRes.body.data.id;
+
+    // Case 1: Animal at 1/2 open; during PATCH { status: 'open', notes }, concurrent POST commits 2nd share (full).
+    // Atomic SQL guard must reject PATCH with 409 ANIMAL_FULL, write 0 audit events, and preserve status = 'full'.
+    const cowOpenRes = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals`,
+      admin.cookie,
+      'POST',
+      { periodId, code: 'RACE-1', species: 'cow', maxShares: 2 },
+    );
+    expect(cowOpenRes.res.status).toBe(201);
+    if (!cowOpenRes.body.ok) throw new Error('expected cow1');
+    const cowOpenId = cowOpenRes.body.data.id;
+
+    const p1 = await requestJson<QurbanParticipantDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/participants`,
+      admin.cookie,
+      'POST',
+      { animalId: cowOpenId, participantName: 'Peserta 1' },
+    );
+    expect(p1.res.status).toBe(201);
+
+    let injectedReopenRace = false;
+    const reopenRaceDb = new Proxy(ctx.db, {
+      get(target, prop, receiver) {
+        if (prop === 'batch') {
+          return async <T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+            if (!injectedReopenRace) {
+              injectedReopenRace = true;
+              const raceInsert = await requestJson<QurbanParticipantDto>(
+                app,
+                env,
+                `/api/masjids/${masjid.id}/qurban/participants`,
+                admin.cookie,
+                'POST',
+                { animalId: cowOpenId, participantName: 'Peserta 2 (Menyalip)' },
+              );
+              expect(raceInsert.res.status).toBe(201);
+            }
+            return target.batch<T>(statements);
+          };
+        }
+        const value: unknown = Reflect.get(target, prop, receiver);
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+
+    const auditsBeforeBlockedPatch = (await readSeasonalAudits(ctx.db, masjid.id, 'qurban')).filter(
+      (a) => a.entity_ids_json === JSON.stringify([cowOpenId]),
+    ).length;
+
+    const blockedReopen = await requestJson<unknown>(
+      app,
+      { DB: reopenRaceDb },
+      `/api/masjids/${masjid.id}/qurban/animals/${cowOpenId}`,
+      admin.cookie,
+      'PATCH',
+      { status: 'open', notes: 'Terlambat' },
+    );
+    expect(injectedReopenRace).toBe(true);
+    expect(blockedReopen.res.status).toBe(409);
+    assertCleanIndonesianError(blockedReopen.body, 'ANIMAL_FULL');
+
+    const auditsAfterBlockedPatch = (await readSeasonalAudits(ctx.db, masjid.id, 'qurban')).filter(
+      (a) => a.entity_ids_json === JSON.stringify([cowOpenId]),
+    ).length;
+    expect(auditsAfterBlockedPatch).toBe(auditsBeforeBlockedPatch);
+
+    // Case 2: Animal at 1/3 open; during PATCH { maxShares: 2 }, concurrent POST commits 2nd share (2/3).
+    // Atomic SQL status sync must persist status = 'full' (not 'open') and return status = 'full' in DTO!
+    const cowShrinkRes = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals`,
+      admin.cookie,
+      'POST',
+      { periodId, code: 'RACE-2', species: 'cow', maxShares: 3 },
+    );
+    expect(cowShrinkRes.res.status).toBe(201);
+    if (!cowShrinkRes.body.ok) throw new Error('expected cow2');
+    const cowShrinkId = cowShrinkRes.body.data.id;
+
+    const sp1 = await requestJson<QurbanParticipantDto>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/participants`,
+      admin.cookie,
+      'POST',
+      { animalId: cowShrinkId, participantName: 'Peserta Shrink 1' },
+    );
+    expect(sp1.res.status).toBe(201);
+
+    let injectedShrinkRace = false;
+    const shrinkRaceDb = new Proxy(ctx.db, {
+      get(target, prop, receiver) {
+        if (prop === 'batch') {
+          return async <T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+            if (!injectedShrinkRace) {
+              injectedShrinkRace = true;
+              const raceInsert = await requestJson<QurbanParticipantDto>(
+                app,
+                env,
+                `/api/masjids/${masjid.id}/qurban/participants`,
+                admin.cookie,
+                'POST',
+                { animalId: cowShrinkId, participantName: 'Peserta Shrink 2 (Menyalip)' },
+              );
+              expect(raceInsert.res.status).toBe(201);
+            }
+            return target.batch<T>(statements);
+          };
+        }
+        const value: unknown = Reflect.get(target, prop, receiver);
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+
+    const shrinkSyncRes = await requestJson<QurbanAnimalWithParticipantsDto>(
+      app,
+      { DB: shrinkRaceDb },
+      `/api/masjids/${masjid.id}/qurban/animals/${cowShrinkId}`,
+      admin.cookie,
+      'PATCH',
+      { maxShares: 2 },
+    );
+    expect(injectedShrinkRace).toBe(true);
+    expect(shrinkSyncRes.res.status).toBe(200);
+    if (!shrinkSyncRes.body.ok) throw new Error('expected shrink patch ok');
+    expect(shrinkSyncRes.body.data.maxShares).toBe(2);
+    expect(shrinkSyncRes.body.data.participantCount).toBe(2);
+    expect(shrinkSyncRes.body.data.status).toBe('full');
+
+    const finalCheck = await requestJson<QurbanAnimalWithParticipantsDto[]>(
+      app,
+      env,
+      `/api/masjids/${masjid.id}/qurban/animals?periodId=${periodId}`,
+      admin.cookie,
+    );
+    expect(finalCheck.res.status).toBe(200);
+    if (!finalCheck.body.ok) throw new Error('expected animals read');
+    const c1 = finalCheck.body.data.find((a) => a.id === cowOpenId);
+    const c2 = finalCheck.body.data.find((a) => a.id === cowShrinkId);
+    expect(c1?.status).toBe('full');
+    expect(c1?.participantCount).toBe(2);
+    expect(c2?.status).toBe('full');
+    expect(c2?.participantCount).toBe(2);
   });
 });

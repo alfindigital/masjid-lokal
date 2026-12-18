@@ -2906,17 +2906,26 @@ export function createSeasonalRoutes(): Hono<WorkerAppEnv> {
         bindings.push(pricePatch);
       }
 
-      let effectiveStatus = statusPatch;
-      if (effectiveStatus === undefined && maxSharesPatch !== undefined) {
-        if (existing.status === 'open' && existing.participant_count >= maxSharesPatch) {
-          effectiveStatus = 'full';
-        } else if (existing.status === 'full' && existing.participant_count < maxSharesPatch) {
-          effectiveStatus = 'open';
-        }
-      }
-      if (effectiveStatus !== undefined) {
+      if (statusPatch !== undefined) {
         assignments.push('status = ?');
-        bindings.push(effectiveStatus);
+        bindings.push(statusPatch);
+      } else {
+        // Compute automatic open/full sync atomically in SQL against committed participant count.
+        assignments.push(
+          `status = CASE
+             WHEN status IN ('open', 'full') THEN
+               CASE
+                 WHEN (
+                   SELECT COUNT(*) FROM qurban_participants qp
+                   WHERE qp.animal_id = qurban_animals.id
+                     AND qp.masjid_id = qurban_animals.masjid_id
+                 ) >= ? THEN 'full'
+                 ELSE 'open'
+               END
+             ELSE status
+           END`,
+        );
+        bindings.push(nextMaxShares);
       }
 
       if (notesPatch !== undefined) {
@@ -2924,8 +2933,9 @@ export function createSeasonalRoutes(): Hono<WorkerAppEnv> {
         bindings.push(notesPatch);
       }
 
+      const requiresOpenSlot = statusPatch === 'open' ? 1 : 0;
       const nowIso = new Date().toISOString();
-      bindings.push(animalId, masjidId, nextMaxShares);
+      bindings.push(animalId, masjidId, nextMaxShares, requiresOpenSlot, nextMaxShares);
 
       let writeResults: D1Result[];
       try {
@@ -2940,8 +2950,9 @@ export function createSeasonalRoutes(): Hono<WorkerAppEnv> {
             existsClause: `SELECT 1 FROM qurban_animals a
                            JOIN qurban_periods p ON p.id = a.period_id AND p.masjid_id = a.masjid_id
                            WHERE a.id = ? AND a.masjid_id = ? AND p.status = 'open'
-                             AND (SELECT COUNT(*) FROM qurban_participants qp WHERE qp.animal_id = a.id AND qp.masjid_id = a.masjid_id) <= ?`,
-            existsBindings: [animalId, masjidId, nextMaxShares],
+                             AND (SELECT COUNT(*) FROM qurban_participants qp WHERE qp.animal_id = a.id AND qp.masjid_id = a.masjid_id) <= ?
+                             AND (? = 0 OR (SELECT COUNT(*) FROM qurban_participants qp WHERE qp.animal_id = a.id AND qp.masjid_id = a.masjid_id) < ?)`,
+            existsBindings: [animalId, masjidId, nextMaxShares, requiresOpenSlot, nextMaxShares],
           }),
           c.env.DB.prepare(
             `UPDATE qurban_animals
@@ -2957,8 +2968,27 @@ export function createSeasonalRoutes(): Hono<WorkerAppEnv> {
                  SELECT COUNT(*) FROM qurban_participants qp
                  WHERE qp.animal_id = qurban_animals.id
                    AND qp.masjid_id = qurban_animals.masjid_id
-               ) <= ?`,
+               ) <= ?
+               AND (
+                 ? = 0
+                 OR (
+                   SELECT COUNT(*) FROM qurban_participants qp
+                   WHERE qp.animal_id = qurban_animals.id
+                     AND qp.masjid_id = qurban_animals.masjid_id
+                 ) < ?
+               )`,
           ).bind(...bindings),
+          c.env.DB.prepare(
+            `SELECT ${QURBAN_ANIMAL_COLUMNS}
+             FROM qurban_animals
+             WHERE id = ? AND masjid_id = ?`,
+          ).bind(animalId, masjidId),
+          c.env.DB.prepare(
+            `SELECT ${QURBAN_PARTICIPANT_COLUMNS}
+             FROM qurban_participants
+             WHERE masjid_id = ? AND animal_id = ?
+             ORDER BY created_at ASC, rowid ASC`,
+          ).bind(masjidId, animalId),
         ]);
       } catch (err) {
         if (isUniqueConstraintError(err)) {
@@ -2974,25 +3004,60 @@ export function createSeasonalRoutes(): Hono<WorkerAppEnv> {
       }
 
       const updateResult = writeResults[1];
-      if (updateResult === undefined || updateResult.meta.changes === 0) {
-        const periodGuard = await resolveQurbanPeriodForWrite(c, masjidId, existing.period_id);
-        if (periodGuard !== null) return periodGuard;
-        return errorJson(
-          c,
-          400,
-          'VALIDATION_ERROR',
-          'Kuota peserta tidak boleh kurang dari jumlah peserta yang sudah terdaftar.',
-          { fieldErrors: { maxShares: 'Kuota lebih kecil dari jumlah peserta saat ini.' } },
-        );
+      const updatedAnimalRow = (writeResults[2]?.results[0] as QurbanAnimalRow | undefined) ?? null;
+      if (
+        updateResult === undefined ||
+        updateResult.meta.changes === 0 ||
+        updatedAnimalRow === null
+      ) {
+        const recheck = await c.env.DB.prepare(
+          `SELECT p.status AS period_status,
+                  (SELECT COUNT(*) FROM qurban_participants qp WHERE qp.animal_id = a.id AND qp.masjid_id = a.masjid_id) AS participant_count
+           FROM qurban_animals a
+           JOIN qurban_periods p ON p.id = a.period_id AND p.masjid_id = a.masjid_id
+           WHERE a.id = ? AND a.masjid_id = ?`,
+        )
+          .bind(animalId, masjidId)
+          .first<{ period_status: SeasonalPeriodStatus; participant_count: number }>();
+
+        if (recheck === null) {
+          return errorJson(c, 404, 'NOT_FOUND', 'Hewan kurban tidak ditemukan.');
+        }
+        if (recheck.period_status !== 'open') {
+          return errorJson(
+            c,
+            409,
+            'PERIOD_CLOSED',
+            'Periode kurban sudah ditutup. Buka kembali periode untuk mengubah data hewan.',
+          );
+        }
+        if (recheck.participant_count > nextMaxShares) {
+          return errorJson(
+            c,
+            400,
+            'VALIDATION_ERROR',
+            'Kuota peserta tidak boleh kurang dari jumlah peserta yang sudah terdaftar.',
+            { fieldErrors: { maxShares: 'Kuota lebih kecil dari jumlah peserta saat ini.' } },
+          );
+        }
+        if (statusPatch === 'open' && recheck.participant_count >= nextMaxShares) {
+          return errorJson(
+            c,
+            409,
+            'ANIMAL_FULL',
+            'Kuota peserta hewan kurban sudah penuh sehingga status tidak dapat dibuka kembali.',
+          );
+        }
+        return errorJson(c, 409, 'CONFLICT', 'Gagal memperbarui data hewan kurban.');
       }
 
-      const updatedAnimals = await loadQurbanAnimalsWithParticipants(c.env.DB, masjidId, {
-        animalId,
-      });
-      const updated = updatedAnimals[0];
-      if (updated === undefined) {
-        return errorJson(c, 404, 'NOT_FOUND', 'Hewan kurban tidak ditemukan.');
-      }
+      const participantRows = (writeResults[3]?.results ?? []) as QurbanParticipantRow[];
+      const participants = participantRows.map(toQurbanParticipantDto);
+      const updated: QurbanAnimalWithParticipantsDto = {
+        ...toQurbanAnimalDto(updatedAnimalRow),
+        participantCount: participants.length,
+        participants,
+      };
       return okJson(c, updated, 200);
     },
   );
