@@ -2,13 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
   AccountDto,
+  AnnouncementDto,
   ApiResult,
   CategoryDto,
+  FridayScheduleDto,
   FundDto,
   InviteDto,
   MasjidDto,
   MeDto,
   PublicSummaryDto,
+  RegularStudyDto,
   TargetDto,
 } from '../../src/shared/contracts';
 import type { Role } from '../../src/shared/rbac';
@@ -169,7 +172,7 @@ async function requestJson<T>(
   env: WorkerEnv,
   path: string,
   cookie: string | null,
-  method: 'GET' | 'POST' | 'PATCH' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
   payload?: unknown,
 ): Promise<{ res: Response; body: ApiResult<T>; rawText: string }> {
   const headers: Record<string, string> = {};
@@ -964,5 +967,337 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
     assertSecurityHeaders(assetErrRes);
   },
   15_000,
+  );
+
+  test(
+    'returns strictly allowlisted Wave 2 schedules/announcements, hides notes/inactive/internal/expired/future/inventory, and honors publicShowSchedules even when cash & targets are hidden (Review Focus #3)',
+    async () => {
+      const ctx = await createTestDb();
+      dispose = ctx.dispose;
+      const app = createWorkerApp();
+      const env: WorkerEnv = { DB: ctx.db };
+
+      const adminA = await registerUser(
+        app,
+        env,
+        {
+          name: 'Ketua Jadwal A',
+          email: 'ketua-jadwal-a@masjid.test',
+          password: 'password-ketua-jadwal',
+        },
+        '198.51.100.30',
+      );
+      const secretaryA = await registerUser(
+        app,
+        env,
+        {
+          name: 'Sekretaris Jadwal A',
+          email: 'sekretaris-jadwal-a@masjid.test',
+          password: 'password-sek-jadwal',
+        },
+        '198.51.100.31',
+      );
+      const adminB = await registerUser(
+        app,
+        env,
+        {
+          name: 'Ketua Jadwal B',
+          email: 'ketua-jadwal-b@masjid.test',
+          password: 'password-ketua-b-jadwal',
+        },
+        '198.51.100.32',
+      );
+
+      const masjidA = await createMasjid(app, env, adminA.cookie, {
+        name: 'Masjid Al-Hidayah',
+        slug: 'al-hidayah-pub',
+        startDate: '2026-10-01',
+      });
+      const masjidB = await createMasjid(app, env, adminB.cookie, {
+        name: 'Masjid Al-Barkah',
+        slug: 'al-barkah-pub',
+        startDate: '2026-10-01',
+      });
+      await inviteAndJoin(app, env, adminA.cookie, masjidA.id, secretaryA.cookie, 'secretary');
+
+      // Seed Friday schedules: 1 past (2026-10-16) + 5 upcoming starting 2026-10-23 -> LIMIT 4 returned
+      for (const sched of [
+        {
+          fridayDate: '2026-10-16',
+          khatib: 'KHATIB-LAMPAU-700',
+          notes: 'RAHASIA-LAMPAU',
+        },
+        {
+          fridayDate: '2026-10-23',
+          khatib: 'Ust. Ahmad',
+          imam: 'Ust. Budi',
+          muazin: 'Pak Hasan',
+          bilal: 'Mas Ali',
+          topic: 'Amanah Pengurus',
+          notes: 'RAHASIA-JADWAL-701',
+        },
+        { fridayDate: '2026-10-30', khatib: 'Ust. Farhan' },
+        { fridayDate: '2026-11-06', khatib: 'Ust. Ridwan' },
+        { fridayDate: '2026-11-13', khatib: 'Ust. Yusuf' },
+        { fridayDate: '2026-11-20', khatib: 'KHATIB-KELIMA-LIMIT' },
+      ]) {
+        const res = await requestJson<FridayScheduleDto>(
+          app,
+          env,
+          `/api/masjids/${masjidA.id}/friday-schedules`,
+          secretaryA.cookie,
+          'PUT',
+          sched,
+        );
+        expect(res.res.status).toBe(201);
+      }
+
+      // Seed Regular studies: 2 active + 1 inactive, with internal notes
+      const activeStudy1 = await requestJson<RegularStudyDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/studies`,
+        secretaryA.cookie,
+        'POST',
+        {
+          title: 'Kajian Ba\'da Maghrib',
+          dayOfWeek: 3,
+          startTime: '18:15',
+          speaker: 'Ust. Mansur',
+          location: 'Ruang Utama',
+          isActive: true,
+          notes: 'RAHASIA-KAJIAN-702',
+        },
+      );
+      const activeStudy2 = await requestJson<RegularStudyDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/studies`,
+        secretaryA.cookie,
+        'POST',
+        {
+          title: 'Kajian Subuh Ahad',
+          dayOfWeek: 0,
+          startTime: '05:30',
+          speaker: 'Ust. Hakim',
+          isActive: true,
+        },
+      );
+      const inactiveStudy = await requestJson<RegularStudyDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}/studies`,
+        secretaryA.cookie,
+        'POST',
+        {
+          title: 'KAJIAN-NONAKTIF-703',
+          dayOfWeek: 2,
+          startTime: '19:00',
+          speaker: 'Ust. Nonaktif',
+          isActive: false,
+        },
+      );
+      expect(activeStudy1.res.status).toBe(201);
+      expect(activeStudy2.res.status).toBe(201);
+      expect(inactiveStudy.res.status).toBe(201);
+
+      // Seed Announcements: 2 active public, 1 non-public, 1 expired, 1 future
+      for (const ann of [
+        {
+          title: 'Kerja Bakti Akhir Pekan',
+          body: 'Mari bersih-bersih masjid Ahad pagi.',
+          startsAt: '2026-10-20',
+          endsAt: '2026-10-25',
+          showOnPublic: true,
+        },
+        {
+          title: 'Penerimaan Santri TPA',
+          body: 'Pendaftaran dibuka setiap hari kerja.',
+          startsAt: '2026-10-23',
+          endsAt: null,
+          showOnPublic: true,
+        },
+        {
+          title: 'RAHASIA-INTERNAL-704',
+          body: 'Agenda tertutup takmir.',
+          startsAt: '2026-10-20',
+          endsAt: '2026-10-30',
+          showOnPublic: false,
+        },
+        {
+          title: 'KADALUARSA-705',
+          body: 'Pengumuman sudah selesai kemarin.',
+          startsAt: '2026-10-01',
+          endsAt: '2026-10-22',
+          showOnPublic: true,
+        },
+        {
+          title: 'MENDATANG-706',
+          body: 'Belum waktunya tampil di publik.',
+          startsAt: '2026-10-24',
+          endsAt: '2026-10-30',
+          showOnPublic: true,
+        },
+      ]) {
+        const res = await requestJson<AnnouncementDto>(
+          app,
+          env,
+          `/api/masjids/${masjidA.id}/announcements`,
+          secretaryA.cookie,
+          'POST',
+          ann,
+        );
+        expect(res.res.status).toBe(201);
+      }
+
+      // Seed inventory item directly in D1 to ensure zero inventory leaks to /public/:slug/summary
+      await ctx.db
+        .prepare(
+          `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, updated_at)
+           VALUES (?, ?, 'INV-RAHASIA-705', 'Brankas Rahasia Takmir', 2, '2026-10-20T00:00:00.000Z')`,
+        )
+        .bind(randomUUID(), masjidA.id)
+        .run();
+
+      // Seed Masjid B data to confirm zero cross-tenant leakage
+      await requestJson<FridayScheduleDto>(
+        app,
+        env,
+        `/api/masjids/${masjidB.id}/friday-schedules`,
+        adminB.cookie,
+        'PUT',
+        { fridayDate: '2026-10-23', khatib: 'SCHED-MASJID-B' },
+      );
+
+      // Hide cash and targets while keeping publicShowSchedules = true
+      const hideCashAndTargets = await requestJson<MasjidDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}`,
+        adminA.cookie,
+        'PATCH',
+        { publicShowCash: false, publicShowTargets: false, publicShowSchedules: true },
+      );
+      expect(hideCashAndTargets.res.status).toBe(200);
+
+      // Set clock to Friday 2026-10-23 12:00 WIB (05:00 UTC)
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-23T05:00:00.000Z'));
+
+      const { res, body, rawText } = await requestJson<PublicSummaryDto>(
+        app,
+        env,
+        '/api/public/al-hidayah-pub/summary',
+        null,
+      );
+      expect(res.status).toBe(200);
+      assertSecurityHeaders(res);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(body.ok).toBe(true);
+      if (!body.ok) throw new Error('public summary failed');
+
+      expect(body.data.cash).toBeNull();
+      expect(body.data.targets).toEqual([]);
+      expect(body.data.schedules).not.toBeNull();
+      const schedules = body.data.schedules;
+      if (schedules === null) throw new Error('expected schedules');
+
+      // Zero leaks check
+      const forbidden = [
+        'KHATIB-LAMPAU-700',
+        'RAHASIA-LAMPAU',
+        'RAHASIA-JADWAL-701',
+        'KHATIB-KELIMA-LIMIT',
+        'RAHASIA-KAJIAN-702',
+        'KAJIAN-NONAKTIF-703',
+        'RAHASIA-INTERNAL-704',
+        'KADALUARSA-705',
+        'MENDATANG-706',
+        'INV-RAHASIA-705',
+        'Brankas Rahasia Takmir',
+        'SCHED-MASJID-B',
+        'ketua-jadwal-a@masjid.test',
+        'sekretaris-jadwal-a@masjid.test',
+        'updatedByUserId',
+        'createdByUserId',
+        '"notes"',
+      ];
+      for (const secret of forbidden) {
+        expect(rawText).not.toContain(secret);
+      }
+
+      // Exact allowlist columns and order checks
+      expect(schedules.fridaySchedules.map((s) => s.fridayDate)).toEqual([
+        '2026-10-23',
+        '2026-10-30',
+        '2026-11-06',
+        '2026-11-13',
+      ]);
+      const firstFriday = schedules.fridaySchedules[0];
+      if (firstFriday === undefined) throw new Error('expected first friday');
+      expect(Object.keys(firstFriday).sort()).toEqual([
+        'bilal',
+        'fridayDate',
+        'id',
+        'imam',
+        'khatib',
+        'muazin',
+        'topic',
+      ]);
+
+      expect(schedules.regularStudies.map((s) => s.title)).toEqual([
+        'Kajian Subuh Ahad',
+        "Kajian Ba'da Maghrib",
+      ]);
+      const firstStudy = schedules.regularStudies[0];
+      if (firstStudy === undefined) throw new Error('expected first study');
+      expect(Object.keys(firstStudy).sort()).toEqual([
+        'dayOfWeek',
+        'id',
+        'location',
+        'speaker',
+        'startTime',
+        'title',
+      ]);
+
+      expect(schedules.announcements.map((a) => a.title)).toEqual([
+        'Penerimaan Santri TPA',
+        'Kerja Bakti Akhir Pekan',
+      ]);
+      const firstAnn = schedules.announcements[0];
+      if (firstAnn === undefined) throw new Error('expected first announcement');
+      expect(Object.keys(firstAnn).sort()).toEqual([
+        'body',
+        'endsAt',
+        'id',
+        'startsAt',
+        'title',
+      ]);
+
+      // Toggle publicShowSchedules=false -> schedules === null
+      const hideSchedules = await requestJson<MasjidDto>(
+        app,
+        env,
+        `/api/masjids/${masjidA.id}`,
+        adminA.cookie,
+        'PATCH',
+        { publicShowSchedules: false },
+      );
+      expect(hideSchedules.res.status).toBe(200);
+
+      const hiddenRes = await requestJson<PublicSummaryDto>(
+        app,
+        env,
+        '/api/public/al-hidayah-pub/summary',
+        null,
+      );
+      expect(hiddenRes.res.status).toBe(200);
+      if (!hiddenRes.body.ok) throw new Error('hiddenRes failed');
+      expect(hiddenRes.body.data.schedules).toBeNull();
+      expect(hiddenRes.rawText).not.toContain('Ust. Ahmad');
+      expect(hiddenRes.rawText).not.toContain('Kajian Subuh Ahad');
+      expect(hiddenRes.rawText).not.toContain('Kerja Bakti Akhir Pekan');
+    },
+    15_000,
   );
 });

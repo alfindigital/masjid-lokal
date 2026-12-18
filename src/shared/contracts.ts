@@ -422,5 +422,5 @@ export interface PublicSummaryDto {
   masjid: PublicMasjidProfileDto;
   cash: PublicCashSummaryDto | null;
   targets: PublicTargetDto[];
-  schedules?: PublicSchedulesDto | null;
+  schedules: PublicSchedulesDto | null;
 }

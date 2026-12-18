@@ -9,6 +9,7 @@ import { createLedgerRoutes } from './routes/ledger';
 import { createInviteRoutes, createMasjidRoutes } from './routes/masjids';
 import { createPublicRoutes } from './routes/public';
 import { createReportRoutes } from './routes/reports';
+import { createScheduleRoutes } from './routes/schedules';
 import { createTargetRoutes } from './routes/targets';
 
 export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
@@ -38,6 +39,7 @@ export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: Worker
   app.route('/api/masjids', createLedgerRoutes());
   app.route('/api/masjids', createReportRoutes());
   app.route('/api/masjids', createTargetRoutes());
+  app.route('/api/masjids', createScheduleRoutes());
   app.route('/api/masjids', createImportExportRoutes());
   app.route('/api/invites', createInviteRoutes());
   app.route('/api/public', createPublicRoutes());

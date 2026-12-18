@@ -8,9 +8,13 @@ import {
 } from '../../domain/report-modes';
 import { computeTargetProgress } from '../../domain/targets';
 import type {
+  PublicAnnouncementDto,
   PublicCashSummaryDto,
+  PublicFridayScheduleDto,
   PublicFundBalanceDto,
   PublicMasjidProfileDto,
+  PublicRegularStudyDto,
+  PublicSchedulesDto,
   PublicSummaryDto,
   PublicTargetDto,
   TargetStatus,
@@ -39,6 +43,106 @@ interface PublicMasjidRow {
   public_enabled: number;
   public_show_cash: number;
   public_show_targets: number;
+  public_show_schedules: number;
+}
+
+interface PublicFridayScheduleRow {
+  id: string;
+  friday_date: LocalDate;
+  khatib: string;
+  imam: string;
+  muazin: string;
+  bilal: string;
+  topic: string;
+}
+
+interface PublicRegularStudyRow {
+  id: string;
+  title: string;
+  day_of_week: number;
+  start_time: string;
+  speaker: string;
+  location: string;
+}
+
+interface PublicAnnouncementRow {
+  id: string;
+  title: string;
+  body: string;
+  starts_at: LocalDate;
+  ends_at: LocalDate | null;
+}
+
+async function loadPublicSchedules(
+  db: D1Database,
+  masjidId: string,
+  today: LocalDate,
+): Promise<PublicSchedulesDto> {
+  const results = await db.batch([
+    db
+      .prepare(
+        `SELECT id, friday_date, khatib, imam, muazin, bilal, topic
+         FROM friday_schedules
+         WHERE masjid_id = ? AND friday_date >= ?
+         ORDER BY friday_date ASC
+         LIMIT 4`,
+      )
+      .bind(masjidId, today),
+    db
+      .prepare(
+        `SELECT id, title, day_of_week, start_time, speaker, location
+         FROM regular_studies
+         WHERE masjid_id = ? AND is_active = 1
+         ORDER BY day_of_week ASC, start_time ASC, title ASC
+         LIMIT 50`,
+      )
+      .bind(masjidId),
+    db
+      .prepare(
+        `SELECT id, title, body, starts_at, ends_at
+         FROM announcements
+         WHERE masjid_id = ?
+           AND show_on_public = 1
+           AND starts_at <= ?
+           AND (ends_at IS NULL OR ends_at >= ?)
+         ORDER BY starts_at DESC, created_at DESC
+         LIMIT 20`,
+      )
+      .bind(masjidId, today, today),
+  ]);
+
+  const fridayRows = (results[0]?.results ?? []) as PublicFridayScheduleRow[];
+  const studyRows = (results[1]?.results ?? []) as PublicRegularStudyRow[];
+  const announcementRows = (results[2]?.results ?? []) as PublicAnnouncementRow[];
+
+  const fridaySchedules: PublicFridayScheduleDto[] = fridayRows.map((row) => ({
+    id: row.id,
+    fridayDate: row.friday_date,
+    khatib: row.khatib,
+    imam: row.imam,
+    muazin: row.muazin,
+    bilal: row.bilal,
+    topic: row.topic,
+  }));
+
+  const regularStudies: PublicRegularStudyDto[] = studyRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    dayOfWeek: row.day_of_week,
+    startTime: row.start_time,
+    speaker: row.speaker,
+    location: row.location,
+  }));
+
+  const announcements: PublicAnnouncementDto[] = announcementRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+  }));
+
+  return { fridaySchedules, regularStudies, announcements };
 }
 
 interface PublicTargetRow {
@@ -90,7 +194,7 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
     const masjidRow = await c.env.DB.prepare(
       `SELECT id, slug, name, city, address, time_zone, friday_week_mode, start_date,
               logo_data_url, qris_data_url, qris_label,
-              public_enabled, public_show_cash, public_show_targets
+              public_enabled, public_show_cash, public_show_targets, public_show_schedules
        FROM masjids
        WHERE slug = ?`,
     )
@@ -104,15 +208,23 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
     const masjid = toPublicMasjidProfile(masjidRow);
     const showCash = masjidRow.public_show_cash === 1;
     const showTargets = masjidRow.public_show_targets === 1;
+    const showSchedules = masjidRow.public_show_schedules === 1;
+    const now = new Date();
+    const today = todayIn(masjidRow.time_zone, now);
 
-    if (!showCash && !showTargets) {
+    if (!showCash && !showTargets && !showSchedules) {
       const payload: PublicSummaryDto = {
         masjid,
         cash: null,
         targets: [],
+        schedules: null,
       };
       return okJson(c, payload, 200);
     }
+
+    const schedules: PublicSchedulesDto | null = showSchedules
+      ? await loadPublicSchedules(c.env.DB, masjidRow.id, today)
+      : null;
 
     const targetRows = showTargets
       ? (
@@ -136,6 +248,7 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
         masjid,
         cash: null,
         targets: [],
+        schedules,
       };
       return okJson(c, payload, 200);
     }
@@ -147,8 +260,6 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
 
     let cash: PublicCashSummaryDto | null = null;
     if (showCash) {
-      const now = new Date();
-      const today = todayIn(masjidRow.time_zone, now);
       const period = proposeFridayRange(
         today,
         masjidRow.start_date,
@@ -221,6 +332,7 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
       masjid,
       cash,
       targets,
+      schedules,
     };
     return okJson(c, payload, 200);
   });
