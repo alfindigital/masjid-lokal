@@ -12,6 +12,7 @@ import { writeClipboard } from '../../ui/clipboard';
 import { formatDate, formatRoleLabel, formatTimeZoneLabel } from '../../ui/format';
 import { CopyIcon } from '../../ui/icons';
 import { CopyFallbackModal } from '../reports/CopyFallbackModal';
+import { InventoryPage } from '../inventory/InventoryPage';
 import { SchedulesPage } from '../schedules/SchedulesPage';
 import { ImportExportPage } from './ImportExportPage';
 import { MastersPage } from './MastersPage';
@@ -22,6 +23,7 @@ import { TeamInvitesPage } from './TeamInvitesPage';
 type HubSubView =
   | 'hub'
   | 'schedules'
+  | 'inventory'
   | 'targets'
   | 'public-settings'
   | 'team'
@@ -61,6 +63,7 @@ export function MasjidHubPage({
 
   const role = activeMembership.role;
   const canWriteSchedules = canPerform(role, 'schedules:write');
+  const canWriteInventory = canPerform(role, 'inventory:write');
   const canWriteTargets = canPerform(role, 'targets:write');
   const canWriteMasters = canPerform(role, 'masters:write');
   const canAdminMasjid = canPerform(role, 'masjid:admin');
@@ -109,6 +112,20 @@ export function MasjidHubPage({
         timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
         role={role}
         onSchedulesChanged={onSchedulesChanged}
+        onBack={goBackToHub}
+      />
+    );
+  }
+
+  if (subView === 'inventory') {
+    return (
+      <InventoryPage
+        key={activeMembership.masjidId}
+        masjidId={activeMembership.masjidId}
+        masjidName={masjid?.name ?? activeMembership.name}
+        masjidCity={masjid?.city ?? activeMembership.city}
+        timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
+        role={role}
         onBack={goBackToHub}
       />
     );
@@ -273,6 +290,26 @@ export function MasjidHubPage({
               className="button-secondary button-compact"
               onClick={() => {
                 setSubView('schedules');
+              }}
+            >
+              Buka
+            </button>
+          </li>
+
+          <li className="hub-row">
+            <div className="hub-row-main">
+              <span className="hub-row-title">Inventaris Aset & Wakaf</span>
+              <span className="hub-row-sub">
+                {canWriteInventory
+                  ? 'Catat aset, wakaf, log perubahan, dan daftar serah terima'
+                  : 'Lihat daftar aset, riwayat perubahan, dan ekspor serah terima'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button-secondary button-compact"
+              onClick={() => {
+                setSubView('inventory');
               }}
             >
               Buka

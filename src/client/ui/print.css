@@ -113,6 +113,49 @@
     width: 100%;
   }
 
+  .print-handover-table {
+    font-size: 9pt;
+  }
+
+  .print-handover-table th,
+  .print-handover-table td {
+    padding: 2pt 3pt;
+  }
+
+  .print-report td.print-handover-qty,
+  .print-report th.print-handover-qty {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .print-signatures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12pt;
+    margin-top: 18pt;
+    break-inside: avoid;
+  }
+
+  .print-signature-box {
+    text-align: center;
+    font-size: 9.5pt;
+    break-inside: avoid;
+  }
+
+  .print-signature-role {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .print-signature-space {
+    height: 44pt;
+  }
+
+  .print-signature-name {
+    margin: 0;
+  }
+
   .report-filters,
   .report-actions,
   .report-reset,

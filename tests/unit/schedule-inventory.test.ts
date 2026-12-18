@@ -17,6 +17,21 @@ import {
   isValidClockTime,
   pickUpcomingFridaySchedule,
 } from '../../src/domain/schedule';
+import {
+  mountPrintInventoryHandover,
+} from '../../src/client/features/inventory/handover-print';
+import {
+  buildCreateInventoryPayload,
+  buildUpdateInventoryPayload,
+  emptyInventoryForm,
+  formatInventoryDeltaQty,
+  handoverCsvFileName,
+  inventoryConditionBadgeClass,
+  inventoryFormFromItem,
+  inventoryLogActionLabel,
+  validateInventoryForm,
+} from '../../src/client/features/inventory/inventory-helpers';
+import { PRINT_BODY_CLASS, PRINT_ROOT_ID } from '../../src/client/features/reports/print';
 import type {
   InventoryItemDto,
   PublicAnnouncementDto,
@@ -362,5 +377,297 @@ describe('Wave 2 inventory domain helpers (FR-12, Review Focus #4 & #5)', () => 
     ]);
     expect(parsed[3]?.[1]).toBe("'=HYPERLINK(\"https://evil.invalid\",\"Sound\")");
     expect(parsed[4]?.[1]).toBe("'\rKarpet \"Utama\"");
+  });
+});
+
+class FakePrintElement {
+  readonly children: FakePrintElement[] = [];
+  parent: FakePrintElement | null = null;
+  id = '';
+  className = '';
+  readonly attributes = new Map<string, string>();
+  private ownText = '';
+
+  constructor(
+    readonly tagName: string,
+    readonly created: string[],
+  ) {
+    created.push(tagName);
+  }
+
+  get textContent(): string {
+    return this.ownText + this.children.map((child) => child.textContent).join('');
+  }
+
+  set textContent(value: string) {
+    for (const child of this.children) child.parent = null;
+    this.children.length = 0;
+    this.ownText = value;
+  }
+
+  set innerHTML(_value: string) {
+    throw new Error('innerHTML must not be used');
+  }
+
+  setAttribute(name: string, value: string): void {
+    if (name === 'style') {
+      throw new Error('inline style attribute must not be used');
+    }
+    this.attributes.set(name, value);
+  }
+
+  append(...nodes: FakePrintElement[]): void {
+    for (const node of nodes) {
+      node.remove();
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
+
+  remove(): void {
+    if (this.parent === null) return;
+    const siblings = this.parent.children;
+    siblings.splice(siblings.indexOf(this), 1);
+    this.parent = null;
+  }
+
+  descendants(): FakePrintElement[] {
+    return this.children.flatMap((child) => [child, ...child.descendants()]);
+  }
+}
+
+class FakePrintClassList {
+  readonly names = new Set<string>();
+  add(name: string): void {
+    this.names.add(name);
+  }
+  remove(name: string): void {
+    this.names.delete(name);
+  }
+  contains(name: string): boolean {
+    return this.names.has(name);
+  }
+}
+
+class FakePrintDocument {
+  readonly created: string[] = [];
+  readonly body = Object.assign(new FakePrintElement('body', []), {
+    classList: new FakePrintClassList(),
+  });
+
+  createElement(tag: string): FakePrintElement {
+    return new FakePrintElement(tag, this.created);
+  }
+
+  getElementById(id: string): FakePrintElement | null {
+    return this.body.descendants().find((element) => element.id === id) ?? null;
+  }
+}
+
+describe('Wave 2 inventory UI helpers & safe A4 handover print DOM (Task 5)', () => {
+  test('maps log action labels, condition badges, stock deltas, and CSV filenames cleanly', () => {
+    expect(inventoryLogActionLabel('create')).toBe('Buat Baru');
+    expect(inventoryLogActionLabel('adjust_qty')).toBe('Ubah Stok');
+    expect(inventoryLogActionLabel('condition_change')).toBe('Ubah Kondisi');
+    expect(inventoryLogActionLabel('update')).toBe('Pembaruan');
+
+    expect(formatInventoryDeltaQty(3)).toBe('+3');
+    expect(formatInventoryDeltaQty(-2)).toBe('-2');
+    expect(formatInventoryDeltaQty(0)).toBe('0');
+
+    expect(inventoryConditionBadgeClass('good')).toContain('entry-badge-primary');
+    expect(inventoryConditionBadgeClass('needs_repair')).toContain('entry-badge-warning');
+    expect(inventoryConditionBadgeClass('damaged')).toContain('entry-badge-danger');
+    expect(inventoryConditionBadgeClass('disposed')).toContain('entry-badge-neutral');
+
+    expect(handoverCsvFileName('Masjid Al-Ikhlas Bekasi!', '2026-12-18')).toBe(
+      'serah-terima-inventaris-masjid-al-ikhlas-bekasi-2026-12-18.csv',
+    );
+  });
+
+  test('validates inventory forms and builds minimal create/patch payloads without null string fields', () => {
+    const invalidForm = {
+      ...emptyInventoryForm(),
+      code: ' ',
+      name: '',
+      quantity: '-1',
+      unit: '',
+      acquiredYear: '1899',
+    };
+    const invalid = validateInventoryForm(invalidForm);
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.fieldErrors.code).toBeTruthy();
+      expect(invalid.fieldErrors.name).toBeTruthy();
+      expect(invalid.fieldErrors.quantity).toBeTruthy();
+      expect(invalid.fieldErrors.unit).toBeTruthy();
+      expect(invalid.fieldErrors.acquiredYear).toBeTruthy();
+    }
+
+    const createValid = validateInventoryForm({
+      ...emptyInventoryForm(),
+      code: ' INV-001 ',
+      name: ' Mikrofon Wireless ',
+      quantity: '2',
+      unit: 'unit',
+      source: 'wakaf',
+      condition: 'good',
+    });
+    expect(createValid.ok).toBe(true);
+    if (!createValid.ok) return;
+    expect(buildCreateInventoryPayload(createValid.parsed)).toEqual({
+      code: 'INV-001',
+      name: 'Mikrofon Wireless',
+      quantity: 2,
+      unit: 'unit',
+      condition: 'good',
+      source: 'wakaf',
+    });
+
+    const original: InventoryItemDto = {
+      id: 'inv-1',
+      masjidId: 'm-1',
+      code: 'INV-001',
+      name: 'Mikrofon Wireless',
+      category: 'Audio',
+      quantity: 2,
+      unit: 'unit',
+      location: '',
+      condition: 'good',
+      acquiredYear: 2024,
+      source: 'wakaf',
+      notes: '',
+      updatedAt: '2026-12-18T00:00:00.000Z',
+    };
+
+    // Unchanged form yields empty patch
+    const unchanged = validateInventoryForm(inventoryFormFromItem(original));
+    expect(unchanged.ok).toBe(true);
+    if (!unchanged.ok) return;
+    expect(buildUpdateInventoryPayload(original, unchanged.parsed)).toEqual({});
+
+    // Clearing acquiredYear sends null, clearing optional category sends '', unchanged empty location/notes/logNote omitted
+    const edited = validateInventoryForm({
+      ...inventoryFormFromItem(original),
+      category: ' ',
+      quantity: '3',
+      condition: 'needs_repair',
+      acquiredYear: '',
+      logNote: 'Cek rutin mic',
+    });
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    const patch = buildUpdateInventoryPayload(original, edited.parsed);
+    expect(patch).toEqual({
+      category: '',
+      quantity: 3,
+      condition: 'needs_repair',
+      acquiredYear: null,
+      logNote: 'Cek rutin mic',
+    });
+    expect(patch.location).toBeUndefined();
+    expect(patch.notes).toBeUndefined();
+  });
+
+  test('mountPrintInventoryHandover renders safe A4 handover DOM with 10 columns, summary, 3 signatures, and zero innerHTML/inline style', () => {
+    const doc = new FakePrintDocument();
+    const items: InventoryItemDto[] = [
+      {
+        id: 'inv-1',
+        masjidId: 'm-1',
+        code: 'INV-001',
+        name: '<script>alert(1)</script> Sound System',
+        category: 'Elektronik',
+        quantity: 2,
+        unit: 'set',
+        location: 'Ruang Utama',
+        condition: 'good',
+        acquiredYear: 2024,
+        source: 'wakaf',
+        notes: 'Lengkap mic 2',
+        updatedAt: '2026-12-18T00:00:00.000Z',
+      },
+      {
+        id: 'inv-2',
+        masjidId: 'm-1',
+        code: 'INV-002',
+        name: 'Karpet Masjid',
+        category: '',
+        quantity: 0,
+        unit: 'gulung',
+        location: '',
+        condition: 'disposed',
+        acquiredYear: null,
+        source: 'beli',
+        notes: '',
+        updatedAt: '2026-12-18T00:00:00.000Z',
+      },
+    ];
+    const summary = summarizeInventory(items);
+
+    mountPrintInventoryHandover(
+      {
+        masjidName: 'Masjid Al-Ikhlas',
+        masjidCity: 'Bekasi',
+        items,
+        summary,
+        issuedAt: '2026-12-18T05:00:00.000Z',
+      },
+      doc as unknown as Document,
+    );
+
+    const root = doc.getElementById(PRINT_ROOT_ID);
+    expect(root).not.toBeNull();
+    expect(doc.body.classList.contains(PRINT_BODY_CLASS)).toBe(true);
+    expect(doc.created).not.toContain('script');
+
+    const text = root?.textContent ?? '';
+    expect(text).toContain('Daftar Serah Terima Inventaris Masjid');
+    expect(text).toContain('Masjid Al-Ikhlas - Bekasi');
+    expect(text).toContain('Total Jenis Aktif');
+    expect(text).toContain('Total Unit Aktif');
+    expect(text).toContain('Baik');
+    expect(text).toContain('Perlu Perbaikan');
+    expect(text).toContain('Rusak');
+    expect(text).toContain('Dihapuskan');
+    expect(text).toContain('<script>alert(1)</script> Sound System');
+    expect(text).toContain('2 set');
+    expect(text).toContain('Wakaf');
+    expect(text).toContain('Yang Menyerahkan');
+    expect(text).toContain('Yang Menerima');
+    expect(text).toContain('Mengetahui (Ketua DKM)');
+    expect(text).not.toContain('\u2014');
+
+    const headerCells = root
+      ?.descendants()
+      .filter((el) => el.tagName === 'th' && el.parent?.parent?.tagName === 'thead')
+      .map((el) => el.textContent);
+    expect(headerCells).toEqual([
+      'No',
+      'Kode',
+      'Nama Aset',
+      'Kategori',
+      'Jumlah & Satuan',
+      'Lokasi',
+      'Kondisi',
+      'Sumber',
+      'Tahun',
+      'Catatan',
+    ]);
+
+    // Also handles empty list cleanly
+    mountPrintInventoryHandover(
+      {
+        masjidName: 'Masjid Kosong',
+        masjidCity: '',
+        items: [],
+        summary: summarizeInventory([]),
+        issuedAt: '2026-12-18T05:00:00.000Z',
+      },
+      doc as unknown as Document,
+    );
+    const emptyText = doc.getElementById(PRINT_ROOT_ID)?.textContent ?? '';
+    expect(emptyText).toContain('Belum ada data aset inventaris');
+    expect(emptyText).toContain('Yang Menyerahkan');
   });
 });

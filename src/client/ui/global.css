@@ -1617,7 +1617,8 @@ input[type='file']::file-selector-button {
   .ledger-filters-grid,
   .quick-submit-actions,
   .report-dock-primary,
-  .report-dock-secondary {
+  .report-dock-secondary,
+  .inventory-export-actions {
     grid-template-columns: 1fr;
   }
 }
@@ -1842,6 +1843,106 @@ input[type='file']::file-selector-button {
   font-size: 14px;
   color: var(--text);
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Inventory Catalog & History Logs */
+
+.inventory-stat-card {
+  background: var(--background);
+}
+
+.inventory-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inventory-export-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.inventory-export-actions button {
+  width: 100%;
+  min-width: 0;
+}
+
+.inventory-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inventory-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.inventory-qty {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: right;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+
+.inventory-item-name {
+  overflow-wrap: anywhere;
+}
+
+.inventory-log-subtitle {
+  overflow-wrap: anywhere;
+}
+
+.inventory-log-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.inventory-log-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.inventory-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inventory-log-date {
+  font-size: 12px;
+  color: var(--muted-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-log-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.inventory-log-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
