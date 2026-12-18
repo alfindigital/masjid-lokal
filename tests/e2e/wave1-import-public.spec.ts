@@ -142,7 +142,7 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
 
   // 4. Upload compressed Logo & QRIS raster PNGs in PublicSettingsPage
   await page.getByRole('button', { name: 'Kembali' }).click();
-  await page.getByRole('button', { name: 'Atur' }).click();
+  await page.getByRole('button', { name: 'Atur', exact: true }).click();
   const logoPng = makeTestPngBuffer(96, 96, [20, 90, 69, 255]);
   const qrisPng = makeTestPngBuffer(128, 128, [28, 28, 26, 255]);
 
@@ -350,7 +350,7 @@ test('Wave 1 Targets, CSV Import, v0.1.0 Migration, JSON Export, Logo/QRIS, Publ
     // 9. Disable publicShowCash, verify public page hides cash & chart cleanly
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByRole('button', { name: 'Masjid', exact: true }).click();
-    await page.getByRole('button', { name: 'Atur' }).click();
+    await page.getByRole('button', { name: 'Atur', exact: true }).click();
     await page.getByLabel('Tampilkan ringkasan kas Jumat dan grafik kategori').uncheck();
     await page.getByRole('button', { name: 'Simpan Pengaturan' }).click();
     await expect(

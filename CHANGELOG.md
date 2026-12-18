@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-18 — Implementasi Gelombang 3 v2.0 (`2.0.0-alpha.1`): Zakat & Kurban, Layar TV 16:9 & Mode Gelap WCAG AA
+
+- **Skema D1 & Domain Murni (`migrations/0003_wave3.sql`, `src/domain/seasonal.ts`, `src/domain/prayer.ts`, `src/shared/`):**
+  - Menambahkan 9 tabel D1 Gelombang 3 (`zakat_periods`, `zakat_receipts`, `zakat_mustahiks`, `zakat_distributions`, `qurban_periods`, `qurban_animals`, `qurban_participants`, `qurban_distributions`, `tv_settings`) lengkap dengan indeks serta *constraint* `UNIQUE`, `CHECK`, dan `ON DELETE CASCADE` (total 27 tabel dan 25 indeks di `0001`–`0003`).
+  - Menambahkan modul domain murni Zakat & Kurban (rupiah integer & beras gram integer tanpa *floating-point*, 8 golongan asnaf, aturan kuota hewan sapi maks 7 bagian / kambing-domba 1 bagian, agregasi periode) serta kalkulator waktu sholat lokal standar Kemenag RI (Subuh -20°, Syafi'i Ashar, Isya -18°, ihtiyati 2 menit, koreksi per waktu sholat, dan preset kota Indonesia) tanpa API eksternal.
+  - Menambahkan izin RBAC Gelombang 3 (`seasonal:write` untuk `admin`/`treasurer`/`secretary`, `tv:write` untuk `admin`/`secretary`; `auditor` baca saja).
+- **Worker API, Privasi Nol PII & Ekspor Penuh (`src/worker/routes/seasonal.ts`, `src/worker/routes/tv.ts`, `src/worker/routes/public.ts`, `src/worker/routes/import-export.ts`):**
+  - Menyediakan CRUD Zakat (periode, penerimaan idempoten `commandId`, mustahik 8 asnaf, distribusi dengan gerbang konfirmasi `400 OVER_DISTRIBUTION_CONFIRM_REQUIRED`) dan Kurban (periode, hewan dengan sinkronisasi status atomik, peserta dengan batas kuota atomik `409 ANIMAL_FULL`, distribusi kantong daging) yang sepenuhnya terpisah dari kas operasional (`ledger_revision` tidak berubah).
+  - Menyediakan pengaturan Layar TV (`GET/PUT /api/masjids/:id/tv-settings`) dan endpoint publik `/api/public/:slug/tv` serta perluasan `/api/public/:slug/summary` dengan allowlist agregat musiman (`publicShowSeasonal`) yang 100% bebas identitas muzaki, mustahik, alamat/wilayah, peserta kurban, atas nama, kelompok penerima daging, maupun catatan internal.
+  - Memperluas ekspor JSON penuh masjid (`MasjidExportDto`) dengan seluruh data Zakat, Kurban, dan `tvSettings`.
+- **Antarmuka Pengurus, Layar TV 16:9 & Mode Gelap WCAG AA (`src/client/`):**
+  - Layar **Zakat & Kurban** (`SeasonalPage.tsx`, `ZakatSection.tsx`, `QurbanSection.tsx`), toggle `publicShowSeasonal` pada Pengaturan Publik (`PublicSettingsPage.tsx`), serta kartu agregat Zakat & Kurban pada `/m/:slug` (`PublicMasjidPage.tsx`).
+  - Layar **Pengaturan TV** (`TvSettingsPage.tsx` dengan preset kota Indonesia, koreksi menit, pratinjau jadwal sholat hari ini, durasi slide, dan tema TV) dan **Layar TV 16:9** `/tv/:slug` (`TvDisplayPage.tsx`) dengan jam digital lokal, hitung mundur waktu sholat berikutnya, rotasi slide, panel QRIS opsional, serta ketahanan sinyal putus berbasis snapshot `localStorage` (`read-cache.ts` + lencana `Menunggu sinyal`).
+  - Sistem **Mode Gelap WCAG AA** (`src/client/ui/tokens.css`, `src/client/ui/theme.ts`, tombol cepat header & pemilih `Terang`/`Gelap`/`Sistem` di `MasjidHubPage.tsx` yang persisten di `localStorage`) serta pembaruan kontras dua tema TV (`dark_emerald` & `high_contrast_light`).
+- **Verifikasi Otomatis (2026-12-18, pasca-perubahan final Gelombang 1–3):**
+  - `npm run typecheck`, `npm run lint`, `npm test` (44 file, 788 tes unit + integrasi Worker/D1, termasuk 111 tes kontras WCAG AA terang/gelap/TV), `npm run build` (Worker + Static Assets Cloudflare), dan `npm run test:e2e` (5 suite full-stack Windows Chrome melawan build nyata + Miniflare D1: 3 suite G1 + `wave2-schedules-inventory.spec.ts` + `wave3-seasonal-tv-darkmode.spec.ts`, 0 CSP violation, 0 PII leak, simulasi offline TV, 0 horizontal overflow pada 360px/1280px/683px, target sentuh >=44px). Penyesuaian locator `exact: true` pada tombol `Atur` di `wave1-import-public.spec.ts` & `wave2-schedules-inventory.spec.ts` agar tidak bertabrakan dengan tombol `Pengaturan TV`. Tetap dibatasi oleh `docs/ACCEPTANCE_MATRIX.md §3` (belum diuji di perangkat Android/Smart TV fisik, printer A4/Excel nyata, maupun produksi Cloudflare).
+
 ## 2026-12-18 — Implementasi Gelombang 2 v2.0 (`2.0.0-alpha.1`): Jadwal, Pengumuman Gabungan & Inventaris Aset
 
 - **Skema D1 & Domain Murni (`migrations/0002_wave2.sql`, `src/domain/schedule.ts`, `src/domain/inventory.ts`, `src/shared/`):**

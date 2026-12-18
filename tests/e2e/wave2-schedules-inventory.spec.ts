@@ -525,7 +525,7 @@ test('Wave 2 Schedules, Studies, Announcements, Combined Friday WA, Inventory Lo
     await pubPage.setViewportSize({ width: 1280, height: 720 });
 
     // Admin hides cash & targets while keeping schedules ON -> schedules-only mode without hidden-cash banner
-    await page.getByRole('button', { name: 'Atur' }).click();
+    await page.getByRole('button', { name: 'Atur', exact: true }).click();
     await page.getByLabel('Tampilkan ringkasan kas Jumat dan grafik kategori').uncheck();
     await page.getByLabel('Tampilkan progres target dana publik').uncheck();
     await page.getByRole('button', { name: 'Simpan Pengaturan' }).click();
