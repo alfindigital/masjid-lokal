@@ -5,15 +5,20 @@ import type { BackupEnvelope, Summary } from '../../src/domain/model';
 import { CSV_MAX_BYTES } from '../../src/domain/limits';
 import type {
   AccountDto,
+  AnnouncementDto,
   ApiResult,
   CategoryDto,
   EntryDto,
+  FridayScheduleDto,
   FundDto,
   ImportResultDto,
+  InventoryItemDto,
+  InventoryLogDto,
   InviteDto,
   MasjidDto,
   MasjidExportDto,
   MeDto,
+  RegularStudyDto,
   ReportResponseDto,
   TargetDto,
 } from '../../src/shared/contracts';
@@ -132,7 +137,7 @@ async function requestJson<T>(
   env: { DB: D1Database },
   path: string,
   cookie: string | null,
-  method: 'GET' | 'POST' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' = 'GET',
   payload?: unknown,
 ): Promise<{ res: Response; body: ApiResult<T>; rawText: string }> {
   const headers: Record<string, string> = {};
@@ -1158,6 +1163,88 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
     );
     expect(targetA.res.status).toBe(201);
 
+    // Seed Wave 2 Modul B & Modul C data on Masjid A
+    const fridayA = await requestJson<FridayScheduleDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/friday-schedules`,
+      secretaryA.cookie,
+      'PUT',
+      {
+        fridayDate: '2026-10-23',
+        khatib: 'Ust. Ahmad Ekspor A',
+        imam: 'Ust. Budi A',
+        notes: 'Catatan Internal Jumat A',
+      },
+    );
+    expect(fridayA.res.status).toBe(201);
+
+    const studyA = await requestJson<RegularStudyDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/studies`,
+      secretaryA.cookie,
+      'POST',
+      {
+        title: 'Kajian Tafsir A',
+        dayOfWeek: 6,
+        startTime: '06:00',
+        speaker: 'Ust. Karim A',
+        notes: 'Catatan Internal Kajian A',
+      },
+    );
+    expect(studyA.res.status).toBe(201);
+
+    const annA = await requestJson<AnnouncementDto>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/announcements`,
+      secretaryA.cookie,
+      'POST',
+      {
+        title: 'Rapat Pengurus A',
+        body: 'Agenda internal DKM A.',
+        startsAt: '2026-10-20',
+        endsAt: '2026-10-25',
+        showOnPublic: false,
+      },
+    );
+    expect(annA.res.status).toBe(201);
+
+    const invCreateA = await requestJson<{ item: InventoryItemDto; log: InventoryLogDto }>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/inventory`,
+      secretaryA.cookie,
+      'POST',
+      {
+        code: 'INV-A-001',
+        name: 'Karpet Masjid A',
+        category: 'Perlengkapan',
+        quantity: 6,
+        unit: 'gulung',
+        location: 'Ruang Utama',
+        source: 'wakaf',
+        acquiredYear: 2025,
+        logNote: 'Catat awal ekspor A',
+      },
+    );
+    expect(invCreateA.res.status).toBe(201);
+    if (!invCreateA.body.ok) throw new Error('invCreateA failed');
+
+    const invPatchA = await requestJson<{ item: InventoryItemDto; log: InventoryLogDto }>(
+      app,
+      env,
+      `/api/masjids/${masjidA.id}/inventory/${invCreateA.body.data.item.id}`,
+      adminA.cookie,
+      'PATCH',
+      {
+        quantity: 5,
+        logNote: 'Pindah 1 gulung ke serambi',
+      },
+    );
+    expect(invPatchA.res.status).toBe(200);
+
     // Seed secret data on Masjid B to prove zero cross-tenant leakage
     const ledgerB = await requestJson<LedgerSnapshotResponse>(
       app,
@@ -1190,6 +1277,60 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
     );
     expect(postB.res.status).toBe(201);
 
+    const fridayB = await requestJson<FridayScheduleDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/friday-schedules`,
+      adminB.cookie,
+      'PUT',
+      { fridayDate: '2026-10-23', khatib: 'RAHASIA-JUMAT-B' },
+    );
+    expect(fridayB.res.status).toBe(201);
+
+    const studyB = await requestJson<RegularStudyDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/studies`,
+      adminB.cookie,
+      'POST',
+      {
+        title: 'RAHASIA-KAJIAN-B',
+        dayOfWeek: 1,
+        startTime: '19:30',
+        speaker: 'Ust. B',
+      },
+    );
+    expect(studyB.res.status).toBe(201);
+
+    const annB = await requestJson<AnnouncementDto>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/announcements`,
+      adminB.cookie,
+      'POST',
+      {
+        title: 'RAHASIA-PENGUMUMAN-B',
+        body: 'Pengumuman B',
+        startsAt: '2026-10-20',
+      },
+    );
+    expect(annB.res.status).toBe(201);
+
+    const invB = await requestJson<{ item: InventoryItemDto; log: InventoryLogDto }>(
+      app,
+      env,
+      `/api/masjids/${masjidB.id}/inventory`,
+      adminB.cookie,
+      'POST',
+      {
+        code: 'INV-B-999',
+        name: 'RAHASIA-INVENTARIS-B',
+        quantity: 9,
+        logNote: 'Log Rahasia B',
+      },
+    );
+    expect(invB.res.status).toBe(201);
+
     // admin, treasurer, auditor receive full MasjidExportDto for Masjid A only
     for (const cookie of [adminA.cookie, treasurerA.cookie, auditorA.cookie]) {
       const exp = await requestJson<MasjidExportDto>(
@@ -1201,6 +1342,12 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
       expect(exp.res.status).toBe(200);
       expect(exp.rawText).not.toContain('RAHASIA-MASJID-B');
       expect(exp.rawText).not.toContain('PRIVATE-MASJID-B');
+      expect(exp.rawText).not.toContain('RAHASIA-JUMAT-B');
+      expect(exp.rawText).not.toContain('RAHASIA-KAJIAN-B');
+      expect(exp.rawText).not.toContain('RAHASIA-PENGUMUMAN-B');
+      expect(exp.rawText).not.toContain('INV-B-999');
+      expect(exp.rawText).not.toContain('RAHASIA-INVENTARIS-B');
+      expect(exp.rawText).not.toContain('Log Rahasia B');
       expect(exp.body.ok).toBe(true);
       if (exp.body.ok) {
         expect(exp.body.data.format).toBe('masjid-lokal-cloud');
@@ -1212,6 +1359,44 @@ describe('Worker Import (CSV Bank Presets + v0.1.0 JSON Migration) & Full Export
         expect(exp.body.data.targets).toHaveLength(1);
         expect(exp.body.data.targets[0]?.title).toBe('Target A');
         expect(exp.body.data.auditEvents.length).toBeGreaterThanOrEqual(3);
+        expect(exp.body.data.fridaySchedules).toHaveLength(1);
+        expect(exp.body.data.fridaySchedules[0]).toMatchObject({
+          masjidId: masjidA.id,
+          khatib: 'Ust. Ahmad Ekspor A',
+          notes: 'Catatan Internal Jumat A',
+        });
+        expect(exp.body.data.regularStudies).toHaveLength(1);
+        expect(exp.body.data.regularStudies[0]).toMatchObject({
+          masjidId: masjidA.id,
+          title: 'Kajian Tafsir A',
+          notes: 'Catatan Internal Kajian A',
+        });
+        expect(exp.body.data.announcements).toHaveLength(1);
+        expect(exp.body.data.announcements[0]).toMatchObject({
+          masjidId: masjidA.id,
+          title: 'Rapat Pengurus A',
+          showOnPublic: false,
+        });
+        expect(exp.body.data.inventoryItems).toHaveLength(1);
+        expect(exp.body.data.inventoryItems[0]).toMatchObject({
+          masjidId: masjidA.id,
+          code: 'INV-A-001',
+          quantity: 5,
+          source: 'wakaf',
+        });
+        expect(exp.body.data.inventoryLogs).toHaveLength(2);
+        expect(exp.body.data.inventoryLogs[0]).toMatchObject({
+          masjidId: masjidA.id,
+          actorName: 'Sekretaris Ekspor A',
+          action: 'create',
+          deltaQty: 6,
+        });
+        expect(exp.body.data.inventoryLogs[1]).toMatchObject({
+          masjidId: masjidA.id,
+          actorName: 'Ketua Ekspor A',
+          action: 'adjust_qty',
+          deltaQty: -1,
+        });
       }
     }
 

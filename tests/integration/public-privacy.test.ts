@@ -7,6 +7,8 @@ import type {
   CategoryDto,
   FridayScheduleDto,
   FundDto,
+  InventoryItemDto,
+  InventoryLogDto,
   InviteDto,
   MasjidDto,
   MeDto,
@@ -1297,6 +1299,92 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
       expect(hiddenRes.rawText).not.toContain('Ust. Ahmad');
       expect(hiddenRes.rawText).not.toContain('Kajian Subuh Ahad');
       expect(hiddenRes.rawText).not.toContain('Kerja Bakti Akhir Pekan');
+    },
+    15_000,
+  );
+
+  test(
+    'never leaks API-created inventory items, notes, or history logs to /api/public/:slug/summary even when all public toggles are enabled (Review Focus #3)',
+    async () => {
+      const ctx = await createTestDb();
+      dispose = ctx.dispose;
+      const app = createWorkerApp();
+      const env: WorkerEnv = { DB: ctx.db };
+
+      const admin = await registerUser(
+        app,
+        env,
+        {
+          name: 'Ketua Inventaris Publik',
+          email: 'ketua-inv-pub@masjid.test',
+          password: 'password-ketua-inv-pub',
+        },
+        '198.51.100.40',
+      );
+      const masjid = await createMasjid(app, env, admin.cookie, {
+        name: 'Masjid Al-Muhsinin',
+        slug: 'al-muhsinin-inv-pub',
+        startDate: '2026-10-01',
+      });
+
+      const createdInv = await requestJson<{ item: InventoryItemDto; log: InventoryLogDto }>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/inventory`,
+        admin.cookie,
+        'POST',
+        {
+          code: 'INV-RAHASIA-705',
+          name: 'Brankas Bendahara Rahasia',
+          category: 'Keamanan',
+          quantity: 3,
+          location: 'Ruang Takmir Dalam',
+          source: 'wakaf',
+          notes: 'CATATAN-INVENTARIS-RAHASIA-708',
+          logNote: 'LOG-INVENTARIS-RAHASIA-709',
+        },
+      );
+      expect(createdInv.res.status).toBe(201);
+      if (!createdInv.body.ok) throw new Error('createdInv failed');
+
+      const updatedInv = await requestJson<{ item: InventoryItemDto; log: InventoryLogDto }>(
+        app,
+        env,
+        `/api/masjids/${masjid.id}/inventory/${createdInv.body.data.item.id}`,
+        admin.cookie,
+        'PATCH',
+        {
+          quantity: 2,
+          condition: 'needs_repair',
+          logNote: 'LOG-PERBAIKAN-RAHASIA-710',
+        },
+      );
+      expect(updatedInv.res.status).toBe(200);
+
+      const { res, body, rawText } = await requestJson<PublicSummaryDto>(
+        app,
+        env,
+        '/api/public/al-muhsinin-inv-pub/summary',
+        null,
+      );
+      expect(res.status).toBe(200);
+      assertSecurityHeaders(res);
+      expect(body.ok).toBe(true);
+      if (!body.ok) throw new Error('public summary failed');
+
+      expect(Object.keys(body.data).sort()).toEqual(['cash', 'masjid', 'schedules', 'targets']);
+      for (const secret of [
+        'INV-RAHASIA-705',
+        'Brankas Bendahara Rahasia',
+        'Ruang Takmir Dalam',
+        'CATATAN-INVENTARIS-RAHASIA-708',
+        'LOG-INVENTARIS-RAHASIA-709',
+        'LOG-PERBAIKAN-RAHASIA-710',
+        'inventoryItems',
+        'inventoryLogs',
+      ]) {
+        expect(rawText).not.toContain(secret);
+      }
     },
     15_000,
   );

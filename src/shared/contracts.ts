@@ -249,11 +249,11 @@ export interface MasjidExportDto {
   entries: EntryDto[];
   targets: Omit<TargetDto, 'progress'>[];
   auditEvents: AuditEventDto[];
-  fridaySchedules?: FridayScheduleDto[];
-  regularStudies?: RegularStudyDto[];
-  announcements?: AnnouncementDto[];
-  inventoryItems?: InventoryItemDto[];
-  inventoryLogs?: InventoryLogDto[];
+  fridaySchedules: FridayScheduleDto[];
+  regularStudies: RegularStudyDto[];
+  announcements: AnnouncementDto[];
+  inventoryItems: InventoryItemDto[];
+  inventoryLogs: InventoryLogDto[];
 }
 
 // Wave 2: Schedules, Regular Studies & Announcements (FR-11)

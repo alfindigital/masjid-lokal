@@ -23,8 +23,11 @@ import type {
 import { isLocalDate, isUtcTimestamp, isUuidV4, textLength } from '../../domain/primitives';
 import { collectDatasetIssues, validateDataset } from '../../domain/validate';
 import type {
+  AnnouncementDto,
+  FridayScheduleDto,
   ImportResultDto,
   MasjidExportDto,
+  RegularStudyDto,
   TargetDto,
   TargetStatus,
 } from '../../shared/contracts';
@@ -32,6 +35,14 @@ import { newId } from '../auth/crypto';
 import { requireMasjidRole, requireUser, type WorkerAppEnv } from '../auth/middleware';
 import { loadMasjidDataset, type MasjidDatasetEnvelope } from '../db/ledger-repo';
 import { errorJson, isUniqueConstraintError, okJson } from '../lib/response';
+import {
+  INVENTORY_ITEM_COLUMNS,
+  INVENTORY_LOG_COLUMNS,
+  toInventoryItemDto,
+  toInventoryLogDto,
+  type InventoryItemRow,
+  type InventoryLogRow,
+} from './inventory';
 
 type CsvDelimiter = ';' | ',';
 type MasterKind = 'funds' | 'accounts' | 'categories';
@@ -100,6 +111,46 @@ interface TargetRow {
   end_date: LocalDate | null;
   is_public: number;
   status: TargetStatus;
+  created_at: string;
+}
+
+interface FridayScheduleExportRow {
+  id: string;
+  masjid_id: string;
+  friday_date: LocalDate;
+  khatib: string;
+  imam: string;
+  muazin: string;
+  bilal: string;
+  topic: string;
+  notes: string;
+  updated_by_user_id: string;
+  updated_at: string;
+}
+
+interface RegularStudyExportRow {
+  id: string;
+  masjid_id: string;
+  title: string;
+  day_of_week: number;
+  start_time: string;
+  speaker: string;
+  location: string;
+  is_active: number;
+  notes: string;
+  updated_at: string;
+}
+
+interface AnnouncementExportRow {
+  id: string;
+  masjid_id: string;
+  title: string;
+  body: string;
+  starts_at: LocalDate;
+  ends_at: LocalDate | null;
+  show_on_public: number;
+  show_on_tv: number;
+  created_by_user_id: string;
   created_at: string;
 }
 
@@ -2437,17 +2488,58 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
       }
 
-      const targetRows = await c.env.DB.prepare(
-        `SELECT id, masjid_id, title, description, fund_id, category_id,
-                target_amount, start_date, end_date, is_public, status, created_at
-         FROM fund_targets
-         WHERE masjid_id = ?
-         ORDER BY created_at ASC, rowid ASC`,
-      )
-        .bind(masjidId)
-        .all<TargetRow>();
+      const exportResults = await c.env.DB.batch([
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, title, description, fund_id, category_id,
+                  target_amount, start_date, end_date, is_public, status, created_at
+           FROM fund_targets
+           WHERE masjid_id = ?
+           ORDER BY created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, friday_date, khatib, imam, muazin, bilal,
+                  topic, notes, updated_by_user_id, updated_at
+           FROM friday_schedules
+           WHERE masjid_id = ?
+           ORDER BY friday_date ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, title, day_of_week, start_time, speaker,
+                  location, is_active, notes, updated_at
+           FROM regular_studies
+           WHERE masjid_id = ?
+           ORDER BY day_of_week ASC, start_time ASC, title ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT id, masjid_id, title, body, starts_at, ends_at,
+                  show_on_public, show_on_tv, created_by_user_id, created_at
+           FROM announcements
+           WHERE masjid_id = ?
+           ORDER BY starts_at ASC, created_at ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT ${INVENTORY_ITEM_COLUMNS}
+           FROM inventory_items
+           WHERE masjid_id = ?
+           ORDER BY code ASC, rowid ASC`,
+        ).bind(masjidId),
+        c.env.DB.prepare(
+          `SELECT ${INVENTORY_LOG_COLUMNS}
+           FROM inventory_logs l
+           JOIN users u ON u.id = l.actor_user_id
+           WHERE l.masjid_id = ?
+           ORDER BY l.created_at ASC, l.rowid ASC`,
+        ).bind(masjidId),
+      ]);
 
-      const targets: Omit<TargetDto, 'progress'>[] = targetRows.results.map((row) => ({
+      const targetRows = (exportResults[0]?.results ?? []) as TargetRow[];
+      const fridayRows = (exportResults[1]?.results ?? []) as FridayScheduleExportRow[];
+      const studyRows = (exportResults[2]?.results ?? []) as RegularStudyExportRow[];
+      const announcementRows = (exportResults[3]?.results ?? []) as AnnouncementExportRow[];
+      const inventoryItemRows = (exportResults[4]?.results ?? []) as InventoryItemRow[];
+      const inventoryLogRows = (exportResults[5]?.results ?? []) as InventoryLogRow[];
+
+      const targets: Omit<TargetDto, 'progress'>[] = targetRows.map((row) => ({
         id: row.id,
         masjidId: row.masjid_id,
         title: row.title,
@@ -2462,6 +2554,46 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         createdAt: row.created_at,
       }));
 
+      const fridaySchedules: FridayScheduleDto[] = fridayRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        fridayDate: row.friday_date,
+        khatib: row.khatib,
+        imam: row.imam,
+        muazin: row.muazin,
+        bilal: row.bilal,
+        topic: row.topic,
+        notes: row.notes,
+        updatedByUserId: row.updated_by_user_id,
+        updatedAt: row.updated_at,
+      }));
+
+      const regularStudies: RegularStudyDto[] = studyRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        title: row.title,
+        dayOfWeek: row.day_of_week,
+        startTime: row.start_time,
+        speaker: row.speaker,
+        location: row.location,
+        isActive: row.is_active === 1,
+        notes: row.notes,
+        updatedAt: row.updated_at,
+      }));
+
+      const announcements: AnnouncementDto[] = announcementRows.map((row) => ({
+        id: row.id,
+        masjidId: row.masjid_id,
+        title: row.title,
+        body: row.body,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        showOnPublic: row.show_on_public === 1,
+        showOnTv: row.show_on_tv === 1,
+        createdByUserId: row.created_by_user_id,
+        createdAt: row.created_at,
+      }));
+
       const payload: MasjidExportDto = {
         format: 'masjid-lokal-cloud',
         schemaVersion: 2,
@@ -2473,6 +2605,11 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         entries: envelope.entries,
         targets,
         auditEvents: envelope.auditEvents,
+        fridaySchedules,
+        regularStudies,
+        announcements,
+        inventoryItems: inventoryItemRows.map(toInventoryItemDto),
+        inventoryLogs: inventoryLogRows.map(toInventoryLogDto),
       };
 
       return okJson(c, payload, 200);
