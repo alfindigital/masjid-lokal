@@ -11,6 +11,7 @@ import { createInviteRoutes, createMasjidRoutes } from './routes/masjids';
 import { createPublicRoutes } from './routes/public';
 import { createReportRoutes } from './routes/reports';
 import { createScheduleRoutes } from './routes/schedules';
+import { createSeasonalRoutes } from './routes/seasonal';
 import { createTargetRoutes } from './routes/targets';
 
 export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
@@ -42,6 +43,7 @@ export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: Worker
   app.route('/api/masjids', createTargetRoutes());
   app.route('/api/masjids', createScheduleRoutes());
   app.route('/api/masjids', createInventoryRoutes());
+  app.route('/api/masjids', createSeasonalRoutes());
   app.route('/api/masjids', createImportExportRoutes());
   app.route('/api/invites', createInviteRoutes());
   app.route('/api/public', createPublicRoutes());
