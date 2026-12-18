@@ -12,7 +12,10 @@ import { apiClient, type LedgerResponseDto } from './api/client';
 import {
   clearMasjidReadCache,
   getLastMasjidId,
+  readThemePreference,
   setLastMasjidId,
+  writeThemePreference,
+  type ThemePreference,
 } from './api/read-cache';
 import { AcceptInvitePage } from './features/auth/AcceptInvitePage';
 import { AuthPage } from './features/auth/AuthPage';
@@ -30,8 +33,15 @@ import {
   BuildingIcon,
   FileTextIcon,
   HomeIcon,
+  MoonIcon,
   PlusCircleIcon,
+  SunIcon,
 } from './ui/icons';
+import {
+  applyThemePreference,
+  readSystemPrefersDark,
+  resolveThemePreference,
+} from './ui/theme';
 
 import { parseAppLocation, type AppLocation, type AppTab } from './routing';
 import {
@@ -79,7 +89,31 @@ export function App() {
     masjidId: string;
     items: FridayScheduleDto[];
   } | null>(null);
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
+    readThemePreference(),
+  );
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
+    readSystemPrefersDark(),
+  );
+  const resolvedTheme = resolveThemePreference(themePreference, systemPrefersDark);
   const activeMasjidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return applyThemePreference(themePreference, (nextResolved) => {
+      setSystemPrefersDark(nextResolved === 'dark');
+    });
+  }, [themePreference]);
+
+  const handleThemePreferenceChange = useCallback((next: ThemePreference) => {
+    setThemePreference(next);
+    writeThemePreference(next);
+  }, []);
+
+  const handleQuickThemeToggle = useCallback(() => {
+    const next: ThemePreference = resolvedTheme === 'dark' ? 'light' : 'dark';
+    setThemePreference(next);
+    writeThemePreference(next);
+  }, [resolvedTheme]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -100,7 +134,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (locationState.kind === 'public' || authState !== 'idle') {
+    if (locationState.kind === 'public' || locationState.kind === 'tv' || authState !== 'idle') {
       return undefined;
     }
     let active = true;
@@ -365,6 +399,25 @@ export function App() {
     return <PublicMasjidPage slug={locationState.slug} />;
   }
 
+  if (locationState.kind === 'tv') {
+    return (
+      <main className="shell" aria-label="Layar TV Masjid">
+        <header className="shell-head">
+          <BrandMark />
+          <h1>Layar TV Masjid</h1>
+          <p className="shell-subtitle">
+            Tampilan layar informasi masjid ({locationState.slug}) sedang disiapkan.
+          </p>
+        </header>
+        <section className="panel">
+          <p className="muted">
+            Tampilan layar TV 16:9 akan tersedia penuh pada tahap berikutnya.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   if (locationState.kind === 'invite') {
     return (
       <AcceptInvitePage
@@ -501,6 +554,15 @@ export function App() {
           </div>
           <div className="header-user-actions">
             <span className="role-pill">{formatRoleLabel(activeMembership.role)}</span>
+            <button
+              type="button"
+              className="button-secondary button-compact theme-toggle-btn"
+              aria-pressed={resolvedTheme === 'dark'}
+              onClick={handleQuickThemeToggle}
+            >
+              {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              <span>Mode Gelap</span>
+            </button>
             <button
               type="button"
               className="button-secondary button-compact"
@@ -663,6 +725,8 @@ export function App() {
             ledger={ledger}
             targets={activeTargets}
             upcomingFriday={upcomingFriday}
+            themePreference={themePreference}
+            onThemePreferenceChange={handleThemePreferenceChange}
             onSchedulesChanged={() => {
               setSchedulesReloadCount((c) => c + 1);
             }}

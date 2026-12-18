@@ -26,11 +26,31 @@ import type {
   MemberDto,
   MembershipStatus,
   PublicSummaryDto,
+  PublicTvDto,
+  QurbanAnimalDto,
+  QurbanAnimalStatus,
+  QurbanDistributionDto,
+  QurbanParticipantDto,
+  QurbanPaymentStatus,
+  QurbanPeriodDto,
+  QurbanSpecies,
+  QurbanSummaryDto,
   RegularStudyDto,
   ReportMode,
   ReportResponseDto,
+  SeasonalPeriodStatus,
   TargetDto,
   TargetStatus,
+  TvSettingsDto,
+  TvTheme,
+  ZakatAsnaf,
+  ZakatDistributionDto,
+  ZakatDistributionStatus,
+  ZakatKind,
+  ZakatMustahikDto,
+  ZakatPeriodDto,
+  ZakatReceiptDto,
+  ZakatSummaryDto,
 } from '../../shared/contracts';
 import type { Role } from '../../shared/rbac';
 
@@ -445,6 +465,164 @@ export interface InventoryMutationResultDto {
   log: InventoryLogDto;
 }
 
+// Wave 3: Zakat, Kurban & TV Settings DTOs / Requests
+
+export type ZakatPeriodWithSummaryDto = ZakatPeriodDto & {
+  summary: ZakatSummaryDto;
+};
+
+export interface CreateZakatPeriodRequest {
+  title: string;
+  year: number;
+  fitrahMoneyPerPerson: number;
+  fitrahRiceGramsPerPerson?: number;
+}
+
+export interface UpdateZakatPeriodRequest {
+  title?: string;
+  year?: number;
+  fitrahMoneyPerPerson?: number;
+  fitrahRiceGramsPerPerson?: number;
+  status?: SeasonalPeriodStatus;
+}
+
+export interface SeasonalPeriodQuery {
+  periodId?: Id;
+}
+
+export interface ZakatReceiptsResponseDto {
+  receipts: ZakatReceiptDto[];
+  summary: ZakatSummaryDto;
+}
+
+export interface CreateZakatReceiptRequest {
+  periodId: Id;
+  commandId: Id;
+  date: LocalDate;
+  kind: ZakatKind;
+  muzakiName: string;
+  soulCount?: number;
+  moneyAmount?: number;
+  riceGrams?: number;
+  note?: string;
+}
+
+export interface ZakatMustahiksQuery {
+  periodId?: Id;
+  asnaf?: ZakatAsnaf;
+}
+
+export interface CreateZakatMustahikRequest {
+  periodId: Id;
+  name: string;
+  asnaf: ZakatAsnaf;
+  area?: string;
+  priorityNote?: string;
+}
+
+export interface UpdateZakatMustahikRequest {
+  name?: string;
+  asnaf?: ZakatAsnaf;
+  area?: string;
+  priorityNote?: string;
+}
+
+export interface CreateZakatDistributionRequest {
+  periodId: Id;
+  mustahikId: Id;
+  date: LocalDate;
+  moneyAmount?: number;
+  riceGrams?: number;
+  status?: ZakatDistributionStatus;
+  confirmOverDistribution?: boolean;
+}
+
+export interface UpdateZakatDistributionRequest {
+  date?: LocalDate;
+  moneyAmount?: number;
+  riceGrams?: number;
+  status?: ZakatDistributionStatus;
+  confirmOverDistribution?: boolean;
+}
+
+export type QurbanPeriodWithSummaryDto = QurbanPeriodDto & {
+  summary: QurbanSummaryDto;
+};
+
+export type QurbanAnimalWithParticipantsDto = QurbanAnimalDto & {
+  participantCount: number;
+  participants: QurbanParticipantDto[];
+};
+
+export interface CreateQurbanPeriodRequest {
+  title: string;
+  year: number;
+}
+
+export interface UpdateQurbanPeriodRequest {
+  title?: string;
+  year?: number;
+  status?: SeasonalPeriodStatus;
+}
+
+export interface CreateQurbanAnimalRequest {
+  periodId: Id;
+  code: string;
+  species: QurbanSpecies;
+  maxShares?: number;
+  pricePerShare?: number;
+  notes?: string;
+}
+
+export interface UpdateQurbanAnimalRequest {
+  code?: string;
+  maxShares?: number;
+  pricePerShare?: number;
+  status?: QurbanAnimalStatus;
+  notes?: string;
+}
+
+export interface CreateQurbanParticipantRequest {
+  animalId: Id;
+  participantName: string;
+  onBehalfOf?: string;
+  paidAmount?: number;
+  paymentStatus?: QurbanPaymentStatus;
+}
+
+export interface UpdateQurbanParticipantRequest {
+  participantName?: string;
+  onBehalfOf?: string;
+  paidAmount?: number;
+  paymentStatus?: QurbanPaymentStatus;
+}
+
+export interface CreateQurbanDistributionRequest {
+  periodId: Id;
+  recipientGroup: string;
+  packetCount: number;
+  distributedAt?: string;
+  note?: string;
+}
+
+export interface TvSettingsInput {
+  latitude: number;
+  longitude: number;
+  calcMethod: 'kemenag';
+  offsetSubuh: number;
+  offsetDzuhur: number;
+  offsetAshar: number;
+  offsetMaghrib: number;
+  offsetIsya: number;
+  slideSeconds: number;
+  showCash: boolean;
+  showSchedules: boolean;
+  showTargets: boolean;
+  showAnnouncements: boolean;
+  showQris: boolean;
+  theme: TvTheme;
+}
+
 const KNOWN_ERROR_CODES = new Set<string>([
   'VALIDATION_ERROR',
   'STALE_REVISION',
@@ -476,6 +654,9 @@ const KNOWN_ERROR_CODES = new Set<string>([
   'PAYLOAD_TOO_LARGE',
   'MASJID_NOT_EMPTY',
   'INVALID_IMAGE',
+  'ANIMAL_FULL',
+  'OVER_DISTRIBUTION_CONFIRM_REQUIRED',
+  'PERIOD_CLOSED',
   'NETWORK_ERROR',
   'INTERNAL_ERROR',
 ]);
@@ -878,9 +1059,163 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => globalThi
         `/api/masjids/${encodeSegment(masjidId)}/inventory/${encodeSegment(itemId)}/logs`,
       ),
 
+    // Wave 3: Seasonal Zakat & Kurban (Modul D)
+    listZakatPeriods: (masjidId: Id) =>
+      request<ZakatPeriodWithSummaryDto[]>(`/api/masjids/${encodeSegment(masjidId)}/zakat/periods`),
+    createZakatPeriod: (masjidId: Id, input: CreateZakatPeriodRequest) =>
+      request<ZakatPeriodWithSummaryDto>(`/api/masjids/${encodeSegment(masjidId)}/zakat/periods`, {
+        method: 'POST',
+        body: input,
+      }),
+    updateZakatPeriod: (masjidId: Id, periodId: Id, patch: UpdateZakatPeriodRequest) =>
+      request<ZakatPeriodWithSummaryDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/periods/${encodeSegment(periodId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+    listZakatReceipts: (masjidId: Id, filters?: SeasonalPeriodQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              periodId: filters.periodId,
+            });
+      return request<ZakatReceiptsResponseDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/receipts${qs}`,
+      );
+    },
+    createZakatReceipt: (masjidId: Id, input: CreateZakatReceiptRequest) =>
+      request<ZakatReceiptDto>(`/api/masjids/${encodeSegment(masjidId)}/zakat/receipts`, {
+        method: 'POST',
+        body: input,
+      }),
+    listZakatMustahiks: (masjidId: Id, filters?: ZakatMustahiksQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              periodId: filters.periodId,
+              asnaf: filters.asnaf,
+            });
+      return request<ZakatMustahikDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/mustahiks${qs}`,
+      );
+    },
+    createZakatMustahik: (masjidId: Id, input: CreateZakatMustahikRequest) =>
+      request<ZakatMustahikDto>(`/api/masjids/${encodeSegment(masjidId)}/zakat/mustahiks`, {
+        method: 'POST',
+        body: input,
+      }),
+    updateZakatMustahik: (masjidId: Id, mustahikId: Id, patch: UpdateZakatMustahikRequest) =>
+      request<ZakatMustahikDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/mustahiks/${encodeSegment(mustahikId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+    listZakatDistributions: (masjidId: Id, filters?: SeasonalPeriodQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              periodId: filters.periodId,
+            });
+      return request<ZakatDistributionDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/distributions${qs}`,
+      );
+    },
+    createZakatDistribution: (masjidId: Id, input: CreateZakatDistributionRequest) =>
+      request<ZakatDistributionDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/distributions`,
+        { method: 'POST', body: input },
+      ),
+    updateZakatDistribution: (
+      masjidId: Id,
+      distributionId: Id,
+      patch: UpdateZakatDistributionRequest,
+    ) =>
+      request<ZakatDistributionDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/zakat/distributions/${encodeSegment(distributionId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+
+    listQurbanPeriods: (masjidId: Id) =>
+      request<QurbanPeriodWithSummaryDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/periods`,
+      ),
+    createQurbanPeriod: (masjidId: Id, input: CreateQurbanPeriodRequest) =>
+      request<QurbanPeriodWithSummaryDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/periods`,
+        { method: 'POST', body: input },
+      ),
+    updateQurbanPeriod: (masjidId: Id, periodId: Id, patch: UpdateQurbanPeriodRequest) =>
+      request<QurbanPeriodWithSummaryDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/periods/${encodeSegment(periodId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+    listQurbanAnimals: (masjidId: Id, filters?: SeasonalPeriodQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              periodId: filters.periodId,
+            });
+      return request<QurbanAnimalWithParticipantsDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/animals${qs}`,
+      );
+    },
+    createQurbanAnimal: (masjidId: Id, input: CreateQurbanAnimalRequest) =>
+      request<QurbanAnimalWithParticipantsDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/animals`,
+        { method: 'POST', body: input },
+      ),
+    updateQurbanAnimal: (masjidId: Id, animalId: Id, patch: UpdateQurbanAnimalRequest) =>
+      request<QurbanAnimalWithParticipantsDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/animals/${encodeSegment(animalId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+    createQurbanParticipant: (masjidId: Id, input: CreateQurbanParticipantRequest) =>
+      request<QurbanParticipantDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/participants`,
+        { method: 'POST', body: input },
+      ),
+    updateQurbanParticipant: (
+      masjidId: Id,
+      participantId: Id,
+      patch: UpdateQurbanParticipantRequest,
+    ) =>
+      request<QurbanParticipantDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/participants/${encodeSegment(participantId)}`,
+        { method: 'PATCH', body: patch },
+      ),
+    listQurbanDistributions: (masjidId: Id, filters?: SeasonalPeriodQuery) => {
+      const qs =
+        filters === undefined
+          ? ''
+          : buildQuery({
+              periodId: filters.periodId,
+            });
+      return request<QurbanDistributionDto[]>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/distributions${qs}`,
+      );
+    },
+    createQurbanDistribution: (masjidId: Id, input: CreateQurbanDistributionRequest) =>
+      request<QurbanDistributionDto>(
+        `/api/masjids/${encodeSegment(masjidId)}/qurban/distributions`,
+        { method: 'POST', body: input },
+      ),
+
+    // Wave 3: TV Settings (Modul E)
+    getTvSettings: (masjidId: Id) =>
+      request<TvSettingsDto>(`/api/masjids/${encodeSegment(masjidId)}/tv-settings`),
+    updateTvSettings: (masjidId: Id, input: TvSettingsInput) =>
+      request<TvSettingsDto>(`/api/masjids/${encodeSegment(masjidId)}/tv-settings`, {
+        method: 'PUT',
+        body: input,
+      }),
+
     // Public Allowlist
     getPublicSummary: (slug: string) =>
       request<PublicSummaryDto>(`/api/public/${encodeSegment(slug)}/summary`),
+    getPublicTv: (slug: string) =>
+      request<PublicTvDto>(`/api/public/${encodeSegment(slug)}/tv`),
   };
 }
 

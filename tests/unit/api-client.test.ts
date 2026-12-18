@@ -1,15 +1,22 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createApiClient, type LedgerResponseDto } from '../../src/client/api/client';
+import { createApiClient, type LedgerResponseDto, type TvSettingsInput } from '../../src/client/api/client';
 import {
   clearMasjidReadCache,
   getLastMasjidId,
   readReadCache,
+  readThemePreference,
+  readTvSnapshot,
   setLastMasjidId,
   writeReadCache,
+  writeThemePreference,
+  writeTvSnapshot,
+  type ThemePreference,
 } from '../../src/client/api/read-cache';
 import { parseAppLocation } from '../../src/client/routing';
+import { applyThemePreference, resolveThemePreference } from '../../src/client/ui/theme';
+import type { PublicTvDto } from '../../src/shared/contracts';
 import {
   buildCombinedFridayWaText,
   nextUpcomingFriday,
@@ -362,6 +369,235 @@ describe('typed apiClient', () => {
       expect(netRes.error.message).not.toContain('—');
     }
   });
+
+  test('builds accurate Wave 3 Zakat, Kurban, TV Settings, Public TV, and publicShowSeasonal URLs, methods, payloads, and error codes', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ ok: true, data: {} })));
+    const client = createApiClient(fetchMock);
+
+    await client.updateMasjid('m3', { publicShowSeasonal: true });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/masjids/m3');
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('PATCH');
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)).toEqual({
+      publicShowSeasonal: true,
+    });
+
+    await client.listZakatPeriods('m/3');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/masjids/m%2F3/zakat/periods');
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('GET');
+
+    await client.createZakatPeriod('m3', {
+      title: 'Ramadhan 1448H',
+      year: 2027,
+      fitrahMoneyPerPerson: 45_000,
+      fitrahRiceGramsPerPerson: 2800,
+    });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/masjids/m3/zakat/periods');
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('POST');
+
+    await client.updateZakatPeriod('m3', 'zp/1', { status: 'closed' });
+    expect(fetchMock.mock.calls[3]?.[0]).toBe('/api/masjids/m3/zakat/periods/zp%2F1');
+    expect(fetchMock.mock.calls[3]?.[1]?.method).toBe('PATCH');
+
+    await client.listZakatReceipts('m3', { periodId: 'zp1' });
+    expect(fetchMock.mock.calls[4]?.[0]).toBe('/api/masjids/m3/zakat/receipts?periodId=zp1');
+
+    await client.createZakatReceipt('m3', {
+      periodId: 'zp1',
+      commandId: '11111111-1111-4111-8111-111111111111',
+      date: '2027-03-20',
+      kind: 'fitrah',
+      muzakiName: 'Ahmad',
+      soulCount: 4,
+      moneyAmount: 180_000,
+      riceGrams: 0,
+      note: 'Fitrah keluarga',
+    });
+    expect(fetchMock.mock.calls[5]?.[0]).toBe('/api/masjids/m3/zakat/receipts');
+    expect(fetchMock.mock.calls[5]?.[1]?.method).toBe('POST');
+
+    await client.listZakatMustahiks('m3', { periodId: 'zp1', asnaf: 'fakir' });
+    expect(fetchMock.mock.calls[6]?.[0]).toBe(
+      '/api/masjids/m3/zakat/mustahiks?periodId=zp1&asnaf=fakir',
+    );
+
+    await client.createZakatMustahik('m3', {
+      periodId: 'zp1',
+      name: 'Ibu Aminah',
+      asnaf: 'miskin',
+      area: 'RT 03',
+      priorityNote: 'Lansia',
+    });
+    expect(fetchMock.mock.calls[7]?.[0]).toBe('/api/masjids/m3/zakat/mustahiks');
+    expect(fetchMock.mock.calls[7]?.[1]?.method).toBe('POST');
+
+    await client.updateZakatMustahik('m3', 'zm/1', { asnaf: 'gharimin', area: 'RT 04' });
+    expect(fetchMock.mock.calls[8]?.[0]).toBe('/api/masjids/m3/zakat/mustahiks/zm%2F1');
+    expect(fetchMock.mock.calls[8]?.[1]?.method).toBe('PATCH');
+
+    await client.listZakatDistributions('m3', { periodId: 'zp1' });
+    expect(fetchMock.mock.calls[9]?.[0]).toBe(
+      '/api/masjids/m3/zakat/distributions?periodId=zp1',
+    );
+
+    await client.createZakatDistribution('m3', {
+      periodId: 'zp1',
+      mustahikId: 'zm1',
+      date: '2027-03-21',
+      moneyAmount: 100_000,
+      riceGrams: 2800,
+      status: 'planned',
+    });
+    expect(fetchMock.mock.calls[10]?.[0]).toBe('/api/masjids/m3/zakat/distributions');
+    expect(fetchMock.mock.calls[10]?.[1]?.method).toBe('POST');
+
+    await client.updateZakatDistribution('m3', 'zd/1', {
+      status: 'distributed',
+      confirmOverDistribution: true,
+    });
+    expect(fetchMock.mock.calls[11]?.[0]).toBe('/api/masjids/m3/zakat/distributions/zd%2F1');
+    expect(fetchMock.mock.calls[11]?.[1]?.method).toBe('PATCH');
+
+    await client.listQurbanPeriods('m3');
+    expect(fetchMock.mock.calls[12]?.[0]).toBe('/api/masjids/m3/qurban/periods');
+
+    await client.createQurbanPeriod('m3', { title: 'Idul Adha 1448H', year: 2027 });
+    expect(fetchMock.mock.calls[13]?.[0]).toBe('/api/masjids/m3/qurban/periods');
+    expect(fetchMock.mock.calls[13]?.[1]?.method).toBe('POST');
+
+    await client.updateQurbanPeriod('m3', 'qp/1', { status: 'closed' });
+    expect(fetchMock.mock.calls[14]?.[0]).toBe('/api/masjids/m3/qurban/periods/qp%2F1');
+    expect(fetchMock.mock.calls[14]?.[1]?.method).toBe('PATCH');
+
+    await client.listQurbanAnimals('m3', { periodId: 'qp1' });
+    expect(fetchMock.mock.calls[15]?.[0]).toBe('/api/masjids/m3/qurban/animals?periodId=qp1');
+
+    await client.createQurbanAnimal('m3', {
+      periodId: 'qp1',
+      code: 'SAPI-01',
+      species: 'cow',
+      maxShares: 7,
+      pricePerShare: 3_000_000,
+    });
+    expect(fetchMock.mock.calls[16]?.[0]).toBe('/api/masjids/m3/qurban/animals');
+    expect(fetchMock.mock.calls[16]?.[1]?.method).toBe('POST');
+
+    await client.updateQurbanAnimal('m3', 'qa/1', { status: 'slaughtered' });
+    expect(fetchMock.mock.calls[17]?.[0]).toBe('/api/masjids/m3/qurban/animals/qa%2F1');
+    expect(fetchMock.mock.calls[17]?.[1]?.method).toBe('PATCH');
+
+    await client.createQurbanParticipant('m3', {
+      animalId: 'qa1',
+      participantName: 'Bapak Budi',
+      onBehalfOf: 'Keluarga Budi',
+      paidAmount: 3_000_000,
+      paymentStatus: 'paid',
+    });
+    expect(fetchMock.mock.calls[18]?.[0]).toBe('/api/masjids/m3/qurban/participants');
+    expect(fetchMock.mock.calls[18]?.[1]?.method).toBe('POST');
+
+    await client.updateQurbanParticipant('m3', 'qpar/1', { paymentStatus: 'partial' });
+    expect(fetchMock.mock.calls[19]?.[0]).toBe('/api/masjids/m3/qurban/participants/qpar%2F1');
+    expect(fetchMock.mock.calls[19]?.[1]?.method).toBe('PATCH');
+
+    await client.listQurbanDistributions('m3', { periodId: 'qp1' });
+    expect(fetchMock.mock.calls[20]?.[0]).toBe(
+      '/api/masjids/m3/qurban/distributions?periodId=qp1',
+    );
+
+    await client.createQurbanDistribution('m3', {
+      periodId: 'qp1',
+      recipientGroup: 'Warga RT 02',
+      packetCount: 40,
+      distributedAt: '2027-05-18',
+      note: 'Siang hari',
+    });
+    expect(fetchMock.mock.calls[21]?.[0]).toBe('/api/masjids/m3/qurban/distributions');
+    expect(fetchMock.mock.calls[21]?.[1]?.method).toBe('POST');
+
+    await client.getTvSettings('m/3');
+    expect(fetchMock.mock.calls[22]?.[0]).toBe('/api/masjids/m%2F3/tv-settings');
+    expect(fetchMock.mock.calls[22]?.[1]?.method).toBe('GET');
+
+    const tvInput: TvSettingsInput = {
+      latitude: -6.2088,
+      longitude: 106.8456,
+      calcMethod: 'kemenag',
+      offsetSubuh: 2,
+      offsetDzuhur: 0,
+      offsetAshar: 0,
+      offsetMaghrib: 1,
+      offsetIsya: 0,
+      slideSeconds: 15,
+      showCash: true,
+      showSchedules: true,
+      showTargets: true,
+      showAnnouncements: true,
+      showQris: false,
+      theme: 'dark_emerald',
+    };
+    await client.updateTvSettings('m3', tvInput);
+    expect(fetchMock.mock.calls[23]?.[0]).toBe('/api/masjids/m3/tv-settings');
+    expect(fetchMock.mock.calls[23]?.[1]?.method).toBe('PUT');
+    expect(JSON.parse(fetchMock.mock.calls[23]?.[1]?.body as string)).toEqual(tvInput);
+
+    await client.getPublicTv('masjid-al/ikhlas');
+    expect(fetchMock.mock.calls[24]?.[0]).toBe('/api/public/masjid-al%2Fikhlas/tv');
+    expect(fetchMock.mock.calls[24]?.[1]?.method).toBe('GET');
+
+    const errorFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { ok: false, error: { code: 'ANIMAL_FULL', message: 'Kuota peserta hewan penuh.' } },
+          409,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            ok: false,
+            error: {
+              code: 'OVER_DISTRIBUTION_CONFIRM_REQUIRED',
+              message: 'Konfirmasi distribusi berlebih.',
+            },
+          },
+          400,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { ok: false, error: { code: 'PERIOD_CLOSED', message: 'Periode sudah ditutup.' } },
+          409,
+        ),
+      );
+    const errClient = createApiClient(errorFetch);
+
+    const animalFull = await errClient.createQurbanParticipant('m3', {
+      animalId: 'qa1',
+      participantName: 'Peserta 8',
+    });
+    expect(animalFull.ok).toBe(false);
+    if (!animalFull.ok) expect(animalFull.error.code).toBe('ANIMAL_FULL');
+
+    const overDist = await errClient.createZakatDistribution('m3', {
+      periodId: 'zp1',
+      mustahikId: 'zm1',
+      date: '2027-03-21',
+      moneyAmount: 500_000,
+    });
+    expect(overDist.ok).toBe(false);
+    if (!overDist.ok) expect(overDist.error.code).toBe('OVER_DISTRIBUTION_CONFIRM_REQUIRED');
+
+    const closedErr = await errClient.createZakatMustahik('m3', {
+      periodId: 'zp1',
+      name: 'Warga',
+      asnaf: 'fakir',
+    });
+    expect(closedErr.ok).toBe(false);
+    if (!closedErr.ok) expect(closedErr.error.code).toBe('PERIOD_CLOSED');
+  });
 });
 
 describe('combined Friday WA text builder and upcoming Friday date helper', () => {
@@ -608,6 +844,88 @@ describe('read-cache (weak-signal fallback without credentials)', () => {
     expect(storage.getItem('unrelated:key')).toBe('keep-me');
   });
 
+  test('persists theme preference safely, preserves it across masjid cache clears, and validates TV snapshots without secrets', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(readThemePreference()).toBe('system');
+    expect(writeThemePreference('dark')).toBe(false);
+    expect(readTvSnapshot('masjid-al-ikhlas')).toBeNull();
+
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+
+    expect(readThemePreference()).toBe('system');
+    storage.setItem('masjid-lokal:v2:theme-preference', 'neon-invalid');
+    expect(readThemePreference()).toBe('system');
+
+    expect(writeThemePreference('dark')).toBe(true);
+    expect(readThemePreference()).toBe('dark');
+    expect(writeThemePreference('light')).toBe(true);
+    expect(readThemePreference()).toBe('light');
+    expect(writeThemePreference('invalid' as unknown as ThemePreference)).toBe(false);
+    expect(readThemePreference()).toBe('light');
+
+    const sampleTv: PublicTvDto = {
+      masjid: {
+        slug: 'masjid-al-ikhlas',
+        name: 'Masjid Al-Ikhlas',
+        city: 'Sleman',
+        address: 'Jl. Damai 1',
+        timeZone: 'Asia/Jakarta',
+        fridayWeekMode: 'sat_fri',
+        logoDataUrl: null,
+        qrisDataUrl: null,
+        qrisLabel: '',
+      },
+      settings: {
+        latitude: -7.7,
+        longitude: 110.3,
+        calcMethod: 'kemenag',
+        offsetSubuh: 0,
+        offsetDzuhur: 0,
+        offsetAshar: 0,
+        offsetMaghrib: 0,
+        offsetIsya: 0,
+        slideSeconds: 12,
+        showCash: true,
+        showSchedules: true,
+        showTargets: true,
+        showAnnouncements: true,
+        showQris: false,
+        theme: 'dark_emerald',
+        updatedAt: '2026-12-18T00:00:00.000Z',
+      },
+      cash: null,
+      targets: [],
+      fridaySchedules: [],
+      regularStudies: [],
+      announcements: [],
+      seasonal: null,
+      generatedAt: '2026-12-18T04:00:00.000Z',
+    };
+
+    expect(writeTvSnapshot('', sampleTv)).toBe(false);
+    expect(writeTvSnapshot('masjid-al-ikhlas', sampleTv)).toBe(true);
+    const loadedTv = readTvSnapshot('masjid-al-ikhlas');
+    expect(loadedTv?.data.masjid.name).toBe('Masjid Al-Ikhlas');
+
+    expect(
+      writeTvSnapshot('masjid-al-ikhlas', {
+        ...sampleTv,
+        token: 'leak',
+      } as unknown as PublicTvDto),
+    ).toBe(false);
+
+    clearMasjidReadCache();
+    expect(readTvSnapshot('masjid-al-ikhlas')).toBeNull();
+    expect(readThemePreference()).toBe('light');
+
+    vi.stubGlobal('localStorage', createMemoryStorage({ throwOnSet: true, throwOnGet: true }));
+    expect(readThemePreference()).toBe('system');
+    expect(writeThemePreference('dark')).toBe(false);
+    expect(readTvSnapshot('masjid-al-ikhlas')).toBeNull();
+    expect(writeTvSnapshot('masjid-al-ikhlas', sampleTv)).toBe(false);
+  });
+
   test('rejects cached ledger fallback on fresh reload while preserving offline fallback on initial load', async () => {
     const storage = createMemoryStorage();
     vi.stubGlobal('localStorage', storage);
@@ -720,7 +1038,7 @@ function walkFiles(dir: string): string[] {
 }
 
 describe('shell routing, slugification, and strict CSP/copy invariants', () => {
-  test('parses /, /m/:slug, and /gabung/:token cleanly', () => {
+  test('parses /, /m/:slug, /tv/:slug, and /gabung/:token cleanly', () => {
     expect(parseAppLocation('/')).toEqual({ kind: 'app' });
     expect(parseAppLocation('/m/masjid-al-ikhlas')).toEqual({
       kind: 'public',
@@ -730,11 +1048,75 @@ describe('shell routing, slugification, and strict CSP/copy invariants', () => {
       kind: 'public',
       slug: 'masjid-al-ikhlas',
     });
+    expect(parseAppLocation('/tv/masjid-al-ikhlas')).toEqual({
+      kind: 'tv',
+      slug: 'masjid-al-ikhlas',
+    });
+    expect(parseAppLocation('/tv/masjid-al-ikhlas/')).toEqual({
+      kind: 'tv',
+      slug: 'masjid-al-ikhlas',
+    });
+    expect(parseAppLocation('/tv/')).toEqual({ kind: 'app' });
+    expect(parseAppLocation('/tv/nested/path')).toEqual({ kind: 'app' });
     expect(parseAppLocation('/gabung/tok-123-abc')).toEqual({
       kind: 'invite',
       token: 'tok-123-abc',
     });
     expect(parseAppLocation('/unknown/nested/path')).toEqual({ kind: 'app' });
+  });
+
+  test('resolves and applies theme preference to document dataset.theme, theme-color meta, and system media listener', () => {
+    expect(resolveThemePreference('light', true)).toBe('light');
+    expect(resolveThemePreference('dark', false)).toBe('dark');
+    expect(resolveThemePreference('system', true)).toBe('dark');
+    expect(resolveThemePreference('system', false)).toBe('light');
+
+    const listeners = new Set<() => void>();
+    const fakeMediaQuery = {
+      matches: false,
+      addEventListener: (_event: string, cb: () => void) => {
+        listeners.add(cb);
+      },
+      removeEventListener: (_event: string, cb: () => void) => {
+        listeners.delete(cb);
+      },
+    };
+    const metaEl = {
+      attrs: new Map<string, string>([['content', '#F6F5F3']]),
+      getAttribute(name: string) {
+        return this.attrs.get(name) ?? null;
+      },
+      setAttribute(name: string, val: string) {
+        this.attrs.set(name, val);
+      },
+    };
+    const fakeDocument = {
+      documentElement: { dataset: {} as { theme?: string } },
+      querySelector: (selector: string) =>
+        selector === 'meta[name="theme-color"]' ? metaEl : null,
+    };
+    vi.stubGlobal('document', fakeDocument);
+    vi.stubGlobal('window', {
+      matchMedia: () => fakeMediaQuery,
+    });
+
+    const cleanupDark = applyThemePreference('dark');
+    expect(fakeDocument.documentElement.dataset.theme).toBe('dark');
+    expect(metaEl.getAttribute('content')).toBe('#101412');
+    cleanupDark();
+
+    const cleanupSystem = applyThemePreference('system');
+    expect(fakeDocument.documentElement.dataset.theme).toBe('light');
+    expect(metaEl.getAttribute('content')).toBe('#F6F5F3');
+    expect(listeners.size).toBe(1);
+
+    fakeMediaQuery.matches = true;
+    for (const cb of listeners) cb();
+    expect(fakeDocument.documentElement.dataset.theme).toBe('dark');
+    expect(metaEl.getAttribute('content')).toBe('#101412');
+
+    cleanupSystem();
+    expect(listeners.size).toBe(0);
   });
 
   test('slugifies mosque names safely', () => {

@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/contracts';
 import { canPerform } from '../../../shared/rbac';
 import type { LedgerResponseDto } from '../../api/client';
+import type { ThemePreference } from '../../api/read-cache';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { writeClipboard } from '../../ui/clipboard';
 import { formatDate, formatRoleLabel, formatTimeZoneLabel } from '../../ui/format';
@@ -30,12 +31,20 @@ type HubSubView =
   | 'masters'
   | 'import-export';
 
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Terang' },
+  { value: 'dark', label: 'Gelap' },
+  { value: 'system', label: 'Sistem' },
+];
+
 interface MasjidHubPageProps {
   me: MeDto;
   activeMembership: MasjidMembershipSummaryDto;
   ledger: LedgerResponseDto | null;
   targets: readonly TargetDto[];
   upcomingFriday?: FridayScheduleDto | null | undefined;
+  themePreference?: ThemePreference | undefined;
+  onThemePreferenceChange?: ((next: ThemePreference) => void) | undefined;
   onSchedulesChanged?: (() => void) | undefined;
   onReloadWorkspace: () => Promise<LedgerResponseDto | null>;
   onSelfMembershipChanged: (notice?: string) => Promise<void>;
@@ -50,6 +59,8 @@ export function MasjidHubPage({
   ledger,
   targets,
   upcomingFriday = null,
+  themePreference = 'system',
+  onThemePreferenceChange,
   onSchedulesChanged,
   onReloadWorkspace,
   onSelfMembershipChanged,
@@ -436,6 +447,32 @@ export function MasjidHubPage({
           </ul>
         </section>
       ) : null}
+
+      <section className="panel" aria-label="Tema tampilan">
+        <div className="theme-card-head">
+          <h2>Tema Tampilan</h2>
+          <p className="hub-row-sub">
+            Pilih tampilan terang, gelap, atau ikuti pengaturan tema perangkat.
+          </p>
+        </div>
+        <div className="theme-switcher" role="group" aria-label="Pilihan tema tampilan">
+          {THEME_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`theme-option-btn${
+                themePreference === option.value ? ' theme-option-btn-active' : ''
+              }`}
+              aria-pressed={themePreference === option.value}
+              onClick={() => {
+                onThemePreferenceChange?.(option.value);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="panel" aria-label="Profil masjid dan akun">
         <h2>Masjid & Akun</h2>

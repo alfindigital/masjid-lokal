@@ -1,6 +1,7 @@
 export type AppLocation =
   | { kind: 'app' }
   | { kind: 'public'; slug: string }
+  | { kind: 'tv'; slug: string }
   | { kind: 'invite'; token: string };
 
 export type AppTab = 'ringkasan' | 'catat' | 'laporan' | 'masjid';
@@ -14,6 +15,16 @@ export function parseAppLocation(pathname: string): AppLocation {
         return { kind: 'public', slug: decodeURIComponent(slugRaw) };
       } catch {
         return { kind: 'public', slug: slugRaw };
+      }
+    }
+  }
+  if (trimmed.startsWith('/tv/')) {
+    const slugRaw = trimmed.slice(4);
+    if (slugRaw.length > 0 && !slugRaw.includes('/')) {
+      try {
+        return { kind: 'tv', slug: decodeURIComponent(slugRaw) };
+      } catch {
+        return { kind: 'tv', slug: slugRaw };
       }
     }
   }

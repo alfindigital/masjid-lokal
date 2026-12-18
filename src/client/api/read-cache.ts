@@ -1,10 +1,15 @@
+import type { PublicTvDto } from '../../shared/contracts';
+
 // Weak-signal local read cache (TECH_SPEC §3.4).
-// Stores ONLY non-secret read payloads and the last selected public masjid ID.
+// Stores ONLY non-secret read payloads, theme preference, and the last selected public masjid ID.
 // Never persists session tokens, cookies, passwords, or auth headers.
 
 const PREFIX = 'masjid-lokal:v2:';
 const LAST_MASJID_KEY = `${PREFIX}last-masjid-id`;
+const THEME_PREFERENCE_KEY = `${PREFIX}theme-preference`;
 const CACHE_PREFIX = `${PREFIX}cache:`;
+
+export type ThemePreference = 'system' | 'light' | 'dark';
 
 const FORBIDDEN_CACHE_KEY_RE =
   /(?:^|[:._-])(token|password|cookie|session|secret|credential|auth)(?:$|[:._-])/i;
@@ -132,7 +137,7 @@ export function clearMasjidReadCache(): void {
     const keysToRemove: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
-      if (key?.startsWith(PREFIX)) {
+      if (key?.startsWith(PREFIX) && key !== THEME_PREFERENCE_KEY) {
         keysToRemove.push(key);
       }
     }
@@ -142,4 +147,51 @@ export function clearMasjidReadCache(): void {
   } catch {
     // Ignore storage access errors on clear.
   }
+}
+
+export function readThemePreference(): ThemePreference {
+  const storage = getStorage();
+  if (storage === null) return 'system';
+  try {
+    const value = storage.getItem(THEME_PREFERENCE_KEY);
+    if (value === 'light' || value === 'dark' || value === 'system') {
+      return value;
+    }
+    return 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+const VALID_THEME_PREFERENCES = new Set<string>(['system', 'light', 'dark']);
+
+export function writeThemePreference(preference: ThemePreference): boolean {
+  if (!VALID_THEME_PREFERENCES.has(preference)) {
+    return false;
+  }
+  const storage = getStorage();
+  if (storage === null) return false;
+  try {
+    storage.setItem(THEME_PREFERENCE_KEY, preference);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readTvSnapshot(slug: string): CachedPayload<PublicTvDto> | null {
+  const normalized = slug.trim();
+  if (normalized.length === 0) return null;
+  const loaded = readReadCache<unknown>(`tv:${normalized}`);
+  if (loaded === null) return null;
+  if (typeof loaded.data !== 'object' || loaded.data === null || Array.isArray(loaded.data)) {
+    return null;
+  }
+  return { cachedAt: loaded.cachedAt, data: loaded.data as PublicTvDto };
+}
+
+export function writeTvSnapshot(slug: string, data: PublicTvDto): boolean {
+  const normalized = slug.trim();
+  if (normalized.length === 0) return false;
+  return writeReadCache(`tv:${normalized}`, data);
 }
