@@ -13,6 +13,7 @@ import {
   previewPrayerTimesFromForm,
   resolveSlideIndex,
   resolveTvSettingsView,
+  sanitizeTvSlideSeconds,
   tvSettingsToFormState,
   validateTvSettingsForm,
 } from '../../src/client/features/tv/tv-helpers';
@@ -271,6 +272,23 @@ describe('tv-helpers: local prayer display, slides, and index resolution', () =>
     expect(resolveSlideIndex(4, 4)).toBe(0);
     expect(resolveSlideIndex(-1, 4)).toBe(3);
     expect(resolveSlideIndex(5, 2)).toBe(1);
+  });
+
+  test('sanitizeTvSlideSeconds falls back to 12 for non-finite/non-numeric values and clamps to 5..120', () => {
+    expect(sanitizeTvSlideSeconds(Number.NaN)).toBe(12);
+    expect(sanitizeTvSlideSeconds(Number.POSITIVE_INFINITY)).toBe(12);
+    expect(sanitizeTvSlideSeconds(Number.NEGATIVE_INFINITY)).toBe(12);
+    expect(sanitizeTvSlideSeconds(undefined)).toBe(12);
+    expect(sanitizeTvSlideSeconds(null)).toBe(12);
+    expect(sanitizeTvSlideSeconds('15')).toBe(12);
+    expect(sanitizeTvSlideSeconds(0)).toBe(5);
+    expect(sanitizeTvSlideSeconds(-10)).toBe(5);
+    expect(sanitizeTvSlideSeconds(3)).toBe(5);
+    expect(sanitizeTvSlideSeconds(5)).toBe(5);
+    expect(sanitizeTvSlideSeconds(12)).toBe(12);
+    expect(sanitizeTvSlideSeconds(12.9)).toBe(12);
+    expect(sanitizeTvSlideSeconds(120)).toBe(120);
+    expect(sanitizeTvSlideSeconds(999)).toBe(120);
   });
 });
 

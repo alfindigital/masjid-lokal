@@ -20,6 +20,7 @@ export const TV_OFFSET_MIN_MINUTES = -60;
 export const TV_OFFSET_MAX_MINUTES = 60;
 export const TV_SLIDE_MIN_SECONDS = 5;
 export const TV_SLIDE_MAX_SECONDS = 120;
+export const DEFAULT_TV_SLIDE_SECONDS = 12;
 export const TV_REFRESH_INTERVAL_MS = 300_000;
 
 const DEFAULT_LATITUDE = -6.2088;
@@ -307,6 +308,14 @@ export function buildTvSlides(
 export function resolveSlideIndex(currentIndex: number, totalSlides: number): number {
   if (totalSlides <= 0) return 0;
   return ((currentIndex % totalSlides) + totalSlides) % totalSlides;
+}
+
+export function sanitizeTvSlideSeconds(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_TV_SLIDE_SECONDS;
+  }
+  const truncated = Math.trunc(raw);
+  return Math.max(TV_SLIDE_MIN_SECONDS, Math.min(TV_SLIDE_MAX_SECONDS, truncated));
 }
 
 export function tvSettingsToFormState(dto: TvSettingsDto): TvSettingsFormState {

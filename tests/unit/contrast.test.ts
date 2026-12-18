@@ -3,33 +3,39 @@ import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 // NFR-06 / DESIGN_SPEC §2: WCAG 2.x contrast of the token pairs the UI actually
-// uses, computed from src/client/ui/tokens.css. Text needs 4.5:1, UI component
-// boundaries and the focus ring need 3:1. Disabled controls (opacity 0.55) are
-// exempt under WCAG 1.4.3 and are not measured here.
+// uses, computed from src/client/ui/tokens.css and .tv-screen themes in
+// src/client/ui/global.css. Text needs 4.5:1, UI component boundaries and the
+// focus ring need 3:1. Disabled controls (opacity 0.55) are exempt under
+// WCAG 1.4.3 and are not measured here.
 
 const css = readFileSync(resolve('src/client/ui/tokens.css'), 'utf8');
 const globalCss = readFileSync(resolve('src/client/ui/global.css'), 'utf8');
 
-function extractThemeBlock(selectorRegex: RegExp, label: string): string {
-  const match = selectorRegex.exec(css);
+function extractCssBlock(
+  source: string,
+  selectorRegex: RegExp,
+  label: string,
+  fileName: string,
+): string {
+  const match = selectorRegex.exec(source);
   if (match === null) {
-    throw new Error(`Theme selector ${label} not found in tokens.css`);
+    throw new Error(`Selector ${label} not found in ${fileName}`);
   }
-  const openBrace = css.indexOf('{', match.index);
+  const openBrace = source.indexOf('{', match.index);
   if (openBrace === -1) {
-    throw new Error(`Opening brace for ${label} not found in tokens.css`);
+    throw new Error(`Opening brace for ${label} not found in ${fileName}`);
   }
   let depth = 0;
-  for (let i = openBrace; i < css.length; i += 1) {
-    if (css[i] === '{') depth += 1;
-    if (css[i] === '}') {
+  for (let i = openBrace; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    if (source[i] === '}') {
       depth -= 1;
       if (depth === 0) {
-        return css.slice(openBrace + 1, i);
+        return source.slice(openBrace + 1, i);
       }
     }
   }
-  throw new Error(`Closing brace for ${label} not found in tokens.css`);
+  throw new Error(`Closing brace for ${label} not found in ${fileName}`);
 }
 
 function token(block: string, name: string, themeLabel: string): string {
@@ -94,10 +100,45 @@ const PAIRS: readonly [string, string, string, number][] = [
   ['category indigo', 'cat-indigo-fg', 'cat-indigo-bg', TEXT],
 ];
 
-const LIGHT_BLOCK = extractThemeBlock(/(?:^|\n):root\s*\{/, 'light (:root)');
-const DARK_BLOCK = extractThemeBlock(
+const TV_PAIRS: readonly [string, string, string, number][] = [
+  ['TV primary text on background', 'tv-text', 'tv-bg', TEXT],
+  ['TV primary text on surface', 'tv-text', 'tv-surface', TEXT],
+  ['TV primary text on elevated surface', 'tv-text', 'tv-surface-elevated', TEXT],
+  ['TV muted text on background', 'tv-muted', 'tv-bg', TEXT],
+  ['TV muted text on surface', 'tv-muted', 'tv-surface', TEXT],
+  ['TV muted text on elevated surface', 'tv-muted', 'tv-surface-elevated', TEXT],
+  ['TV accent text on surface', 'tv-accent', 'tv-surface', TEXT],
+  ['TV accent text on elevated surface', 'tv-accent', 'tv-surface-elevated', TEXT],
+  ['TV on-accent mark on accent background', 'tv-on-accent', 'tv-accent-bg', TEXT],
+  ['TV highlight text on highlight background', 'tv-highlight-text', 'tv-highlight-bg', TEXT],
+  ['TV expense text on elevated surface', 'tv-expense', 'tv-surface-elevated', TEXT],
+  ['TV warning text on warning background', 'tv-warning-text', 'tv-warning-bg', TEXT],
+  ['TV warning border on surface', 'tv-warning-border', 'tv-surface', UI],
+  ['TV control border on surface', 'tv-control-border', 'tv-surface', UI],
+  ['TV control border on elevated surface', 'tv-control-border', 'tv-surface-elevated', UI],
+  ['TV focus ring on surface', 'tv-focus', 'tv-surface', UI],
+  ['TV focus ring on elevated surface', 'tv-focus', 'tv-surface-elevated', UI],
+  ['TV progress fill on progress track', 'tv-accent', 'tv-progress-track', UI],
+];
+
+const LIGHT_BLOCK = extractCssBlock(css, /(?:^|\n):root\s*\{/, 'light (:root)', 'tokens.css');
+const DARK_BLOCK = extractCssBlock(
+  css,
   /(?:^|\n):root\[data-theme=['"]dark['"]\]\s*\{/,
   "dark (:root[data-theme='dark'])",
+  'tokens.css',
+);
+const TV_DARK_BLOCK = extractCssBlock(
+  globalCss,
+  /(?:^|\n)\.tv-screen\s*\{/,
+  'TV dark_emerald (.tv-screen)',
+  'global.css',
+);
+const TV_LIGHT_BLOCK = extractCssBlock(
+  globalCss,
+  /(?:^|\n)\.tv-screen\[data-tv-theme=['"]high_contrast_light['"]\]\s*\{/,
+  "TV high_contrast_light (.tv-screen[data-tv-theme='high_contrast_light'])",
+  'global.css',
 );
 
 describe('token contrast (WCAG AA)', () => {
@@ -129,6 +170,28 @@ describe('token contrast (WCAG AA)', () => {
     });
   });
 
+  describe('TV theme dark_emerald (.tv-screen)', () => {
+    test.each(TV_PAIRS)('%s: --%s on --%s', (_label, fg, bg, minimum) => {
+      expect(
+        contrast(
+          token(TV_DARK_BLOCK, fg, 'TV dark_emerald'),
+          token(TV_DARK_BLOCK, bg, 'TV dark_emerald'),
+        ),
+      ).toBeGreaterThanOrEqual(minimum);
+    });
+  });
+
+  describe("TV theme high_contrast_light (.tv-screen[data-tv-theme='high_contrast_light'])", () => {
+    test.each(TV_PAIRS)('%s: --%s on --%s', (_label, fg, bg, minimum) => {
+      expect(
+        contrast(
+          token(TV_LIGHT_BLOCK, fg, 'TV high_contrast_light'),
+          token(TV_LIGHT_BLOCK, bg, 'TV high_contrast_light'),
+        ),
+      ).toBeGreaterThanOrEqual(minimum);
+    });
+  });
+
   test('the measurement itself: black on white is 21:1 and identical colours are 1:1', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contrast('#145a45', '#145a45')).toBe(1);
@@ -138,5 +201,24 @@ describe('token contrast (WCAG AA)', () => {
     const controls = globalCss + css;
     expect(controls).not.toMatch(/(input|select|textarea)[^{]*\{[^}]*border:\s*1px solid var\(--border\)/);
     expect(globalCss).not.toContain('rgb(246 245 243');
+  });
+
+  test('TV interactive controls use --tv-control-border rather than decorative --tv-border', () => {
+    const controlBtnBlock = extractCssBlock(
+      globalCss,
+      /(?:^|\n)\.tv-control-btn\s*\{/,
+      '.tv-control-btn',
+      'global.css',
+    );
+    const slideDotBlock = extractCssBlock(
+      globalCss,
+      /(?:^|\n)\.tv-slide-dot\s*\{/,
+      '.tv-slide-dot',
+      'global.css',
+    );
+    expect(controlBtnBlock).toMatch(/border:\s*1px solid var\(--tv-control-border\)/);
+    expect(controlBtnBlock).not.toContain('var(--tv-border)');
+    expect(slideDotBlock).toMatch(/border:\s*1px solid var\(--tv-control-border\)/);
+    expect(slideDotBlock).not.toContain('var(--tv-border)');
   });
 });

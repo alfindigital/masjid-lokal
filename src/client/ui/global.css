@@ -2534,6 +2534,7 @@ input[type='file']::file-selector-button {
   --tv-surface: #0e2920;
   --tv-surface-elevated: #143a2d;
   --tv-border: #255746;
+  --tv-control-border: #528a77;
   --tv-text: #f7faf8;
   --tv-muted: #b8ddd0;
   --tv-accent: #5eead4;
@@ -2565,6 +2566,7 @@ input[type='file']::file-selector-button {
   --tv-surface: #ffffff;
   --tv-surface-elevated: #e4f2ec;
   --tv-border: #76847e;
+  --tv-control-border: #76847e;
   --tv-text: #111614;
   --tv-muted: #374540;
   --tv-accent: #0f513d;
@@ -2706,7 +2708,7 @@ input[type='file']::file-selector-button {
   min-width: 44px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--tv-border);
+  border: 1px solid var(--tv-control-border);
   background: var(--tv-surface-elevated);
   color: var(--tv-text);
   font-size: 13.5px;
@@ -2935,7 +2937,7 @@ input[type='file']::file-selector-button {
   min-width: 44px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--tv-border);
+  border: 1px solid var(--tv-control-border);
   background: transparent;
   color: var(--tv-muted);
   font-size: 13px;

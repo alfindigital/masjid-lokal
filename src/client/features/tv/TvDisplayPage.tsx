@@ -12,6 +12,7 @@ import {
   extractLocalClock,
   formatCountdown,
   resolveSlideIndex,
+  sanitizeTvSlideSeconds,
   TV_REFRESH_INTERVAL_MS,
   type TvSlide,
 } from './tv-helpers';
@@ -65,10 +66,12 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
   // Initial load + 5-minute refresh + online/offline resilience with snapshot fallback
   useEffect(() => {
     let active = true;
+    let latestSeq = 0;
 
     const syncFromServer = async () => {
+      const seq = ++latestSeq;
       const res = await apiClient.getPublicTv(slug);
-      if (!active) return;
+      if (!active || seq !== latestSeq) return;
 
       if (res.ok) {
         writeTvSnapshot(slug, res.data);
@@ -125,10 +128,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
   const readyData = activeState?.status === 'ready' ? activeState.data : null;
   const slides: TvSlide[] = readyData !== null ? buildTvSlides(readyData) : [];
   const slidesCount = slides.length;
-  const slideSeconds =
-    readyData !== null
-      ? Math.max(5, Math.min(120, Math.trunc(readyData.settings.slideSeconds)))
-      : 12;
+  const slideSeconds = sanitizeTvSlideSeconds(readyData?.settings.slideSeconds);
 
   // Auto-rotate slides every slideSeconds seconds unless paused or single slide
   useEffect(() => {
