@@ -384,8 +384,9 @@ export function ImportExportPage({
         <section className="panel" aria-label="Ekspor cadangan JSON penuh">
           <h3>Ekspor Cadangan JSON Penuh</h3>
           <p className="muted">
-            Menyertakan profil masjid, dana, akun, kategori, seluruh catatan kas, target dana, dan
-            riwayat audit dalam format JSON terbuka.
+            Menyertakan profil masjid, dana, akun, kategori, seluruh catatan kas, target dana, jadwal
+            Jumat, kajian rutin, pengumuman, inventaris aset dan riwayatnya, serta riwayat audit
+            dalam format JSON terbuka.
           </p>
           <button
             type="button"

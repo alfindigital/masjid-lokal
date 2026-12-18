@@ -3,14 +3,20 @@ import {
   INVENTORY_SOURCES,
   inventoryConditionLabel,
   inventorySourceLabel,
+  summarizeInventory,
   type InventoryCondition,
   type InventoryLogAction,
   type InventorySource,
 } from '../../../domain/inventory';
 import { textLength } from '../../../domain/primitives';
-import type { InventoryItemDto } from '../../../shared/contracts';
+import type {
+  InventoryItemDto,
+  InventoryListResponseDto,
+  InventorySummaryDto,
+} from '../../../shared/contracts';
 import type {
   CreateInventoryItemRequest,
+  InventoryQuery,
   UpdateInventoryItemRequest,
 } from '../../api/client';
 
@@ -83,6 +89,63 @@ export function handoverCsvFileName(masjidName: string, issuedDate: string): str
   const masjidSlug = cleaned || 'masjid';
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(issuedDate) ? issuedDate : 'hari-ini';
   return `serah-terima-inventaris-${masjidSlug}-${safeDate}.csv`;
+}
+
+export interface InventoryReadySnapshot {
+  masjidId: string;
+  data: InventoryListResponseDto;
+  wasFiltered: boolean;
+}
+
+export type InventoryViewLoadState =
+  | {
+      key: string;
+      status: 'ready';
+      data: InventoryListResponseDto;
+      wasFiltered: boolean;
+    }
+  | {
+      key: string;
+      status: 'error';
+      errorMessage: string;
+    };
+
+/** Returns true when an inventory query carries any search, condition, or source filter. */
+export function isInventoryQueryFiltered(query: InventoryQuery): boolean {
+  return query.q !== undefined || query.condition !== undefined || query.source !== undefined;
+}
+
+/** Computes handover summary matching whether the loaded item list came from a filtered query. */
+export function resolveInventoryExportSummary(
+  data: InventoryListResponseDto,
+  wasFiltered: boolean,
+): InventorySummaryDto {
+  return wasFiltered ? summarizeInventory(data.items) : data.summary;
+}
+
+/** Resolves displayed inventory snapshot, fetching flag, and export guard from load/stale state. */
+export function resolveInventoryExportView(params: {
+  masjidId: string;
+  activeState: InventoryViewLoadState | null;
+  lastReady: InventoryReadySnapshot | null;
+}): {
+  readyData: InventoryListResponseDto | null;
+  wasFiltered: boolean;
+  isFetching: boolean;
+  exportDisabled: boolean;
+} {
+  const readySource =
+    params.activeState?.status === 'ready'
+      ? params.activeState
+      : params.lastReady?.masjidId === params.masjidId
+        ? params.lastReady
+        : null;
+  const readyData = readySource?.data ?? null;
+  const wasFiltered = readySource?.wasFiltered ?? false;
+  const isFetching = params.activeState === null && readyData !== null;
+  const exportDisabled =
+    readyData === null || isFetching || params.activeState?.status === 'error';
+  return { readyData, wasFiltered, isFetching, exportDisabled };
 }
 
 export interface InventoryFormState {

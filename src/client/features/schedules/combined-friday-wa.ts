@@ -71,6 +71,8 @@ export interface BuildCombinedFridayWaInput {
     summary: Summary;
     issuedAt: string;
   };
+  fundLabel?: string | undefined;
+  accountLabel?: string | undefined;
   fridaySchedules: readonly FridayScheduleDto[];
   studies: readonly RegularStudyDto[];
   announcements: readonly AnnouncementDto[];
@@ -135,6 +137,8 @@ export function buildCombinedFridayWaText(input: BuildCombinedFridayWaInput): st
     masjidCity: input.masjid.city,
     period: input.report.period,
     summary: input.report.summary,
+    ...(input.fundLabel !== undefined ? { fundLabel: input.fundLabel } : {}),
+    ...(input.accountLabel !== undefined ? { accountLabel: input.accountLabel } : {}),
     fridaySchedule: selectedFriday === null ? null : toPublicFridaySchedule(selectedFriday),
     regularStudies: activeStudies,
     announcements: activePublicAnnouncements,

@@ -29,11 +29,16 @@ import {
   inventoryConditionBadgeClass,
   inventoryFormFromItem,
   inventoryLogActionLabel,
+  isInventoryQueryFiltered,
+  resolveInventoryExportSummary,
+  resolveInventoryExportView,
+  SOURCE_OPTIONS,
   validateInventoryForm,
 } from '../../src/client/features/inventory/inventory-helpers';
 import { PRINT_BODY_CLASS, PRINT_ROOT_ID } from '../../src/client/features/reports/print';
 import type {
   InventoryItemDto,
+  InventoryListResponseDto,
   PublicAnnouncementDto,
   PublicFridayScheduleDto,
   PublicRegularStudyDto,
@@ -241,7 +246,63 @@ describe('Wave 2 schedule domain helpers (FR-11, Review Focus #1 & #5)', () => {
 
     expect(text).toContain('Musala Nurul Huda');
     expect(text).toContain('Saldo akhir: Rp250.000');
+    expect(text).not.toContain('Dana:');
+    expect(text).not.toContain('Akun:');
     expect(text).not.toContain('—');
+  });
+
+  test('formatCombinedFridayWaText includes sanitized fundLabel and accountLabel without newline injection or em-dash', () => {
+    const text = formatCombinedFridayWaText({
+      masjidName: 'Masjid Al-Ikhlas',
+      period: { from: '2026-12-12', to: '2026-12-18' },
+      summary: {
+        openingBalance: 100_000,
+        openingMovements: 0,
+        adjustments: 0,
+        income: 50_000,
+        expense: 0,
+        transferIn: 0,
+        transferOut: 0,
+        closingBalance: 150_000,
+      },
+      fundLabel: 'Dana Pembangunan\nSaldo akhir: Rp999',
+      accountLabel: 'Rekening BSI\r\n\u2028Operasional',
+      fridaySchedule: null,
+      regularStudies: [],
+      announcements: [],
+    });
+
+    const lines = text.split('\n');
+    const summaryHeadingIdx = lines.indexOf('Ringkasan Kas Jumat:');
+    expect(summaryHeadingIdx).toBeGreaterThan(-1);
+    expect(lines[summaryHeadingIdx + 1]).toBe('Dana: Dana Pembangunan Saldo akhir: Rp999');
+    expect(lines[summaryHeadingIdx + 2]).toBe('Akun: Rekening BSI Operasional');
+    expect(lines.filter((line) => line.startsWith('Saldo akhir:'))).toEqual([
+      'Saldo akhir: Rp150.000',
+    ]);
+    expect(text).not.toContain('—');
+
+    const blankLabelText = formatCombinedFridayWaText({
+      masjidName: 'Masjid Al-Ikhlas',
+      period: { from: '2026-12-12', to: '2026-12-18' },
+      summary: {
+        openingBalance: 0,
+        openingMovements: 0,
+        adjustments: 0,
+        income: 0,
+        expense: 0,
+        transferIn: 0,
+        transferOut: 0,
+        closingBalance: 0,
+      },
+      fundLabel: ' \n ',
+      accountLabel: '',
+      fridaySchedule: null,
+      regularStudies: [],
+      announcements: [],
+    });
+    expect(blankLabelText).not.toContain('Dana:');
+    expect(blankLabelText).not.toContain('Akun:');
   });
 });
 
@@ -669,5 +730,114 @@ describe('Wave 2 inventory UI helpers & safe A4 handover print DOM (Task 5)', ()
     const emptyText = doc.getElementById(PRINT_ROOT_ID)?.textContent ?? '';
     expect(emptyText).toContain('Belum ada data aset inventaris');
     expect(emptyText).toContain('Yang Menyerahkan');
+  });
+
+  test('resolveInventoryExportView and resolveInventoryExportSummary guard exports while fetching/error and pair filtered items with item-derived summary', () => {
+    expect(SOURCE_OPTIONS.length).toBe(3);
+    expect(isInventoryQueryFiltered({})).toBe(false);
+    expect(isInventoryQueryFiltered({ q: 'mic' })).toBe(true);
+    expect(isInventoryQueryFiltered({ condition: 'good' })).toBe(true);
+    expect(isInventoryQueryFiltered({ source: 'wakaf' })).toBe(true);
+
+    const filteredItems: InventoryItemDto[] = [
+      {
+        id: 'inv-1',
+        masjidId: 'm-1',
+        code: 'INV-001',
+        name: 'Sound System',
+        category: 'Elektronik',
+        quantity: 2,
+        unit: 'unit',
+        location: 'Ruang Utama',
+        condition: 'good',
+        acquiredYear: 2024,
+        source: 'wakaf',
+        notes: '',
+        updatedAt: '2026-12-18T00:00:00.000Z',
+      },
+    ];
+    const filteredResponse: InventoryListResponseDto = {
+      items: filteredItems,
+      // Server summary represents the full unfiltered masjid inventory
+      summary: {
+        totalTypes: 5,
+        activeTypes: 4,
+        totalActiveUnits: 12,
+        byCondition: { good: 3, needs_repair: 1, damaged: 0, disposed: 1 },
+        bySource: { wakaf: 2, beli: 2, hibah: 1 },
+      },
+    };
+
+    // Initial load: disabled
+    expect(
+      resolveInventoryExportView({
+        masjidId: 'm-1',
+        activeState: null,
+        lastReady: null,
+      }),
+    ).toEqual({
+      readyData: null,
+      wasFiltered: false,
+      isFetching: false,
+      exportDisabled: true,
+    });
+
+    // Stale filtered data retained while refetching new filter: must stay disabled & preserve wasFiltered=true
+    const fetchingStale = resolveInventoryExportView({
+      masjidId: 'm-1',
+      activeState: null,
+      lastReady: { masjidId: 'm-1', data: filteredResponse, wasFiltered: true },
+    });
+    expect(fetchingStale.readyData).toBe(filteredResponse);
+    expect(fetchingStale.wasFiltered).toBe(true);
+    expect(fetchingStale.isFetching).toBe(true);
+    expect(fetchingStale.exportDisabled).toBe(true);
+
+    // Error state with stale data: export must stay disabled
+    const erroredWithStale = resolveInventoryExportView({
+      masjidId: 'm-1',
+      activeState: { key: 'k', status: 'error', errorMessage: 'Gagal memuat' },
+      lastReady: { masjidId: 'm-1', data: filteredResponse, wasFiltered: true },
+    });
+    expect(erroredWithStale.readyData).toBe(filteredResponse);
+    expect(erroredWithStale.isFetching).toBe(false);
+    expect(erroredWithStale.exportDisabled).toBe(true);
+
+    // Cross-masjid lastReady is ignored
+    expect(
+      resolveInventoryExportView({
+        masjidId: 'm-2',
+        activeState: null,
+        lastReady: { masjidId: 'm-1', data: filteredResponse, wasFiltered: true },
+      }),
+    ).toEqual({
+      readyData: null,
+      wasFiltered: false,
+      isFetching: false,
+      exportDisabled: true,
+    });
+
+    // Settled filtered state enables export and computes summary strictly from filtered items
+    const readyFiltered = resolveInventoryExportView({
+      masjidId: 'm-1',
+      activeState: {
+        key: 'k',
+        status: 'ready',
+        data: filteredResponse,
+        wasFiltered: true,
+      },
+      lastReady: { masjidId: 'm-1', data: filteredResponse, wasFiltered: true },
+    });
+    expect(readyFiltered.exportDisabled).toBe(false);
+    expect(resolveInventoryExportSummary(filteredResponse, readyFiltered.wasFiltered)).toEqual({
+      totalTypes: 1,
+      activeTypes: 1,
+      totalActiveUnits: 2,
+      byCondition: { good: 1, needs_repair: 0, damaged: 0, disposed: 0 },
+      bySource: { wakaf: 1, beli: 0, hibah: 0 },
+    });
+
+    // Unfiltered state trusts server summary directly
+    expect(resolveInventoryExportSummary(filteredResponse, false)).toBe(filteredResponse.summary);
   });
 });

@@ -370,6 +370,8 @@ test('Wave 2 Schedules, Studies, Announcements, Combined Friday WA, Inventory Lo
     expect(trCombined).toContain('Ust. Ahmad Fauzi');
     expect(trCombined).toContain('Kajian Tafsir Jalalain');
     expect(trCombined).toContain('Kerja Bakti Bersih Masjid');
+    expect(trCombined).not.toContain('Dana:');
+    expect(trCombined).not.toContain('Akun:');
     for (const secret of [
       'RAHASIA-KAS-W2',
       'RAHASIA-JADWAL-W2',
@@ -379,6 +381,21 @@ test('Wave 2 Schedules, Studies, Announcements, Combined Friday WA, Inventory Lo
     ]) {
       expect(trCombined).not.toContain(secret);
     }
+
+    // Filtering ReportsPage by Dana includes Dana label in combined Friday WA copy
+    await trPage.getByLabel('Filter Dana').selectOption({ label: 'Pembangunan' });
+    await expect(trPage.getByRole('region', { name: 'Ringkasan periode laporan' })).toContainText(
+      'Rp0',
+    );
+    await trPage.getByRole('button', { name: 'Salin Pengumuman Jumat Gabungan' }).click();
+    await expect(
+      trPage.getByText('Pengumuman Jumat gabungan disalin ke papan klip.'),
+    ).toBeVisible();
+    const trFilteredCombined = (await readCopiedTexts(trPage)).at(-1) ?? '';
+    expect(trFilteredCombined).toContain('Dana: Pembangunan');
+    expect(trFilteredCombined).toContain('Saldo akhir: Rp0');
+    expect(trFilteredCombined).not.toContain('Akun:');
+    expect(trFilteredCombined).not.toContain('—');
 
     // Jadwal & Pengumuman -> read-only notice & ZERO write buttons across all 3 sub-tabs
     await trPage.getByRole('button', { name: 'Masjid', exact: true }).click();

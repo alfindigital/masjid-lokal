@@ -115,6 +115,8 @@ export interface CombinedFridayWaInput {
   masjidCity?: string;
   period: Period;
   summary: Summary;
+  fundLabel?: string;
+  accountLabel?: string;
   fridaySchedule: PublicFridayScheduleDto | null;
   regularStudies: readonly PublicRegularStudyDto[];
   announcements: readonly PublicAnnouncementDto[];
@@ -146,8 +148,14 @@ export function formatCombinedFridayWaText(input: CombinedFridayWaInput): string
     `Periode Kas: ${formatShortDate(input.period.from)} s.d. ${formatShortDate(input.period.to)}`,
     '',
     'Ringkasan Kas Jumat:',
-    `Saldo sebelum periode: ${formatRupiah(input.summary.openingBalance)}`,
   ];
+  if (input.fundLabel !== undefined) {
+    appendIfNonEmpty(lines, 'Dana', input.fundLabel);
+  }
+  if (input.accountLabel !== undefined) {
+    appendIfNonEmpty(lines, 'Akun', input.accountLabel);
+  }
+  lines.push(`Saldo sebelum periode: ${formatRupiah(input.summary.openingBalance)}`);
 
   if (input.summary.openingMovements !== 0) {
     lines.push(`Saldo awal dicatat: ${formatRupiah(input.summary.openingMovements)}`);

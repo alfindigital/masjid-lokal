@@ -38,7 +38,8 @@ CREATE TABLE announcements (
   show_on_public INTEGER NOT NULL DEFAULT 1 CHECK (show_on_public IN (0, 1)),
   show_on_tv INTEGER NOT NULL DEFAULT 1 CHECK (show_on_tv IN (0, 1)),
   created_by_user_id TEXT NOT NULL REFERENCES users(id),
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  CHECK (ends_at IS NULL OR ends_at >= starts_at)
 );
 CREATE INDEX idx_announcements_masjid_dates ON announcements(masjid_id, starts_at, ends_at);
 

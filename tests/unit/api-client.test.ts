@@ -490,7 +490,43 @@ describe('combined Friday WA text builder and upcoming Friday date helper', () =
     expect(text).not.toContain('KAJIAN-NONAKTIF');
     expect(text).not.toContain('PENGUMUMAN-INTERNAL');
     expect(text).not.toContain('PENGUMUMAN-KADALUARSA');
+    expect(text).not.toContain('Dana:');
+    expect(text).not.toContain('Akun:');
     expect(text).not.toContain('—');
+
+    const scopedText = buildCombinedFridayWaText({
+      masjid: {
+        name: 'Masjid Al-Ikhlas',
+        city: 'Bekasi',
+        slug: 'masjid-al-ikhlas',
+        timeZone: 'Asia/Jakarta',
+        publicEnabled: true,
+      },
+      report: {
+        period: { from: '2026-12-12', to: '2026-12-18' },
+        summary: {
+          openingBalance: 200_000,
+          openingMovements: 0,
+          adjustments: 0,
+          income: 100_000,
+          expense: 0,
+          transferIn: 0,
+          transferOut: 0,
+          closingBalance: 300_000,
+        },
+        issuedAt: '2026-12-18T04:00:00.000Z',
+      },
+      fundLabel: 'Pembangunan',
+      accountLabel: 'Bank BSI',
+      fridaySchedules: [],
+      studies: [],
+      announcements: [],
+      today: '2026-12-18',
+      origin: 'https://masjid.test',
+    });
+    expect(scopedText).toContain('Dana: Pembangunan');
+    expect(scopedText).toContain('Akun: Bank BSI');
+    expect(scopedText).not.toContain('—');
   });
 });
 

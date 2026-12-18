@@ -170,8 +170,10 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     tone: 'success' | 'danger';
     text: string;
   } | null>(null);
-  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
-  const [copyFallbackTitle, setCopyFallbackTitle] = useState('Salin Teks Laporan');
+  const [copyFallback, setCopyFallback] = useState<{
+    kind: 'report' | 'combined';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -410,8 +412,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
       setActionBanner({ tone: 'success', text: 'Teks laporan disalin ke papan klip.' });
       return;
     }
-    setCopyFallbackTitle('Salin Teks Laporan');
-    setCopyFallbackText(text);
+    setCopyFallback({ kind: 'report', text });
   }
 
   async function handleCopyCombinedFriday() {
@@ -440,6 +441,10 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
       const text = buildCombinedFridayWaText({
         masjid: ledger.masjid,
         report,
+        ...(report.period.fundId !== undefined ? { fundLabel: filterLabels.fundLabel } : {}),
+        ...(report.period.accountId !== undefined
+          ? { accountLabel: filterLabels.accountLabel }
+          : {}),
         fridaySchedules: fridayRes.data,
         studies: studiesRes.data,
         announcements: annRes.data,
@@ -454,8 +459,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
         });
         return;
       }
-      setCopyFallbackTitle('Salin Pengumuman Jumat Gabungan');
-      setCopyFallbackText(text);
+      setCopyFallback({ kind: 'combined', text });
     } finally {
       setCombinedCopyBusy(false);
     }
@@ -863,15 +867,27 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
         </>
       ) : null}
 
-      {copyFallbackText !== null ? (
+      {copyFallback !== null ? (
         <CopyFallbackModal
-          title={copyFallbackTitle}
-          description="Akses papan klip dibatasi browser. Salin seluruh teks laporan dari kotak di bawah ini."
-          value={copyFallbackText}
-          fieldLabel="Teks laporan publik"
+          title={
+            copyFallback.kind === 'combined'
+              ? 'Salin Pengumuman Jumat Gabungan'
+              : 'Salin Teks Laporan'
+          }
+          description={
+            copyFallback.kind === 'combined'
+              ? 'Akses papan klip dibatasi browser. Salin seluruh teks pengumuman dari kotak di bawah ini.'
+              : 'Akses papan klip dibatasi browser. Salin seluruh teks laporan dari kotak di bawah ini.'
+          }
+          value={copyFallback.text}
+          fieldLabel={
+            copyFallback.kind === 'combined'
+              ? 'Teks pengumuman Jumat gabungan'
+              : 'Teks laporan publik'
+          }
           multiline
           onClose={() => {
-            setCopyFallbackText(null);
+            setCopyFallback(null);
           }}
         />
       ) : null}

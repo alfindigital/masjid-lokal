@@ -274,6 +274,35 @@ describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
         .run(),
     ).rejects.toThrow(/CHECK/i);
 
+    // announcements CHECK (ends_at IS NULL OR ends_at >= starts_at)
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO announcements (id, masjid_id, title, body, starts_at, ends_at, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('ann-bad-dates', 'm-1', 'Pengumuman', 'Isi', '2026-12-20', '2026-12-19', 'u-1', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO announcements (id, masjid_id, title, body, starts_at, ends_at, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('ann-valid-equal', 'm-1', 'Pengumuman', 'Isi', '2026-12-20', '2026-12-20', 'u-1', NOW)
+        .run(),
+    ).resolves.toBeDefined();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO announcements (id, masjid_id, title, body, starts_at, ends_at, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('ann-valid-open', 'm-1', 'Pengumuman', 'Isi', '2026-12-20', null, 'u-1', NOW)
+        .run(),
+    ).resolves.toBeDefined();
+
     // inventory_items UNIQUE (masjid_id, code), CHECK quantity >= 0, CHECK condition
     await ctx.db
       .prepare(

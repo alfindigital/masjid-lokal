@@ -77,7 +77,7 @@ export function MasjidHubPage({
   const publicPath = `/m/${encodeURIComponent(activeSlug)}`;
   const publicFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${publicPath}` : publicPath;
-  const isPublicEnabled = masjid?.publicEnabled ?? true;
+  const isPublicEnabled = masjid?.publicEnabled ?? false;
 
   async function handleCopyPublicLink() {
     const copied = await writeClipboard(publicFullUrl);

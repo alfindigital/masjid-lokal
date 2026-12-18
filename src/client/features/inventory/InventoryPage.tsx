@@ -3,14 +3,12 @@ import {
   formatInventoryHandoverCsv,
   inventoryConditionLabel,
   inventorySourceLabel,
-  summarizeInventory,
   type InventoryCondition,
   type InventorySource,
 } from '../../../domain/inventory';
 import type { TimeZone } from '../../../domain/model';
 import type {
   InventoryItemDto,
-  InventoryListResponseDto,
   InventoryLogDto,
 } from '../../../shared/contracts';
 import { canPerform, type Role } from '../../../shared/rbac';
@@ -34,9 +32,14 @@ import {
   inventoryConditionBadgeClass,
   inventoryFormFromItem,
   inventoryLogActionLabel,
+  isInventoryQueryFiltered,
+  resolveInventoryExportSummary,
+  resolveInventoryExportView,
   SOURCE_OPTIONS,
   validateInventoryForm,
   type InventoryFormState,
+  type InventoryReadySnapshot,
+  type InventoryViewLoadState,
 } from './inventory-helpers';
 
 interface InventoryPageProps {
@@ -53,18 +56,6 @@ interface FilterState {
   condition: '' | InventoryCondition;
   source: '' | InventorySource;
 }
-
-type InventoryLoadState =
-  | {
-      key: string;
-      status: 'ready';
-      data: InventoryListResponseDto;
-    }
-  | {
-      key: string;
-      status: 'error';
-      errorMessage: string;
-    };
 
 type LogsLoadState =
   | {
@@ -109,11 +100,8 @@ export function InventoryPage({
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER);
   const [debouncedQ, setDebouncedQ] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
-  const [loadState, setLoadState] = useState<InventoryLoadState | null>(null);
-  const [lastReady, setLastReady] = useState<{
-    masjidId: string;
-    data: InventoryListResponseDto;
-  } | null>(null);
+  const [loadState, setLoadState] = useState<InventoryViewLoadState | null>(null);
+  const [lastReady, setLastReady] = useState<InventoryReadySnapshot | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItemDto | null>(null);
@@ -162,6 +150,7 @@ export function InventoryPage({
 
   useEffect(() => {
     let active = true;
+    const wasFiltered = isInventoryQueryFiltered(activeQuery);
     void apiClient.listInventory(masjidId, activeQuery).then((res) => {
       if (!active) return;
       if (!res.ok) {
@@ -172,11 +161,12 @@ export function InventoryPage({
         });
         return;
       }
-      setLastReady({ masjidId, data: res.data });
+      setLastReady({ masjidId, data: res.data, wasFiltered });
       setLoadState({
         key: requestKey,
         status: 'ready',
         data: res.data,
+        wasFiltered,
       });
     });
 
@@ -217,13 +207,11 @@ export function InventoryPage({
   }, [masjidId, historyItem, historyLogKey]);
 
   const activeState = loadState?.key === requestKey ? loadState : null;
-  const readyData =
-    activeState?.status === 'ready'
-      ? activeState.data
-      : lastReady?.masjidId === masjidId
-        ? lastReady.data
-        : null;
-  const isFetching = activeState === null && readyData !== null;
+  const { readyData, wasFiltered, isFetching, exportDisabled } = resolveInventoryExportView({
+    masjidId,
+    activeState,
+    lastReady,
+  });
 
   const hasActiveFilter =
     filter.q.trim() !== '' || filter.condition !== '' || filter.source !== '';
@@ -265,12 +253,10 @@ export function InventoryPage({
   }
 
   function handlePrintHandover() {
-    if (readyData === null) return;
+    if (readyData === null || exportDisabled) return;
     setStatusBanner(null);
     setErrorBanner(null);
-    const exportSummary = hasActiveFilter
-      ? summarizeInventory(readyData.items)
-      : readyData.summary;
+    const exportSummary = resolveInventoryExportSummary(readyData, wasFiltered);
     printInventoryHandover({
       masjidName,
       masjidCity,
@@ -282,7 +268,7 @@ export function InventoryPage({
   }
 
   function handleDownloadCsv() {
-    if (readyData === null) return;
+    if (readyData === null || exportDisabled) return;
     setErrorBanner(null);
     const csv = formatInventoryHandoverCsv(readyData.items, {
       masjidName,
@@ -420,7 +406,7 @@ export function InventoryPage({
           <button
             type="button"
             className="button-secondary button-compact"
-            disabled={readyData === null}
+            disabled={exportDisabled}
             onClick={handlePrintHandover}
           >
             <PrinterIcon />
@@ -429,7 +415,7 @@ export function InventoryPage({
           <button
             type="button"
             className="button-secondary button-compact"
-            disabled={readyData === null}
+            disabled={exportDisabled}
             onClick={handleDownloadCsv}
           >
             <DownloadIcon />
