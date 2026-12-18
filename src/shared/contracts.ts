@@ -6,10 +6,30 @@ import type {
 } from '../domain/inventory';
 import type { Entry, EntryKind, Id, LocalDate, Period, Summary, TimeZone } from '../domain/model';
 import type { CategoryBreakdown, FridayWeekMode } from '../domain/report-modes';
+import type {
+  QurbanAnimalStatus,
+  QurbanPaymentStatus,
+  QurbanSpecies,
+  SeasonalPeriodStatus,
+  ZakatAsnaf,
+  ZakatDistributionStatus,
+  ZakatKind,
+} from '../domain/seasonal';
 import type { TargetProgress } from '../domain/targets';
 import type { Role } from './rbac';
 
-export type { InventoryCondition, InventoryLogAction, InventorySource };
+export type {
+  InventoryCondition,
+  InventoryLogAction,
+  InventorySource,
+  QurbanAnimalStatus,
+  QurbanPaymentStatus,
+  QurbanSpecies,
+  SeasonalPeriodStatus,
+  ZakatAsnaf,
+  ZakatDistributionStatus,
+  ZakatKind,
+};
 
 // Shared v2.0 cloud API DTOs and response contracts (TECH_SPEC §3.1, Design Spec §4-§5).
 // Pure TypeScript only: consumed by both Cloudflare Worker and React client.
@@ -34,6 +54,9 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'MASJID_NOT_EMPTY'
   | 'INVALID_IMAGE'
+  | 'ANIMAL_FULL'
+  | 'OVER_DISTRIBUTION_CONFIRM_REQUIRED'
+  | 'PERIOD_CLOSED'
   | 'NETWORK_ERROR'
   | 'INTERNAL_ERROR';
 
@@ -254,6 +277,15 @@ export interface MasjidExportDto {
   announcements: AnnouncementDto[];
   inventoryItems: InventoryItemDto[];
   inventoryLogs: InventoryLogDto[];
+  zakatPeriods?: ZakatPeriodDto[];
+  zakatReceipts?: ZakatReceiptDto[];
+  zakatMustahiks?: ZakatMustahikDto[];
+  zakatDistributions?: ZakatDistributionDto[];
+  qurbanPeriods?: QurbanPeriodDto[];
+  qurbanAnimals?: QurbanAnimalDto[];
+  qurbanParticipants?: QurbanParticipantDto[];
+  qurbanDistributions?: QurbanDistributionDto[];
+  tvSettings?: TvSettingsDto | null;
 }
 
 // Wave 2: Schedules, Regular Studies & Announcements (FR-11)
@@ -423,4 +455,189 @@ export interface PublicSummaryDto {
   cash: PublicCashSummaryDto | null;
   targets: PublicTargetDto[];
   schedules: PublicSchedulesDto | null;
+  seasonal?: PublicSeasonalAggregateDto | null;
+}
+
+// Wave 3: Zakat (FR-13)
+
+export interface ZakatPeriodDto {
+  id: Id;
+  masjidId: Id;
+  title: string;
+  year: number;
+  fitrahMoneyPerPerson: number;
+  fitrahRiceGramsPerPerson: number;
+  status: SeasonalPeriodStatus;
+  createdAt: string;
+}
+
+export interface ZakatReceiptDto {
+  id: Id;
+  masjidId: Id;
+  periodId: Id;
+  commandId: Id;
+  date: LocalDate;
+  kind: ZakatKind;
+  muzakiName: string;
+  soulCount: number;
+  moneyAmount: number;
+  riceGrams: number;
+  note: string;
+  createdByUserId: Id;
+  createdAt: string;
+}
+
+export interface ZakatMustahikDto {
+  id: Id;
+  masjidId: Id;
+  periodId: Id;
+  name: string;
+  asnaf: ZakatAsnaf;
+  area: string;
+  priorityNote: string;
+  createdAt: string;
+}
+
+export interface ZakatDistributionDto {
+  id: Id;
+  masjidId: Id;
+  periodId: Id;
+  mustahikId: Id;
+  date: LocalDate;
+  moneyAmount: number;
+  riceGrams: number;
+  status: ZakatDistributionStatus;
+  distributedAt: string | null;
+  actorUserId: Id;
+}
+
+export interface ZakatSummaryDto {
+  collectedMoneyAmount: number;
+  collectedRiceGrams: number;
+  distributedMoneyAmount: number;
+  distributedRiceGrams: number;
+  plannedMoneyAmount: number;
+  plannedRiceGrams: number;
+  remainingMoneyAmount: number;
+  remainingRiceGrams: number;
+  isMoneyOverDistributed: boolean;
+  isRiceOverDistributed: boolean;
+  receiptCount: number;
+  totalSouls: number;
+  mustahikCount: number;
+  distributedCount: number;
+  plannedCount: number;
+}
+
+// Wave 3: Kurban (FR-14)
+
+export interface QurbanPeriodDto {
+  id: Id;
+  masjidId: Id;
+  title: string;
+  year: number;
+  status: SeasonalPeriodStatus;
+  createdAt: string;
+}
+
+export interface QurbanAnimalDto {
+  id: Id;
+  masjidId: Id;
+  periodId: Id;
+  code: string;
+  species: QurbanSpecies;
+  maxShares: number;
+  pricePerShare: number;
+  status: QurbanAnimalStatus;
+  notes: string;
+}
+
+export interface QurbanParticipantDto {
+  id: Id;
+  masjidId: Id;
+  animalId: Id;
+  participantName: string;
+  onBehalfOf: string;
+  paidAmount: number;
+  paymentStatus: QurbanPaymentStatus;
+  createdAt: string;
+}
+
+export interface QurbanDistributionDto {
+  id: Id;
+  masjidId: Id;
+  periodId: Id;
+  recipientGroup: string;
+  packetCount: number;
+  distributedAt: string;
+  note: string;
+}
+
+export interface QurbanSummaryDto {
+  animalCount: number;
+  cowCount: number;
+  goatSheepCount: number;
+  totalSharesMax: number;
+  participantCount: number;
+  totalPaidAmount: number;
+  totalPackets: number;
+}
+
+// Wave 3: TV Settings & Zero-PII Public Aggregates (FR-13, FR-14, FR-15)
+
+export type TvTheme = 'dark_emerald' | 'high_contrast_light';
+
+export interface TvSettingsDto {
+  masjidId: Id;
+  latitude: number;
+  longitude: number;
+  calcMethod: 'kemenag';
+  offsetSubuh: number;
+  offsetDzuhur: number;
+  offsetAshar: number;
+  offsetMaghrib: number;
+  offsetIsya: number;
+  slideSeconds: number;
+  showCash: boolean;
+  showSchedules: boolean;
+  showTargets: boolean;
+  showAnnouncements: boolean;
+  showQris: boolean;
+  theme: TvTheme;
+  updatedAt: string;
+}
+
+export type PublicTvSettingsDto = Omit<TvSettingsDto, 'masjidId'>;
+
+/** Strict public aggregate only: intentionally omits muzaki/mustahik identities, areas, and notes. */
+export interface PublicZakatAggregateDto {
+  periodTitle: string;
+  year: number;
+  status: SeasonalPeriodStatus;
+  summary: ZakatSummaryDto;
+}
+
+/** Strict public aggregate only: intentionally omits participant names, onBehalfOf, recipientGroup, and notes. */
+export interface PublicQurbanAggregateDto {
+  periodTitle: string;
+  year: number;
+  status: SeasonalPeriodStatus;
+  summary: QurbanSummaryDto;
+}
+
+export interface PublicSeasonalAggregateDto {
+  zakat: PublicZakatAggregateDto | null;
+  qurban: PublicQurbanAggregateDto | null;
+}
+
+export interface PublicTvDto {
+  masjid: PublicMasjidProfileDto;
+  settings: PublicTvSettingsDto;
+  cash: PublicCashSummaryDto | null;
+  targets: PublicTargetDto[];
+  fridaySchedules: PublicFridayScheduleDto[];
+  regularStudies: PublicRegularStudyDto[];
+  announcements: PublicAnnouncementDto[];
+  seasonal: PublicSeasonalAggregateDto | null;
+  generatedAt: string;
 }

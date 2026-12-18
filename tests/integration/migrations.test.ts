@@ -26,20 +26,21 @@ async function seedBase(db: D1Database): Promise<void> {
     .run();
 }
 
-describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
+describe('0001_wave1.sql + 0002_wave2.sql + 0003_wave3.sql D1 migrations', () => {
   let dispose: (() => Promise<void>) | null = null;
   afterEach(async () => {
     if (dispose) await dispose();
     dispose = null;
   });
 
-  test('creates all 18 Wave 1 + Wave 2 tables and excludes Wave 3 tables', async () => {
+  test('creates all 27 Wave 1 + Wave 2 + Wave 3 tables', async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
     const rows = await ctx.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .all<{ name: string }>();
     const tableNames = rows.results.map((r) => r.name);
+    expect(tableNames).toHaveLength(27);
     expect(tableNames).toEqual([
       'accounts',
       'announcements',
@@ -56,28 +57,22 @@ describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
       'masjids',
       'memberships',
       'postings',
+      'qurban_animals',
+      'qurban_distributions',
+      'qurban_participants',
+      'qurban_periods',
       'regular_studies',
       'sessions',
+      'tv_settings',
       'users',
-    ]);
-
-    const wave3Tables = [
+      'zakat_distributions',
+      'zakat_mustahiks',
       'zakat_periods',
       'zakat_receipts',
-      'zakat_mustahiks',
-      'zakat_distributions',
-      'qurban_periods',
-      'qurban_animals',
-      'qurban_participants',
-      'qurban_distributions',
-      'tv_settings',
-    ];
-    for (const wave3 of wave3Tables) {
-      expect(tableNames).not.toContain(wave3);
-    }
+    ]);
   });
 
-  test('creates all expected Wave 1 + Wave 2 indexes', async () => {
+  test('creates all 25 expected Wave 1 + Wave 2 + Wave 3 indexes', async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
     const rows = await ctx.db
@@ -98,9 +93,17 @@ describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
       'idx_memberships_user',
       'idx_postings_entry',
       'idx_postings_masjid_cell',
+      'idx_qurban_animals_period',
+      'idx_qurban_distributions_period',
+      'idx_qurban_participants_animal',
+      'idx_qurban_periods_masjid',
       'idx_regular_studies_masjid_day',
       'idx_sessions_user',
       'idx_targets_masjid',
+      'idx_zakat_distributions_period',
+      'idx_zakat_mustahiks_period',
+      'idx_zakat_periods_masjid',
+      'idx_zakat_receipts_period',
     ]);
   });
 
@@ -362,5 +365,255 @@ describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
       .bind('inv-1')
       .first<{ count: number }>();
     expect(logsLeft?.count).toBe(0);
+  });
+
+  test('enforces Wave 3 UNIQUE, CHECK, defaults, FOREIGN KEY, and ON DELETE CASCADE constraints', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    await seedBase(ctx.db);
+
+    // zakat_periods year & status CHECK + default fitrah_rice_grams_per_person = 2500
+    await ctx.db
+      .prepare(
+        `INSERT INTO zakat_periods (id, masjid_id, title, year, fitrah_money_per_person, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('zp-1', 'm-1', 'Ramadhan 1448H', 2027, 45_000, NOW)
+      .run();
+    const zpRow = await ctx.db
+      .prepare('SELECT fitrah_rice_grams_per_person, status FROM zakat_periods WHERE id = ?')
+      .bind('zp-1')
+      .first<{ fitrah_rice_grams_per_person: number; status: string }>();
+    expect(zpRow).toEqual({ fitrah_rice_grams_per_person: 2500, status: 'open' });
+
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_periods (id, masjid_id, title, year, fitrah_money_per_person, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zp-bad-yr', 'm-1', 'Invalid', 1999, 45_000, NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    await ctx.db
+      .prepare(
+        `INSERT INTO zakat_periods (id, masjid_id, title, year, fitrah_money_per_person, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('zp-m2', 'm-2', 'Ramadhan 1448H', 2027, 40_000, NOW)
+      .run();
+
+    // zakat_receipts UNIQUE (masjid_id, command_id) scoped per masjid + CHECK (money_amount > 0 OR rice_grams > 0)
+    await ctx.db
+      .prepare(
+        `INSERT INTO zakat_receipts (id, masjid_id, period_id, command_id, date, kind, muzaki_name, soul_count, money_amount, rice_grams, created_by_user_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('zr-1', 'm-1', 'zp-1', 'zcmd-1', '2027-03-20', 'fitrah', 'Hamba Allah', 2, 0, 5600, 'u-1', NOW)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_receipts (id, masjid_id, period_id, command_id, date, kind, muzaki_name, soul_count, money_amount, rice_grams, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zr-dup', 'm-1', 'zp-1', 'zcmd-1', '2027-03-20', 'fitrah', 'Lain', 1, 45_000, 0, 'u-1', NOW)
+        .run(),
+    ).rejects.toThrow(/UNIQUE/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_receipts (id, masjid_id, period_id, command_id, date, kind, muzaki_name, soul_count, money_amount, rice_grams, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zr-m2', 'm-2', 'zp-m2', 'zcmd-1', '2027-03-20', 'fitrah', 'Fulan', 1, 40_000, 0, 'u-1', NOW)
+        .run(),
+    ).resolves.toBeDefined();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_receipts (id, masjid_id, period_id, command_id, date, kind, muzaki_name, soul_count, money_amount, rice_grams, created_by_user_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zr-zero', 'm-1', 'zp-1', 'zcmd-2', '2027-03-20', 'fitrah', 'Fulan', 1, 0, 0, 'u-1', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    // zakat_mustahiks 8 asnaf CHECK + zakat_distributions CHECK + CASCADE
+    await ctx.db
+      .prepare(
+        `INSERT INTO zakat_mustahiks (id, masjid_id, period_id, name, asnaf, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('zm-1', 'm-1', 'zp-1', 'Ibu Siti', 'ibnu_sabil', NOW)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_mustahiks (id, masjid_id, period_id, name, asnaf, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zm-bad', 'm-1', 'zp-1', 'Invalid', 'lainnya', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    await ctx.db
+      .prepare(
+        `INSERT INTO zakat_distributions (id, masjid_id, period_id, mustahik_id, date, money_amount, rice_grams, status, actor_user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('zd-1', 'm-1', 'zp-1', 'zm-1', '2027-03-25', 100_000, 0, 'distributed', 'u-1')
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO zakat_distributions (id, masjid_id, period_id, mustahik_id, date, money_amount, rice_grams, status, actor_user_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('zd-zero', 'm-1', 'zp-1', 'zm-1', '2027-03-25', 0, 0, 'planned', 'u-1')
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    await ctx.db.prepare('DELETE FROM zakat_mustahiks WHERE id = ?').bind('zm-1').run();
+    const zdLeft = await ctx.db
+      .prepare('SELECT COUNT(*) AS count FROM zakat_distributions WHERE mustahik_id = ?')
+      .bind('zm-1')
+      .first<{ count: number }>();
+    expect(zdLeft?.count).toBe(0);
+
+    // qurban_periods, qurban_animals CHECK species/max_shares + UNIQUE (masjid_id, period_id, code)
+    await ctx.db
+      .prepare(
+        `INSERT INTO qurban_periods (id, masjid_id, title, year, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind('qp-1', 'm-1', 'Iduladha 1448H', 2027, NOW)
+      .run();
+    await ctx.db
+      .prepare(
+        `INSERT INTO qurban_animals (id, masjid_id, period_id, code, species, max_shares, price_per_share)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('qa-cow', 'm-1', 'qp-1', 'SAPI-01', 'cow', 7, 3_000_000)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO qurban_animals (id, masjid_id, period_id, code, species, max_shares, price_per_share)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('qa-dup', 'm-1', 'qp-1', 'SAPI-01', 'cow', 7, 3_000_000)
+        .run(),
+    ).rejects.toThrow(/UNIQUE/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO qurban_animals (id, masjid_id, period_id, code, species, max_shares, price_per_share)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('qa-cow-8', 'm-1', 'qp-1', 'SAPI-02', 'cow', 8, 3_000_000)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO qurban_animals (id, masjid_id, period_id, code, species, max_shares, price_per_share)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('qa-goat-2', 'm-1', 'qp-1', 'KAMBING-01', 'goat', 2, 2_500_000)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    await ctx.db
+      .prepare(
+        `INSERT INTO qurban_participants (id, masjid_id, animal_id, participant_name, paid_amount, payment_status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('qpart-1', 'm-1', 'qa-cow', 'Bapak Budi', 3_000_000, 'paid', NOW)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO qurban_participants (id, masjid_id, animal_id, participant_name, paid_amount, payment_status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('qpart-bad', 'm-1', 'qa-cow', 'X', -100, 'unpaid', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    await ctx.db.prepare('DELETE FROM qurban_animals WHERE id = ?').bind('qa-cow').run();
+    const qpartLeft = await ctx.db
+      .prepare('SELECT COUNT(*) AS count FROM qurban_participants WHERE animal_id = ?')
+      .bind('qa-cow')
+      .first<{ count: number }>();
+    expect(qpartLeft?.count).toBe(0);
+
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO qurban_distributions (id, masjid_id, period_id, recipient_group, packet_count, distributed_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('qd-zero', 'm-1', 'qp-1', 'Warga RT 01', 0, NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    // tv_settings defaults, CHECK bounds, and CASCADE on masjid delete
+    await ctx.db
+      .prepare('INSERT INTO tv_settings (masjid_id, updated_at) VALUES (?, ?)')
+      .bind('m-1', NOW)
+      .run();
+    const tvRow = await ctx.db
+      .prepare(
+        'SELECT latitude, longitude, calc_method, slide_seconds, theme FROM tv_settings WHERE masjid_id = ?',
+      )
+      .bind('m-1')
+      .first<{
+        latitude: number;
+        longitude: number;
+        calc_method: string;
+        slide_seconds: number;
+        theme: string;
+      }>();
+    expect(tvRow).toEqual({
+      latitude: -6.2088,
+      longitude: 106.8456,
+      calc_method: 'kemenag',
+      slide_seconds: 12,
+      theme: 'dark_emerald',
+    });
+
+    await expect(
+      ctx.db
+        .prepare('INSERT INTO tv_settings (masjid_id, latitude, updated_at) VALUES (?, ?, ?)')
+        .bind('m-2', 91, NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare('INSERT INTO tv_settings (masjid_id, slide_seconds, updated_at) VALUES (?, ?, ?)')
+        .bind('m-2', 4, NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare('INSERT INTO tv_settings (masjid_id, theme, updated_at) VALUES (?, ?, ?)')
+        .bind('m-2', 'neon_pink', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare('INSERT INTO tv_settings (masjid_id, updated_at) VALUES (?, ?)')
+        .bind('non-existent-masjid', NOW)
+        .run(),
+    ).rejects.toThrow(/FOREIGN KEY/i);
+
+    await ctx.db.prepare('DELETE FROM masjids WHERE id = ?').bind('m-1').run();
+    const tvLeft = await ctx.db
+      .prepare('SELECT COUNT(*) AS count FROM tv_settings WHERE masjid_id = ?')
+      .bind('m-1')
+      .first<{ count: number }>();
+    expect(tvLeft?.count).toBe(0);
   });
 });
