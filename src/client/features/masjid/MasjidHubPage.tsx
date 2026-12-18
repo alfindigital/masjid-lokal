@@ -16,6 +16,7 @@ import { CopyFallbackModal } from '../reports/CopyFallbackModal';
 import { InventoryPage } from '../inventory/InventoryPage';
 import { SchedulesPage } from '../schedules/SchedulesPage';
 import { SeasonalPage } from '../seasonal/SeasonalPage';
+import { TvSettingsPage } from '../tv/TvSettingsPage';
 import { ImportExportPage } from './ImportExportPage';
 import { MastersPage } from './MastersPage';
 import { PublicSettingsPage } from './PublicSettingsPage';
@@ -27,6 +28,7 @@ type HubSubView =
   | 'schedules'
   | 'inventory'
   | 'seasonal'
+  | 'tv-settings'
   | 'targets'
   | 'public-settings'
   | 'team'
@@ -51,8 +53,16 @@ interface MasjidHubPageProps {
   onReloadWorkspace: () => Promise<LedgerResponseDto | null>;
   onSelfMembershipChanged: (notice?: string) => Promise<void>;
   onOpenPublicPage: (slug: string) => void;
+  onOpenTvDisplay: (slug: string) => void;
   onCreateMasjid: () => void;
   onLogout: () => Promise<void>;
+}
+
+interface CopyFallbackInfo {
+  title: string;
+  description: string;
+  fieldLabel: string;
+  url: string;
 }
 
 export function MasjidHubPage({
@@ -67,17 +77,19 @@ export function MasjidHubPage({
   onReloadWorkspace,
   onSelfMembershipChanged,
   onOpenPublicPage,
+  onOpenTvDisplay,
   onCreateMasjid,
   onLogout,
 }: MasjidHubPageProps) {
   const [subView, setSubView] = useState<HubSubView>('hub');
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [copyFallbackUrl, setCopyFallbackUrl] = useState<string | null>(null);
+  const [copyFallback, setCopyFallback] = useState<CopyFallbackInfo | null>(null);
 
   const role = activeMembership.role;
   const canWriteSchedules = canPerform(role, 'schedules:write');
   const canWriteInventory = canPerform(role, 'inventory:write');
   const canWriteSeasonal = canPerform(role, 'seasonal:write');
+  const canWriteTv = canPerform(role, 'tv:write');
   const canWriteTargets = canPerform(role, 'targets:write');
   const canWriteMasters = canPerform(role, 'masters:write');
   const canAdminMasjid = canPerform(role, 'masjid:admin');
@@ -91,6 +103,9 @@ export function MasjidHubPage({
   const publicPath = `/m/${encodeURIComponent(activeSlug)}`;
   const publicFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${publicPath}` : publicPath;
+  const tvPath = `/tv/${encodeURIComponent(activeSlug)}`;
+  const tvFullUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}${tvPath}` : tvPath;
   const isPublicEnabled = masjid?.publicEnabled ?? false;
 
   async function handleCopyPublicLink() {
@@ -99,7 +114,26 @@ export function MasjidHubPage({
       setStatusBanner('Link halaman publik disalin ke papan klip.');
       return;
     }
-    setCopyFallbackUrl(publicFullUrl);
+    setCopyFallback({
+      title: 'Salin Link Halaman Publik',
+      description: 'Salin alamat halaman publik masjid di bawah ini:',
+      fieldLabel: 'Tautan halaman publik',
+      url: publicFullUrl,
+    });
+  }
+
+  async function handleCopyTvLink() {
+    const copied = await writeClipboard(tvFullUrl);
+    if (copied) {
+      setStatusBanner('Link Layar TV disalin ke papan klip.');
+      return;
+    }
+    setCopyFallback({
+      title: 'Salin Link Layar TV',
+      description: 'Salin alamat Layar TV masjid di bawah ini:',
+      fieldLabel: 'Tautan layar TV masjid',
+      url: tvFullUrl,
+    });
   }
 
   function goBackToHub() {
@@ -152,6 +186,22 @@ export function MasjidHubPage({
         masjidId={activeMembership.masjidId}
         timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
         role={role}
+        onBack={goBackToHub}
+      />
+    );
+  }
+
+  if (subView === 'tv-settings') {
+    return (
+      <TvSettingsPage
+        key={activeMembership.masjidId}
+        masjidId={activeMembership.masjidId}
+        masjidName={masjid?.name ?? activeMembership.name}
+        masjidSlug={activeSlug}
+        publicEnabled={isPublicEnabled}
+        timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
+        role={role}
+        onOpenTvDisplay={onOpenTvDisplay}
         onBack={goBackToHub}
       />
     );
@@ -364,6 +414,54 @@ export function MasjidHubPage({
         </ul>
       </section>
 
+      <section className="panel" aria-label="Layar TV Masjid">
+        <div className="hub-row">
+          <div className="hub-row-main">
+            <h2>Layar TV Masjid ({tvPath})</h2>
+            <p className="hub-row-sub">
+              {canWriteTv
+                ? 'Atur jadwal sholat lokal (Kemenag RI), rotasi slide kas/jadwal/target, tema TV, dan panel QRIS.'
+                : 'Lihat pengaturan jadwal sholat lokal dan tautan tampilan TV 16:9 masjid.'}
+            </p>
+            {!isPublicEnabled ? (
+              <p className="field-hint">
+                Aktifkan Halaman Publik masjid agar tautan Layar TV dapat dibuka jamaah.
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="actions">
+          <button
+            type="button"
+            className="button-secondary button-compact"
+            onClick={() => {
+              setSubView('tv-settings');
+            }}
+          >
+            Pengaturan TV
+          </button>
+          <button
+            type="button"
+            className="button-secondary button-compact"
+            onClick={() => {
+              void handleCopyTvLink();
+            }}
+          >
+            <CopyIcon />
+            <span>Salin Link TV</span>
+          </button>
+          <button
+            type="button"
+            className="button-secondary button-compact"
+            onClick={() => {
+              onOpenTvDisplay(activeSlug);
+            }}
+          >
+            Buka Layar TV
+          </button>
+        </div>
+      </section>
+
       <section className="panel" aria-label="Program dan tata kelola kas">
         <h2>Program & Kas Masjid</h2>
         <ul className="hub-list">
@@ -557,14 +655,14 @@ export function MasjidHubPage({
         </ul>
       </section>
 
-      {copyFallbackUrl !== null ? (
+      {copyFallback !== null ? (
         <CopyFallbackModal
-          title="Salin Link Halaman Publik"
-          description="Salin alamat halaman publik masjid di bawah ini:"
-          value={copyFallbackUrl}
-          fieldLabel="Tautan halaman publik"
+          title={copyFallback.title}
+          description={copyFallback.description}
+          value={copyFallback.url}
+          fieldLabel={copyFallback.fieldLabel}
           onClose={() => {
-            setCopyFallbackUrl(null);
+            setCopyFallback(null);
           }}
         />
       ) : null}

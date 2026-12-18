@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { dayOfWeekLabel } from '../../../domain/schedule';
+import { formatRiceGrams } from '../../../domain/seasonal';
 import type { PublicSummaryDto } from '../../../shared/contracts';
 import { apiClient } from '../../api/client';
 import { readReadCache, writeReadCache } from '../../api/read-cache';
@@ -8,6 +9,7 @@ import { formatDate, formatDateTime, formatRupiah } from '../../ui/format';
 import { BrandMark } from '../../ui/icons';
 import { CategoryChartSvg } from '../reports/CategoryChartSvg';
 import { PUBLIC_TRANSFER_NOTE, publicLineKindLabel } from '../reports/csv';
+import { hasPublicSeasonalContent } from '../tv/tv-helpers';
 
 interface PublicMasjidPageProps {
   slug: string;
@@ -133,13 +135,16 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
   const { summary, fromCache } = activeState;
   const { masjid, cash, targets } = summary;
   const schedules = summary.schedules ?? null;
+  const seasonal = summary.seasonal ?? null;
   const fridaySchedules = schedules?.fridaySchedules ?? [];
   const regularStudies = schedules?.regularStudies ?? [];
   const announcements = schedules?.announcements ?? [];
   const hasScheduleItems =
     fridaySchedules.length > 0 || regularStudies.length > 0 || announcements.length > 0;
+  const hasSeasonalItems = hasPublicSeasonalContent(seasonal);
   const showCashHiddenNotice =
-    cash === null && !(targets.length === 0 && schedules !== null && hasScheduleItems);
+    cash === null &&
+    !(targets.length === 0 && ((schedules !== null && hasScheduleItems) || hasSeasonalItems));
   const weekConventionLabel =
     masjid.fridayWeekMode === 'fri_thu' ? 'Jumat - Kamis' : 'Sabtu - Jumat';
 
@@ -482,6 +487,130 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
             <p className="field-hint">
               Pindai kode QRIS di atas menggunakan aplikasi pembayaran atau mobile banking Anda.
             </p>
+          </section>
+        ) : null}
+
+        {seasonal !== null && hasSeasonalItems ? (
+          <section className="panel" aria-label="Rekap agregat Zakat dan Kurban">
+            <h2>Rekap Zakat & Kurban</h2>
+            <p className="field-hint">
+              Hanya menampilkan angka total agregat. Identitas muzaki, mustahik, dan peserta kurban
+              dijaga privat dan terpisah dari kas operasional.
+            </p>
+            <div className="public-targets-list">
+              {seasonal.zakat !== null ? (
+                <article className="public-target-card" aria-label="Rekap agregat Zakat">
+                  <div className="target-mini-head">
+                    <h3>Zakat: {seasonal.zakat.periodTitle}</h3>
+                    <span
+                      className={
+                        seasonal.zakat.status === 'open'
+                          ? 'entry-badge entry-badge-primary'
+                          : 'entry-badge entry-badge-neutral'
+                      }
+                    >
+                      {seasonal.zakat.status === 'open' ? 'Aktif' : 'Ditutup'} ·{' '}
+                      {String(seasonal.zakat.year)}
+                    </span>
+                  </div>
+                  <div className="summary-stats">
+                    <div className="stat-card">
+                      <span className="stat-label">Uang terkumpul</span>
+                      <span className="stat-value stat-income tabular-nums">
+                        {formatRupiah(seasonal.zakat.summary.collectedMoneyAmount)}
+                      </span>
+                    </div>
+                    <div className="stat-card">
+                      <span className="stat-label">Uang tersalurkan</span>
+                      <span className="stat-value tabular-nums">
+                        {formatRupiah(seasonal.zakat.summary.distributedMoneyAmount)}
+                      </span>
+                    </div>
+                  </div>
+                  <dl className="report-summary-list">
+                    <div className="report-summary-row">
+                      <dt>Beras terkumpul</dt>
+                      <dd className="tabular-nums">
+                        {formatRiceGrams(seasonal.zakat.summary.collectedRiceGrams)}
+                      </dd>
+                    </div>
+                    <div className="report-summary-row">
+                      <dt>Beras tersalurkan</dt>
+                      <dd className="tabular-nums">
+                        {formatRiceGrams(seasonal.zakat.summary.distributedRiceGrams)}
+                      </dd>
+                    </div>
+                    <div className="report-summary-row">
+                      <dt>Penerimaan</dt>
+                      <dd className="tabular-nums">
+                        {String(seasonal.zakat.summary.receiptCount)} transaksi ·{' '}
+                        {String(seasonal.zakat.summary.totalSouls)} jiwa
+                      </dd>
+                    </div>
+                    <div className="report-summary-row">
+                      <dt>Mustahik & penyaluran</dt>
+                      <dd className="tabular-nums">
+                        {String(seasonal.zakat.summary.mustahikCount)} mustahik ·{' '}
+                        {String(seasonal.zakat.summary.distributedCount)} tersalurkan
+                        {seasonal.zakat.summary.plannedCount > 0
+                          ? ` · ${String(seasonal.zakat.summary.plannedCount)} direncanakan`
+                          : ''}
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
+              ) : null}
+
+              {seasonal.qurban !== null ? (
+                <article className="public-target-card" aria-label="Rekap agregat Kurban">
+                  <div className="target-mini-head">
+                    <h3>Kurban: {seasonal.qurban.periodTitle}</h3>
+                    <span
+                      className={
+                        seasonal.qurban.status === 'open'
+                          ? 'entry-badge entry-badge-primary'
+                          : 'entry-badge entry-badge-neutral'
+                      }
+                    >
+                      {seasonal.qurban.status === 'open' ? 'Aktif' : 'Ditutup'} ·{' '}
+                      {String(seasonal.qurban.year)}
+                    </span>
+                  </div>
+                  <div className="summary-stats">
+                    <div className="stat-card">
+                      <span className="stat-label">Total hewan</span>
+                      <span className="stat-value stat-income tabular-nums">
+                        {String(seasonal.qurban.summary.animalCount)} ekor
+                      </span>
+                    </div>
+                    <div className="stat-card">
+                      <span className="stat-label">Kantong daging disalurkan</span>
+                      <span className="stat-value tabular-nums">
+                        {String(seasonal.qurban.summary.totalPackets)} kantong
+                      </span>
+                    </div>
+                  </div>
+                  <dl className="report-summary-list">
+                    <div className="report-summary-row">
+                      <dt>Rincian hewan</dt>
+                      <dd className="tabular-nums">
+                        {String(seasonal.qurban.summary.cowCount)} sapi ·{' '}
+                        {String(seasonal.qurban.summary.goatSheepCount)} kambing/domba
+                      </dd>
+                    </div>
+                    <div className="report-summary-row">
+                      <dt>Jumlah peserta</dt>
+                      <dd className="tabular-nums">
+                        {String(seasonal.qurban.summary.participantCount)} peserta
+                        {seasonal.qurban.summary.totalSharesMax > 0
+                          ? ` dari ${String(seasonal.qurban.summary.totalSharesMax)} slot`
+                          : ''}
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
+              ) : null}
+            </div>
           </section>
         ) : null}
       </div>

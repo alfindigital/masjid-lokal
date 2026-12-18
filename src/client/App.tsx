@@ -26,6 +26,7 @@ import { CreateMasjidPage } from './features/onboarding/CreateMasjidPage';
 import { PublicMasjidPage } from './features/public/PublicMasjidPage';
 import { ReceiptModal } from './features/reports/ReceiptModal';
 import { ReportsPage } from './features/reports/ReportsPage';
+import { TvDisplayPage } from './features/tv/TvDisplayPage';
 import { StatusBanner } from './ui/StatusBanner';
 import { formatRoleLabel, formatRupiah, todayIn } from './ui/format';
 import {
@@ -400,22 +401,7 @@ export function App() {
   }
 
   if (locationState.kind === 'tv') {
-    return (
-      <main className="shell" aria-label="Layar TV Masjid">
-        <header className="shell-head">
-          <BrandMark />
-          <h1>Layar TV Masjid</h1>
-          <p className="shell-subtitle">
-            Tampilan layar informasi masjid ({locationState.slug}) sedang disiapkan.
-          </p>
-        </header>
-        <section className="panel">
-          <p className="muted">
-            Tampilan layar TV 16:9 akan tersedia penuh pada tahap berikutnya.
-          </p>
-        </section>
-      </main>
-    );
+    return <TvDisplayPage slug={locationState.slug} />;
   }
 
   if (locationState.kind === 'invite') {
@@ -734,6 +720,9 @@ export function App() {
             onSelfMembershipChanged={handleSelfMembershipChanged}
             onOpenPublicPage={(slug) => {
               navigatePath(`/m/${encodeURIComponent(slug)}`);
+            }}
+            onOpenTvDisplay={(slug) => {
+              navigatePath(`/tv/${encodeURIComponent(slug)}`);
             }}
             onCreateMasjid={() => {
               setCreatingMasjid(true);
