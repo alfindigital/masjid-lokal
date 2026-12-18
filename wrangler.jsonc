@@ -4,7 +4,7 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./.cloudflare/output/v1/workers/default/assets",
+    "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
@@ -20,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "masjid-lokal-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "06ae92d9-b0d4-4be8-a9b4-851234bf8b0e",
       "migrations_dir": "migrations"
     }
   ]

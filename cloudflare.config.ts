@@ -21,7 +21,7 @@ const config: CloudflareConfig = {
       DB: {
         type: 'd1',
         name: 'masjid-lokal-db',
-        id: '00000000-0000-0000-0000-000000000000',
+        id: '06ae92d9-b0d4-4be8-a9b4-851234bf8b0e',
       },
     },
   },
