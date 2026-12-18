@@ -1,3 +1,5 @@
+import { proposeFridayRange } from '../../src/domain/report-modes';
+import { todayIn } from '../../src/client/ui/format';
 import {
   assertCleanRuntime,
   assertNoHorizontalOverflow,
@@ -60,11 +62,18 @@ test('Wave 3 Zakat, Kurban, RBAC, Zero-PII Public /m/:slug, 16:9 Offline-Resilie
     startDate: '2026-10-01',
   });
 
+  const fridayPeriodDate = proposeFridayRange(
+    todayIn('Asia/Jakarta'),
+    '2026-10-01',
+    'sat_fri',
+  ).period.from;
+
   await page
     .getByLabel('Aksi cepat catat kas')
     .getByRole('button', { name: '+ Masuk' })
     .click();
   await page.getByLabel('Nominal (Rp)').fill('2000000');
+  await page.getByLabel('Tanggal transaksi').fill(fridayPeriodDate);
   await page.getByLabel('Keterangan publik (opsional)').fill('Infak Operasional Gelombang Tiga');
   await page
     .getByLabel('Catatan internal (tidak tampil di laporan publik)')

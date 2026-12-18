@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { addDays } from '../../src/domain/report-modes';
+import { addDays, proposeFridayRange } from '../../src/domain/report-modes';
 import { nextUpcomingFriday } from '../../src/client/features/schedules/combined-friday-wa';
 import { todayIn } from '../../src/client/ui/format';
 import {
@@ -37,6 +37,7 @@ test('Wave 2 Schedules, Studies, Announcements, Combined Friday WA, Inventory Lo
   runtimeGuards,
 }) => {
   const todayYmd = todayIn('Asia/Jakarta');
+  const fridayPeriodDate = proposeFridayRange(todayYmd, '2026-10-01', 'sat_fri').period.from;
   const upcomingFriday = nextUpcomingFriday(todayYmd);
   const nonFridayDate = addDays(upcomingFriday, 1);
   const announcementEnd = addDays(todayYmd, 7);
@@ -58,6 +59,7 @@ test('Wave 2 Schedules, Studies, Announcements, Combined Friday WA, Inventory Lo
     .getByRole('button', { name: '+ Masuk' })
     .click();
   await page.getByLabel('Nominal (Rp)').fill('1500000');
+  await page.getByLabel('Tanggal transaksi').fill(fridayPeriodDate);
   await page.getByLabel('Keterangan publik (opsional)').fill('Infak Jumat Gelombang Dua');
   await page
     .getByLabel('Catatan internal (tidak tampil di laporan publik)')
