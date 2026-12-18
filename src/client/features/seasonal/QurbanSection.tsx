@@ -10,7 +10,11 @@ import {
   type QurbanPaymentStatus,
   type QurbanSpecies,
 } from '../../../domain/seasonal';
-import type { QurbanDistributionDto, QurbanParticipantDto } from '../../../shared/contracts';
+import type {
+  ApiError,
+  QurbanDistributionDto,
+  QurbanParticipantDto,
+} from '../../../shared/contracts';
 import {
   apiClient,
   type QurbanAnimalWithParticipantsDto,
@@ -26,6 +30,7 @@ import {
   buildUpdateQurbanAnimalPayload,
   buildUpdateQurbanParticipantPayload,
   canAddParticipantToAnimal,
+  classifySeasonalMutationError,
   emptyQurbanAnimalForm,
   emptyQurbanDistributionForm,
   emptyQurbanParticipantForm,
@@ -39,6 +44,7 @@ import {
   qurbanAnimalFormFromItem,
   qurbanParticipantFormFromItem,
   qurbanPaymentBadgeClass,
+  resolveScopedSnapshotView,
   resolveSelectedPeriodId,
   seasonalPeriodBadgeClass,
   seasonalPeriodStatusLabel,
@@ -50,6 +56,8 @@ import {
   type QurbanDistributionFormState,
   type QurbanParticipantFormState,
   type QurbanPeriodFormState,
+  type ScopedLoadState,
+  type ScopedReadySnapshot,
 } from './seasonal-helpers';
 
 interface QurbanSectionProps {
@@ -58,18 +66,13 @@ interface QurbanSectionProps {
   canWrite: boolean;
 }
 
-type PeriodsLoadState =
-  | { key: string; status: 'ready'; periods: QurbanPeriodWithSummaryDto[] }
-  | { key: string; status: 'error'; errorMessage: string };
+interface QurbanPeriodDetailSnapshot {
+  animals: QurbanAnimalWithParticipantsDto[];
+  distributions: QurbanDistributionDto[];
+}
 
-type DetailLoadState =
-  | {
-      key: string;
-      status: 'ready';
-      animals: QurbanAnimalWithParticipantsDto[];
-      distributions: QurbanDistributionDto[];
-    }
-  | { key: string; status: 'error'; errorMessage: string };
+type PeriodsLoadState = ScopedLoadState<QurbanPeriodWithSummaryDto[]>;
+type DetailLoadState = ScopedLoadState<QurbanPeriodDetailSnapshot>;
 
 function formatDistributionTimestamp(value: string, timeZone: TimeZone): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -84,10 +87,16 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
 
   const [periodsTick, setPeriodsTick] = useState(0);
   const [periodsState, setPeriodsState] = useState<PeriodsLoadState | null>(null);
+  const [lastReadyPeriods, setLastReadyPeriods] = useState<
+    ScopedReadySnapshot<QurbanPeriodWithSummaryDto[]> | null
+  >(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
 
   const [detailTick, setDetailTick] = useState(0);
   const [detailState, setDetailState] = useState<DetailLoadState | null>(null);
+  const [lastReadyDetail, setLastReadyDetail] = useState<
+    ScopedReadySnapshot<QurbanPeriodDetailSnapshot> | null
+  >(null);
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -128,6 +137,7 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
   const [distAlert, setDistAlert] = useState<string | null>(null);
   const [distErrors, setDistErrors] = useState<Record<string, string>>({});
 
+  const periodsScopeKey = masjidId;
   const periodsRequestKey = `${masjidId}:qp:${String(periodsTick)}`;
 
   useEffect(() => {
@@ -142,22 +152,29 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
         });
         return;
       }
+      setLastReadyPeriods({ scopeKey: periodsScopeKey, data: res.data });
       setPeriodsState({
         key: periodsRequestKey,
         status: 'ready',
-        periods: res.data,
+        data: res.data,
       });
     });
     return () => {
       active = false;
     };
-  }, [masjidId, periodsRequestKey]);
+  }, [masjidId, periodsScopeKey, periodsRequestKey]);
 
   const activePeriodsState = periodsState?.key === periodsRequestKey ? periodsState : null;
-  const periods = useMemo(
-    () => (activePeriodsState?.status === 'ready' ? activePeriodsState.periods : []),
-    [activePeriodsState],
+  const periodsView = useMemo(
+    () =>
+      resolveScopedSnapshotView({
+        scopeKey: periodsScopeKey,
+        activeState: activePeriodsState,
+        lastReady: lastReadyPeriods,
+      }),
+    [periodsScopeKey, activePeriodsState, lastReadyPeriods],
   );
+  const periods = useMemo(() => periodsView.readyData ?? [], [periodsView.readyData]);
   const activePeriodId = useMemo(
     () => resolveSelectedPeriodId(periods, selectedPeriodId),
     [periods, selectedPeriodId],
@@ -167,13 +184,15 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     [periods, activePeriodId],
   );
 
+  const detailScopeKey = activePeriodId === null ? null : `${masjidId}:${activePeriodId}`;
   const detailRequestKey =
     activePeriodId === null ? '' : `${masjidId}:qd:${activePeriodId}:${String(detailTick)}`;
 
   useEffect(() => {
-    if (activePeriodId === null) return undefined;
+    if (activePeriodId === null || detailScopeKey === null) return undefined;
     let active = true;
     const currentKey = detailRequestKey;
+    const currentScopeKey = detailScopeKey;
     const periodId = activePeriodId;
 
     void Promise.all([
@@ -197,21 +216,35 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
         });
         return;
       }
+      const nextDetail: QurbanPeriodDetailSnapshot = {
+        animals: animalsRes.data,
+        distributions: distRes.data,
+      };
+      setLastReadyDetail({ scopeKey: currentScopeKey, data: nextDetail });
       setDetailState({
         key: currentKey,
         status: 'ready',
-        animals: animalsRes.data,
-        distributions: distRes.data,
+        data: nextDetail,
       });
     });
 
     return () => {
       active = false;
     };
-  }, [masjidId, activePeriodId, detailRequestKey]);
+  }, [masjidId, activePeriodId, detailScopeKey, detailRequestKey]);
 
   const activeDetailState =
     activePeriodId !== null && detailState?.key === detailRequestKey ? detailState : null;
+  const detailView = useMemo(
+    () =>
+      resolveScopedSnapshotView({
+        scopeKey: detailScopeKey,
+        activeState: activeDetailState,
+        lastReady: lastReadyDetail,
+      }),
+    [detailScopeKey, activeDetailState, lastReadyDetail],
+  );
+  const isRefreshing = periodsView.isRefreshing || detailView.isRefreshing;
 
   const isPeriodOpen = selectedPeriod?.status === 'open';
   const canMutatePeriod = canWrite && isPeriodOpen;
@@ -225,13 +258,10 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     [periods],
   );
 
-  const animals = useMemo(
-    () => (activeDetailState?.status === 'ready' ? activeDetailState.animals : []),
-    [activeDetailState],
-  );
+  const animals = useMemo(() => detailView.readyData?.animals ?? [], [detailView.readyData]);
   const distributions = useMemo(
-    () => (activeDetailState?.status === 'ready' ? activeDetailState.distributions : []),
-    [activeDetailState],
+    () => detailView.readyData?.distributions ?? [],
+    [detailView.readyData],
   );
 
   const paidParticipantCount = useMemo(
@@ -280,6 +310,33 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     setDetailTick((c) => c + 1);
   }
 
+  function handleQurbanItemError(
+    error: ApiError,
+    options: {
+      hasOpenForm: boolean;
+      setAlert?: (msg: string | null) => void;
+      setErrors?: (errs: Record<string, string>) => void;
+      alwaysRefreshOnError?: boolean;
+    },
+  ) {
+    const outcome = classifySeasonalMutationError(error, {
+      hasOpenForm: options.hasOpenForm,
+      ...(options.alwaysRefreshOnError === true ? { alwaysRefreshOnError: true } : {}),
+    });
+    if (outcome.closeItemForms) {
+      closeItemForms();
+    }
+    if (outcome.target === 'banner') {
+      setErrorBanner(outcome.bannerMessage);
+    } else {
+      options.setAlert?.(outcome.formAlert);
+      options.setErrors?.(outcome.formFieldErrors);
+    }
+    if (outcome.shouldRefresh) {
+      refreshQurbanData();
+    }
+  }
+
   async function handleCreatePeriod(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canWrite || busy) return;
@@ -309,7 +366,7 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
       closeItemForms();
       setSelectedPeriodId(res.data.id);
       setStatusBanner(`Periode kurban "${res.data.title}" berhasil dibuat.`);
-      refreshQurbanData();
+      setPeriodsTick((c) => c + 1);
     } finally {
       setBusy(false);
     }
@@ -367,9 +424,11 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
           buildCreateQurbanAnimalPayload(selectedPeriod.id, validated.value),
         );
         if (!res.ok) {
-          setAnimalAlert(res.error.message);
-          setAnimalErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-          if (res.error.code === 'PERIOD_CLOSED') refreshQurbanData();
+          handleQurbanItemError(res.error, {
+            hasOpenForm: true,
+            setAlert: setAnimalAlert,
+            setErrors: setAnimalErrors,
+          });
           return;
         }
         setAnimalFormOpen(false);
@@ -397,9 +456,11 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     try {
       const res = await apiClient.updateQurbanAnimal(masjidId, editingAnimal.id, patch);
       if (!res.ok) {
-        setAnimalAlert(res.error.message);
-        setAnimalErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') refreshQurbanData();
+        handleQurbanItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setAnimalAlert,
+          setErrors: setAnimalErrors,
+        });
         return;
       }
       setAnimalFormOpen(false);
@@ -423,8 +484,10 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     try {
       const res = await apiClient.updateQurbanAnimal(masjidId, animal.id, { status: nextStatus });
       if (!res.ok) {
-        setErrorBanner(res.error.message);
-        refreshQurbanData();
+        handleQurbanItemError(res.error, {
+          hasOpenForm: false,
+          alwaysRefreshOnError: true,
+        });
         return;
       }
       setStatusBanner(
@@ -469,11 +532,11 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
           buildCreateQurbanParticipantPayload(validated.value),
         );
         if (!res.ok) {
-          setParticipantAlert(res.error.message);
-          setParticipantErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-          if (res.error.code === 'ANIMAL_FULL' || res.error.code === 'PERIOD_CLOSED') {
-            refreshQurbanData();
-          }
+          handleQurbanItemError(res.error, {
+            hasOpenForm: true,
+            setAlert: setParticipantAlert,
+            setErrors: setParticipantErrors,
+          });
           return;
         }
         setParticipantFormOpen(false);
@@ -506,9 +569,11 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
         patch,
       );
       if (!res.ok) {
-        setParticipantAlert(res.error.message);
-        setParticipantErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') refreshQurbanData();
+        handleQurbanItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setParticipantAlert,
+          setErrors: setParticipantErrors,
+        });
         return;
       }
       setParticipantFormOpen(false);
@@ -535,8 +600,7 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
         paymentStatus: nextStatus,
       });
       if (!res.ok) {
-        setErrorBanner(res.error.message);
-        if (res.error.code === 'PERIOD_CLOSED') refreshQurbanData();
+        handleQurbanItemError(res.error, { hasOpenForm: false });
         return;
       }
       setStatusBanner(
@@ -568,9 +632,11 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
     try {
       const res = await apiClient.createQurbanDistribution(masjidId, validated.value);
       if (!res.ok) {
-        setDistAlert(res.error.message);
-        setDistErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') refreshQurbanData();
+        handleQurbanItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setDistAlert,
+          setErrors: setDistErrors,
+        });
         return;
       }
       setDistFormOpen(false);
@@ -615,9 +681,9 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
           ) : null}
         </div>
 
-        {activePeriodsState?.status === 'error' ? (
+        {periodsView.errorMessage !== null ? (
           <>
-            <StatusBanner tone="danger" message={activePeriodsState.errorMessage} />
+            <StatusBanner tone="danger" message={periodsView.errorMessage} />
             <div className="actions">
               <button
                 type="button"
@@ -630,52 +696,65 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
               </button>
             </div>
           </>
-        ) : activePeriodsState === null ? (
+        ) : null}
+
+        {periodsView.isInitialLoading ? (
           <p className="muted" aria-live="polite">
             Memuat periode kurban...
           </p>
-        ) : periods.length === 0 ? (
-          <p className="muted">
-            Belum ada periode kurban. Buat periode baru (misalnya Iduladha 1448H) untuk mulai
-            mencatat hewan dan peserta kurban.
-          </p>
-        ) : (
-          <>
-            <SelectField
-              id={`${prefix}-qurban-period`}
-              label="Pilih periode kurban"
-              value={activePeriodId ?? ''}
-              options={periodOptions}
-              disabled={busy}
-              onChange={(val) => {
-                setSelectedPeriodId(val);
-                closeItemForms();
-              }}
-            />
+        ) : null}
 
-            {selectedPeriod !== null ? (
-              <div className="seasonal-period-meta">
-                <span className={seasonalPeriodBadgeClass(selectedPeriod.status)}>
-                  {seasonalPeriodStatusLabel(selectedPeriod.status)}
-                </span>
-                {canWrite ? (
-                  <button
-                    type="button"
-                    className="button-secondary button-compact"
-                    disabled={busy}
-                    onClick={() => {
-                      void handleTogglePeriodStatus();
-                    }}
-                  >
-                    {selectedPeriod.status === 'open'
-                      ? 'Tutup Periode Kurban'
-                      : 'Buka Kembali Periode'}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </>
-        )}
+        {periodsView.readyData !== null ? (
+          periods.length === 0 ? (
+            <>
+              <p className="muted">
+                Belum ada periode kurban. Buat periode baru (misalnya Iduladha 1448H) untuk mulai
+                mencatat hewan dan peserta kurban.
+              </p>
+              {periodsView.isRefreshing ? (
+                <p className="muted" role="status" aria-live="polite">
+                  Memperbarui daftar periode...
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <SelectField
+                id={`${prefix}-qurban-period`}
+                label="Pilih periode kurban"
+                value={activePeriodId ?? ''}
+                options={periodOptions}
+                disabled={busy}
+                onChange={(val) => {
+                  setSelectedPeriodId(val);
+                  closeItemForms();
+                }}
+              />
+
+              {selectedPeriod !== null ? (
+                <div className="seasonal-period-meta">
+                  <span className={seasonalPeriodBadgeClass(selectedPeriod.status)}>
+                    {seasonalPeriodStatusLabel(selectedPeriod.status)}
+                  </span>
+                  {canWrite ? (
+                    <button
+                      type="button"
+                      className="button-secondary button-compact"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleTogglePeriodStatus();
+                      }}
+                    >
+                      {selectedPeriod.status === 'open'
+                        ? 'Tutup Periode Kurban'
+                        : 'Buka Kembali Periode'}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          )
+        ) : null}
 
         {canWrite && periodFormOpen ? (
           <div className="form-section-box" role="region" aria-label="Formulir periode kurban baru">
@@ -744,7 +823,14 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
 
       {selectedPeriod !== null ? (
         <section className="panel" aria-label="Ringkasan periode kurban">
-          <h3>Ringkasan {selectedPeriod.title}</h3>
+          <div className="seasonal-row-head">
+            <h3>Ringkasan {selectedPeriod.title}</h3>
+            {isRefreshing ? (
+              <span className="muted" role="status" aria-live="polite">
+                Memperbarui data...
+              </span>
+            ) : null}
+          </div>
           <div className="summary-stats">
             <div className="stat-card seasonal-stat-card">
               <span className="stat-label">Jumlah Hewan</span>
@@ -764,7 +850,7 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
                 {String(selectedPeriod.summary.totalSharesMax)} bagian
               </span>
               <span className="hub-row-sub tabular-nums">
-                {activeDetailState?.status === 'ready'
+                {detailView.readyData !== null
                   ? `${String(paidParticipantCount)} peserta lunas`
                   : 'Memuat rincian peserta...'}
               </span>
@@ -783,16 +869,18 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
                 {String(selectedPeriod.summary.totalPackets)} kantong
               </span>
               <span className="hub-row-sub tabular-nums">
-                {String(distributions.length)} penyaluran tercatat
+                {detailView.readyData !== null
+                  ? `${String(distributions.length)} penyaluran tercatat`
+                  : 'Memuat rincian penyaluran...'}
               </span>
             </div>
           </div>
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState?.status === 'error' ? (
+      {selectedPeriod !== null && detailView.errorMessage !== null ? (
         <section className="panel">
-          <StatusBanner tone="danger" message={activeDetailState.errorMessage} />
+          <StatusBanner tone="danger" message={detailView.errorMessage} />
           <div className="actions">
             <button
               type="button"
@@ -807,13 +895,13 @@ export function QurbanSection({ masjidId, timeZone, canWrite }: QurbanSectionPro
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState === null ? (
+      {selectedPeriod !== null && detailView.isInitialLoading ? (
         <section className="panel" aria-live="polite">
           <p className="muted">Memuat daftar hewan, peserta, dan distribusi kurban...</p>
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState?.status === 'ready' ? (
+      {selectedPeriod !== null && detailView.readyData !== null ? (
         <>
           {/* 1. Hewan & Peserta Kurban */}
           <section className="panel" aria-label="Hewan dan peserta kurban">

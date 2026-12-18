@@ -215,6 +215,127 @@ export function resolveSelectedPeriodId(
   return periods.find((p) => p.status === 'open')?.id ?? periods[0]?.id ?? null;
 }
 
+export type ScopedLoadState<TData> =
+  | { key: string; status: 'ready'; data: TData }
+  | { key: string; status: 'error'; errorMessage: string };
+
+export interface ScopedReadySnapshot<TData> {
+  scopeKey: string;
+  data: TData;
+}
+
+export interface ResolvedScopedView<TData> {
+  readyData: TData | null;
+  isInitialLoading: boolean;
+  isRefreshing: boolean;
+  errorMessage: string | null;
+}
+
+/**
+ * Resolves a non-destructive view snapshot for a scoped async resource (e.g. masjid periods
+ * or masjid+period detail). Preserves the last ready snapshot matching `scopeKey` while a
+ * background refresh is in flight or transiently errors so lists, open forms, scroll, and
+ * focus remain intact, while resetting cleanly when `scopeKey` changes across masjids or periods.
+ */
+export function resolveScopedSnapshotView<TData>(params: {
+  scopeKey: string | null;
+  activeState: ScopedLoadState<TData> | null;
+  lastReady: ScopedReadySnapshot<TData> | null;
+}): ResolvedScopedView<TData> {
+  if (params.scopeKey === null) {
+    return {
+      readyData: null,
+      isInitialLoading: false,
+      isRefreshing: false,
+      errorMessage: null,
+    };
+  }
+  const activeReady = params.activeState?.status === 'ready' ? params.activeState.data : null;
+  const preservedReady =
+    activeReady === null && params.lastReady?.scopeKey === params.scopeKey
+      ? params.lastReady.data
+      : null;
+  const readyData = activeReady ?? preservedReady;
+  const errorMessage =
+    params.activeState?.status === 'error' ? params.activeState.errorMessage : null;
+  const isInitialLoading = params.activeState === null && readyData === null;
+  const isRefreshing = params.activeState === null && readyData !== null;
+
+  return {
+    readyData,
+    isInitialLoading,
+    isRefreshing,
+    errorMessage,
+  };
+}
+
+export interface SeasonalMutationErrorOutcome {
+  target: 'banner' | 'form';
+  bannerMessage: string | null;
+  formAlert: string | null;
+  formFieldErrors: Record<string, string>;
+  closeItemForms: boolean;
+  shouldRefresh: boolean;
+  keepReceiptCommandId: boolean;
+}
+
+/**
+ * Classifies a failed seasonal item mutation API error into deterministic UI actions:
+ * - `PERIOD_CLOSED`: promotes the rejection message to the top error banner, closes uneditable
+ *   item forms/dialogs cleanly, and triggers a background refresh for the closed period state.
+ * - `ANIMAL_FULL`: keeps the open participant form alive with its alert while refreshing quotas.
+ * - Other errors: routes to the form alert (with remapped fieldErrors) when a form is open,
+ *   or to the top error banner for inline quick actions.
+ */
+export function classifySeasonalMutationError(
+  error: {
+    code: string;
+    message: string;
+    fieldErrors?: Record<string, string> | undefined;
+  },
+  options: {
+    hasOpenForm: boolean;
+    alwaysRefreshOnError?: boolean;
+  },
+): SeasonalMutationErrorOutcome {
+  if (error.code === 'PERIOD_CLOSED') {
+    return {
+      target: 'banner',
+      bannerMessage: error.message,
+      formAlert: null,
+      formFieldErrors: {},
+      closeItemForms: true,
+      shouldRefresh: true,
+      keepReceiptCommandId: false,
+    };
+  }
+
+  const shouldRefresh =
+    error.code === 'ANIMAL_FULL' || options.alwaysRefreshOnError === true;
+
+  if (!options.hasOpenForm) {
+    return {
+      target: 'banner',
+      bannerMessage: error.message,
+      formAlert: null,
+      formFieldErrors: {},
+      closeItemForms: false,
+      shouldRefresh,
+      keepReceiptCommandId: false,
+    };
+  }
+
+  return {
+    target: 'form',
+    bannerMessage: null,
+    formAlert: error.message,
+    formFieldErrors: mapSeasonalFieldErrors(error.fieldErrors),
+    closeItemForms: false,
+    shouldRefresh,
+    keepReceiptCommandId: shouldKeepReceiptCommandId(error.code),
+  };
+}
+
 type ValidationResult<T> =
   | { ok: true; value: T }
   | { ok: false; message: string; fieldErrors: Record<string, string> };

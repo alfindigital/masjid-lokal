@@ -9,6 +9,7 @@ import {
   type ZakatKind,
 } from '../../../domain/seasonal';
 import type {
+  ApiError,
   ZakatDistributionDto,
   ZakatMustahikDto,
   ZakatReceiptDto,
@@ -30,6 +31,7 @@ import {
   buildCreateZakatDistPayload,
   buildUpdateMustahikPayload,
   buildUpdateZakatDistPayload,
+  classifySeasonalMutationError,
   computeStandardFitrahTexts,
   emptyZakatDistributionForm,
   emptyZakatMustahikForm,
@@ -38,6 +40,7 @@ import {
   formatZakatMoneyAndRice,
   mapSeasonalFieldErrors,
   PAYMENT_FORM_OPTIONS,
+  resolveScopedSnapshotView,
   resolveSelectedPeriodId,
   seasonalPeriodBadgeClass,
   seasonalPeriodStatusLabel,
@@ -53,6 +56,8 @@ import {
   zakatDistBadgeClass,
   zakatDistributionFormFromItem,
   zakatMustahikFormFromItem,
+  type ScopedLoadState,
+  type ScopedReadySnapshot,
   type SeasonalPaymentForm,
   type ZakatDistributionFormState,
   type ZakatMustahikFormState,
@@ -66,20 +71,15 @@ interface ZakatSectionProps {
   canWrite: boolean;
 }
 
-type PeriodsLoadState =
-  | { key: string; status: 'ready'; periods: ZakatPeriodWithSummaryDto[] }
-  | { key: string; status: 'error'; errorMessage: string };
+interface ZakatPeriodDetailSnapshot {
+  receipts: ZakatReceiptDto[];
+  summary: ZakatSummaryDto;
+  mustahiks: ZakatMustahikDto[];
+  distributions: ZakatDistributionDto[];
+}
 
-type DetailLoadState =
-  | {
-      key: string;
-      status: 'ready';
-      receipts: ZakatReceiptDto[];
-      summary: ZakatSummaryDto;
-      mustahiks: ZakatMustahikDto[];
-      distributions: ZakatDistributionDto[];
-    }
-  | { key: string; status: 'error'; errorMessage: string };
+type PeriodsLoadState = ScopedLoadState<ZakatPeriodWithSummaryDto[]>;
+type DetailLoadState = ScopedLoadState<ZakatPeriodDetailSnapshot>;
 
 type OverDistributionPending =
   | { mode: 'create'; payload: CreateZakatDistributionRequest; message: string }
@@ -96,10 +96,16 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
   const [periodsTick, setPeriodsTick] = useState(0);
   const [periodsState, setPeriodsState] = useState<PeriodsLoadState | null>(null);
+  const [lastReadyPeriods, setLastReadyPeriods] = useState<
+    ScopedReadySnapshot<ZakatPeriodWithSummaryDto[]> | null
+  >(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string | null>(null);
 
   const [detailTick, setDetailTick] = useState(0);
   const [detailState, setDetailState] = useState<DetailLoadState | null>(null);
+  const [lastReadyDetail, setLastReadyDetail] = useState<
+    ScopedReadySnapshot<ZakatPeriodDetailSnapshot> | null
+  >(null);
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -143,6 +149,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
   const [distErrors, setDistErrors] = useState<Record<string, string>>({});
   const [overDistPending, setOverDistPending] = useState<OverDistributionPending | null>(null);
 
+  const periodsScopeKey = masjidId;
   const periodsRequestKey = `${masjidId}:zp:${String(periodsTick)}`;
 
   useEffect(() => {
@@ -157,22 +164,29 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         });
         return;
       }
+      setLastReadyPeriods({ scopeKey: periodsScopeKey, data: res.data });
       setPeriodsState({
         key: periodsRequestKey,
         status: 'ready',
-        periods: res.data,
+        data: res.data,
       });
     });
     return () => {
       active = false;
     };
-  }, [masjidId, periodsRequestKey]);
+  }, [masjidId, periodsScopeKey, periodsRequestKey]);
 
   const activePeriodsState = periodsState?.key === periodsRequestKey ? periodsState : null;
-  const periods = useMemo(
-    () => (activePeriodsState?.status === 'ready' ? activePeriodsState.periods : []),
-    [activePeriodsState],
+  const periodsView = useMemo(
+    () =>
+      resolveScopedSnapshotView({
+        scopeKey: periodsScopeKey,
+        activeState: activePeriodsState,
+        lastReady: lastReadyPeriods,
+      }),
+    [periodsScopeKey, activePeriodsState, lastReadyPeriods],
   );
+  const periods = useMemo(() => periodsView.readyData ?? [], [periodsView.readyData]);
   const activePeriodId = useMemo(
     () => resolveSelectedPeriodId(periods, selectedPeriodId),
     [periods, selectedPeriodId],
@@ -182,13 +196,15 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     [periods, activePeriodId],
   );
 
+  const detailScopeKey = activePeriodId === null ? null : `${masjidId}:${activePeriodId}`;
   const detailRequestKey =
     activePeriodId === null ? '' : `${masjidId}:zd:${activePeriodId}:${String(detailTick)}`;
 
   useEffect(() => {
-    if (activePeriodId === null) return undefined;
+    if (activePeriodId === null || detailScopeKey === null) return undefined;
     let active = true;
     const currentKey = detailRequestKey;
+    const currentScopeKey = detailScopeKey;
     const periodId = activePeriodId;
 
     void Promise.all([
@@ -221,23 +237,37 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         });
         return;
       }
-      setDetailState({
-        key: currentKey,
-        status: 'ready',
+      const nextDetail: ZakatPeriodDetailSnapshot = {
         receipts: receiptsRes.data.receipts,
         summary: receiptsRes.data.summary,
         mustahiks: mustahiksRes.data,
         distributions: distRes.data,
+      };
+      setLastReadyDetail({ scopeKey: currentScopeKey, data: nextDetail });
+      setDetailState({
+        key: currentKey,
+        status: 'ready',
+        data: nextDetail,
       });
     });
 
     return () => {
       active = false;
     };
-  }, [masjidId, activePeriodId, detailRequestKey]);
+  }, [masjidId, activePeriodId, detailScopeKey, detailRequestKey]);
 
   const activeDetailState =
     activePeriodId !== null && detailState?.key === detailRequestKey ? detailState : null;
+  const detailView = useMemo(
+    () =>
+      resolveScopedSnapshotView({
+        scopeKey: detailScopeKey,
+        activeState: activeDetailState,
+        lastReady: lastReadyDetail,
+      }),
+    [detailScopeKey, activeDetailState, lastReadyDetail],
+  );
+  const isRefreshing = periodsView.isRefreshing || detailView.isRefreshing;
 
   const isPeriodOpen = selectedPeriod?.status === 'open';
   const canMutatePeriod = canWrite && isPeriodOpen;
@@ -252,21 +282,21 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
   );
 
   const receipts = useMemo(
-    () => (activeDetailState?.status === 'ready' ? activeDetailState.receipts : []),
-    [activeDetailState],
+    () => detailView.readyData?.receipts ?? [],
+    [detailView.readyData],
   );
   const mustahiks = useMemo(
-    () => (activeDetailState?.status === 'ready' ? activeDetailState.mustahiks : []),
-    [activeDetailState],
+    () => detailView.readyData?.mustahiks ?? [],
+    [detailView.readyData],
   );
   const distributions = useMemo(
-    () => (activeDetailState?.status === 'ready' ? activeDetailState.distributions : []),
-    [activeDetailState],
+    () => detailView.readyData?.distributions ?? [],
+    [detailView.readyData],
   );
   const summary =
     activeDetailState?.status === 'ready'
-      ? activeDetailState.summary
-      : (selectedPeriod?.summary ?? null);
+      ? activeDetailState.data.summary
+      : (selectedPeriod?.summary ?? detailView.readyData?.summary ?? null);
 
   const mustahikById = useMemo(
     () => new Map(mustahiks.map((item) => [item.id, item])),
@@ -312,6 +342,38 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     setDetailTick((c) => c + 1);
   }
 
+  function handleZakatItemError(
+    error: ApiError,
+    options: {
+      hasOpenForm: boolean;
+      setAlert?: (msg: string | null) => void;
+      setErrors?: (errs: Record<string, string>) => void;
+      isReceipt?: boolean;
+    },
+  ) {
+    const outcome = classifySeasonalMutationError(error, {
+      hasOpenForm: options.hasOpenForm,
+    });
+    if (options.isReceipt === true) {
+      setReceiptErrorCode(outcome.closeItemForms ? null : error.code);
+      if (!outcome.keepReceiptCommandId) {
+        receiptCmdRef.current = null;
+      }
+    }
+    if (outcome.closeItemForms) {
+      closeItemForms();
+    }
+    if (outcome.target === 'banner') {
+      setErrorBanner(outcome.bannerMessage);
+    } else {
+      options.setAlert?.(outcome.formAlert);
+      options.setErrors?.(outcome.formFieldErrors);
+    }
+    if (outcome.shouldRefresh) {
+      refreshZakatData();
+    }
+  }
+
   function onReceiptFieldEdited() {
     if (receiptErrorCode !== null && !shouldKeepReceiptCommandId(receiptErrorCode)) {
       receiptCmdRef.current = null;
@@ -349,7 +411,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
       closeItemForms();
       setSelectedPeriodId(res.data.id);
       setStatusBanner(`Periode zakat "${res.data.title}" berhasil dibuat.`);
-      refreshZakatData();
+      setPeriodsTick((c) => c + 1);
     } finally {
       setBusy(false);
     }
@@ -438,15 +500,12 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     try {
       const res = await apiClient.createZakatReceipt(masjidId, validated.value);
       if (!res.ok) {
-        setReceiptErrorCode(res.error.code);
-        if (!shouldKeepReceiptCommandId(res.error.code)) {
-          receiptCmdRef.current = null;
-        }
-        setReceiptAlert(res.error.message);
-        setReceiptErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') {
-          refreshZakatData();
-        }
+        handleZakatItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setReceiptAlert,
+          setErrors: setReceiptErrors,
+          isReceipt: true,
+        });
         return;
       }
 
@@ -484,9 +543,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           buildCreateMustahikPayload(selectedPeriod.id, validated.value),
         );
         if (!res.ok) {
-          setMustahikAlert(res.error.message);
-          setMustahikErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-          if (res.error.code === 'PERIOD_CLOSED') refreshZakatData();
+          handleZakatItemError(res.error, {
+            hasOpenForm: true,
+            setAlert: setMustahikAlert,
+            setErrors: setMustahikErrors,
+          });
           return;
         }
         setMustahikFormOpen(false);
@@ -514,9 +575,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     try {
       const res = await apiClient.updateZakatMustahik(masjidId, editingMustahik.id, patch);
       if (!res.ok) {
-        setMustahikAlert(res.error.message);
-        setMustahikErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') refreshZakatData();
+        handleZakatItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setMustahikAlert,
+          setErrors: setMustahikErrors,
+        });
         return;
       }
       setMustahikFormOpen(false);
@@ -553,9 +616,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
             setOverDistPending({ mode: 'create', payload, message: res.error.message });
             return;
           }
-          setDistAlert(res.error.message);
-          setDistErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-          if (res.error.code === 'PERIOD_CLOSED') refreshZakatData();
+          handleZakatItemError(res.error, {
+            hasOpenForm: true,
+            setAlert: setDistAlert,
+            setErrors: setDistErrors,
+          });
           return;
         }
         setDistFormOpen(false);
@@ -593,9 +658,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           });
           return;
         }
-        setDistAlert(res.error.message);
-        setDistErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        if (res.error.code === 'PERIOD_CLOSED') refreshZakatData();
+        handleZakatItemError(res.error, {
+          hasOpenForm: true,
+          setAlert: setDistAlert,
+          setErrors: setDistErrors,
+        });
         return;
       }
       setDistFormOpen(false);
@@ -626,8 +693,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           });
           return;
         }
-        setErrorBanner(res.error.message);
-        if (res.error.code === 'PERIOD_CLOSED') refreshZakatData();
+        handleZakatItemError(res.error, { hasOpenForm: false });
         return;
       }
       setStatusBanner('Status penyaluran zakat diperbarui menjadi Disalurkan.');
@@ -652,8 +718,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           confirmOverDistribution: true,
         });
         if (!res.ok) {
-          setDistAlert(res.error.message);
-          setDistErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
+          handleZakatItemError(res.error, {
+            hasOpenForm: distFormOpen,
+            setAlert: setDistAlert,
+            setErrors: setDistErrors,
+          });
           return;
         }
         setDistFormOpen(false);
@@ -668,12 +737,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         confirmOverDistribution: true,
       });
       if (!res.ok) {
-        if (distFormOpen) {
-          setDistAlert(res.error.message);
-          setDistErrors(mapSeasonalFieldErrors(res.error.fieldErrors));
-        } else {
-          setErrorBanner(res.error.message);
-        }
+        handleZakatItemError(res.error, {
+          hasOpenForm: distFormOpen,
+          setAlert: setDistAlert,
+          setErrors: setDistErrors,
+        });
         return;
       }
       setDistFormOpen(false);
@@ -715,9 +783,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           ) : null}
         </div>
 
-        {activePeriodsState?.status === 'error' ? (
+        {periodsView.errorMessage !== null ? (
           <>
-            <StatusBanner tone="danger" message={activePeriodsState.errorMessage} />
+            <StatusBanner tone="danger" message={periodsView.errorMessage} />
             <div className="actions">
               <button
                 type="button"
@@ -730,59 +798,72 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
               </button>
             </div>
           </>
-        ) : activePeriodsState === null ? (
+        ) : null}
+
+        {periodsView.isInitialLoading ? (
           <p className="muted" aria-live="polite">
             Memuat periode zakat...
           </p>
-        ) : periods.length === 0 ? (
-          <p className="muted">
-            Belum ada periode zakat. Buat periode baru (misalnya Ramadhan 1448H) untuk mulai
-            mencatat penerimaan dan mustahik.
-          </p>
-        ) : (
-          <>
-            <SelectField
-              id={`${prefix}-zakat-period`}
-              label="Pilih periode zakat"
-              value={activePeriodId ?? ''}
-              options={periodOptions}
-              disabled={busy}
-              onChange={(val) => {
-                setSelectedPeriodId(val);
-                closeItemForms();
-              }}
-            />
+        ) : null}
 
-            {selectedPeriod !== null ? (
-              <div className="seasonal-period-meta">
-                <div className="entry-badges">
-                  <span className={seasonalPeriodBadgeClass(selectedPeriod.status)}>
-                    {seasonalPeriodStatusLabel(selectedPeriod.status)}
-                  </span>
-                  <span className="entry-badge entry-badge-neutral tabular-nums">
-                    Standar Fitrah: {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} /{' '}
-                    {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} per jiwa
-                  </span>
+        {periodsView.readyData !== null ? (
+          periods.length === 0 ? (
+            <>
+              <p className="muted">
+                Belum ada periode zakat. Buat periode baru (misalnya Ramadhan 1448H) untuk mulai
+                mencatat penerimaan dan mustahik.
+              </p>
+              {periodsView.isRefreshing ? (
+                <p className="muted" role="status" aria-live="polite">
+                  Memperbarui daftar periode...
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <SelectField
+                id={`${prefix}-zakat-period`}
+                label="Pilih periode zakat"
+                value={activePeriodId ?? ''}
+                options={periodOptions}
+                disabled={busy}
+                onChange={(val) => {
+                  setSelectedPeriodId(val);
+                  closeItemForms();
+                }}
+              />
+
+              {selectedPeriod !== null ? (
+                <div className="seasonal-period-meta">
+                  <div className="entry-badges">
+                    <span className={seasonalPeriodBadgeClass(selectedPeriod.status)}>
+                      {seasonalPeriodStatusLabel(selectedPeriod.status)}
+                    </span>
+                    <span className="entry-badge entry-badge-neutral tabular-nums">
+                      Standar Fitrah: {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} /{' '}
+                      {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} per jiwa
+                    </span>
+                  </div>
+
+                  {canWrite ? (
+                    <button
+                      type="button"
+                      className="button-secondary button-compact"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleTogglePeriodStatus();
+                      }}
+                    >
+                      {selectedPeriod.status === 'open'
+                        ? 'Tutup Periode Zakat'
+                        : 'Buka Kembali Periode'}
+                    </button>
+                  ) : null}
                 </div>
-
-                {canWrite ? (
-                  <button
-                    type="button"
-                    className="button-secondary button-compact"
-                    disabled={busy}
-                    onClick={() => {
-                      void handleTogglePeriodStatus();
-                    }}
-                  >
-                    {selectedPeriod.status === 'open'
-                      ? 'Tutup Periode Zakat'
-                      : 'Buka Kembali Periode'}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </>
-        )}
+              ) : null}
+            </>
+          )
+        ) : null}
 
         {canWrite && periodFormOpen ? (
           <div className="form-section-box" role="region" aria-label="Formulir periode zakat baru">
@@ -884,7 +965,14 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
       {selectedPeriod !== null && summary !== null ? (
         <section className="panel" aria-label="Ringkasan periode zakat">
-          <h3>Ringkasan {selectedPeriod.title}</h3>
+          <div className="seasonal-row-head">
+            <h3>Ringkasan {selectedPeriod.title}</h3>
+            {isRefreshing ? (
+              <span className="muted" role="status" aria-live="polite">
+                Memperbarui data...
+              </span>
+            ) : null}
+          </div>
 
           {summary.isMoneyOverDistributed || summary.isRiceOverDistributed ? (
             <StatusBanner
@@ -952,9 +1040,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState?.status === 'error' ? (
+      {selectedPeriod !== null && detailView.errorMessage !== null ? (
         <section className="panel">
-          <StatusBanner tone="danger" message={activeDetailState.errorMessage} />
+          <StatusBanner tone="danger" message={detailView.errorMessage} />
           <div className="actions">
             <button
               type="button"
@@ -969,13 +1057,13 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState === null ? (
+      {selectedPeriod !== null && detailView.isInitialLoading ? (
         <section className="panel" aria-live="polite">
           <p className="muted">Memuat daftar penerimaan, mustahik, dan distribusi zakat...</p>
         </section>
       ) : null}
 
-      {selectedPeriod !== null && activeDetailState?.status === 'ready' ? (
+      {selectedPeriod !== null && detailView.readyData !== null ? (
         <>
           {/* 1. Penerimaan Zakat (Muzaki) */}
           <section className="panel" aria-label="Penerimaan zakat dari muzaki">

@@ -9,6 +9,7 @@ import {
   buildUpdateQurbanParticipantPayload,
   buildUpdateZakatDistPayload,
   canAddParticipantToAnimal,
+  classifySeasonalMutationError,
   computeStandardFitrahTexts,
   emptyQurbanAnimalForm,
   emptyQurbanDistributionForm,
@@ -24,6 +25,7 @@ import {
   mapSeasonalFieldErrors,
   qurbanAnimalBadgeClass,
   qurbanPaymentBadgeClass,
+  resolveScopedSnapshotView,
   resolveSelectedPeriodId,
   seasonalPeriodBadgeClass,
   seasonalPeriodStatusLabel,
@@ -472,6 +474,258 @@ describe('Wave 3 seasonal UI helpers (Task 5)', () => {
       pricePerShareText: 'Isi iuran',
       paidAmountText: 'Isi setoran',
       muzakiName: 'Wajib diisi',
+    });
+  });
+
+  test('resolveScopedSnapshotView preserves last ready periods/detail across background refreshes and resets cleanly on masjid or period switches', () => {
+    const periodsSnapshot = [
+      { id: 'zp-1', status: 'open' as const },
+      { id: 'zp-2', status: 'closed' as const },
+    ];
+    const detailSnapshot = { count: 4 };
+
+    // Initial load: no snapshot yet
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1',
+        activeState: null,
+        lastReady: null,
+      }),
+    ).toEqual({
+      readyData: null,
+      isInitialLoading: true,
+      isRefreshing: false,
+      errorMessage: null,
+    });
+
+    // Null scope (e.g. no activePeriodId yet): stays empty and not loading
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: null,
+        activeState: null,
+        lastReady: { scopeKey: 'm-1:zp-1', data: detailSnapshot },
+      }),
+    ).toEqual({
+      readyData: null,
+      isInitialLoading: false,
+      isRefreshing: false,
+      errorMessage: null,
+    });
+
+    // Background refresh tick for same masjid: retains periods snapshot & keeps activePeriodId stable
+    const refreshingPeriods = resolveScopedSnapshotView({
+      scopeKey: 'm-1',
+      activeState: null,
+      lastReady: { scopeKey: 'm-1', data: periodsSnapshot },
+    });
+    expect(refreshingPeriods).toEqual({
+      readyData: periodsSnapshot,
+      isInitialLoading: false,
+      isRefreshing: true,
+      errorMessage: null,
+    });
+    expect(resolveSelectedPeriodId(refreshingPeriods.readyData ?? [], 'zp-1')).toBe('zp-1');
+
+    // Background refresh tick for same masjid + period detail: retains detail snapshot (no DOM unmount)
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1:zp-1',
+        activeState: null,
+        lastReady: { scopeKey: 'm-1:zp-1', data: detailSnapshot },
+      }),
+    ).toEqual({
+      readyData: detailSnapshot,
+      isInitialLoading: false,
+      isRefreshing: true,
+      errorMessage: null,
+    });
+
+    // Switching masjidId resets periods snapshot cleanly (no cross-tenant bleed)
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-2',
+        activeState: null,
+        lastReady: { scopeKey: 'm-1', data: periodsSnapshot },
+      }),
+    ).toEqual({
+      readyData: null,
+      isInitialLoading: true,
+      isRefreshing: false,
+      errorMessage: null,
+    });
+
+    // Switching activePeriodId resets detail snapshot cleanly (no cross-period bleed)
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1:zp-2',
+        activeState: null,
+        lastReady: { scopeKey: 'm-1:zp-1', data: detailSnapshot },
+      }),
+    ).toEqual({
+      readyData: null,
+      isInitialLoading: true,
+      isRefreshing: false,
+      errorMessage: null,
+    });
+
+    // Initial error without snapshot
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1',
+        activeState: { key: 'm-1:zp:0', status: 'error', errorMessage: 'Gagal memuat periode.' },
+        lastReady: null,
+      }),
+    ).toEqual({
+      readyData: null,
+      isInitialLoading: false,
+      isRefreshing: false,
+      errorMessage: 'Gagal memuat periode.',
+    });
+
+    // Transient background refresh error keeps existing snapshot mounted while exposing errorMessage
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1:zp-1',
+        activeState: { key: 'm-1:zd:zp-1:1', status: 'error', errorMessage: 'Koneksi terputus.' },
+        lastReady: { scopeKey: 'm-1:zp-1', data: detailSnapshot },
+      }),
+    ).toEqual({
+      readyData: detailSnapshot,
+      isInitialLoading: false,
+      isRefreshing: false,
+      errorMessage: 'Koneksi terputus.',
+    });
+
+    // Fresh ready state supersedes prior lastReady
+    const nextDetail = { count: 5 };
+    expect(
+      resolveScopedSnapshotView({
+        scopeKey: 'm-1:zp-1',
+        activeState: { key: 'm-1:zd:zp-1:2', status: 'ready', data: nextDetail },
+        lastReady: { scopeKey: 'm-1:zp-1', data: detailSnapshot },
+      }),
+    ).toEqual({
+      readyData: nextDetail,
+      isInitialLoading: false,
+      isRefreshing: false,
+      errorMessage: null,
+    });
+  });
+
+  test('classifySeasonalMutationError promotes PERIOD_CLOSED to banner, closes forms, refreshes, and preserves ANIMAL_FULL/NETWORK_ERROR semantics', () => {
+    // 409 PERIOD_CLOSED from open item form (or over-distribution confirm with open form)
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'PERIOD_CLOSED',
+          message: 'Periode zakat sudah ditutup oleh pengurus lain.',
+        },
+        { hasOpenForm: true },
+      ),
+    ).toEqual({
+      target: 'banner',
+      bannerMessage: 'Periode zakat sudah ditutup oleh pengurus lain.',
+      formAlert: null,
+      formFieldErrors: {},
+      closeItemForms: true,
+      shouldRefresh: true,
+      keepReceiptCommandId: false,
+    });
+
+    // 409 PERIOD_CLOSED from inline/quick action or over-distribution confirm without open form
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'PERIOD_CLOSED',
+          message: 'Periode kurban sudah ditutup.',
+        },
+        { hasOpenForm: false },
+      ),
+    ).toEqual({
+      target: 'banner',
+      bannerMessage: 'Periode kurban sudah ditutup.',
+      formAlert: null,
+      formFieldErrors: {},
+      closeItemForms: true,
+      shouldRefresh: true,
+      keepReceiptCommandId: false,
+    });
+
+    // 409 ANIMAL_FULL keeps open participant form alive with local alert while refreshing quotas in background
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'ANIMAL_FULL',
+          message: 'Kuota hewan kurban ini sudah penuh.',
+        },
+        { hasOpenForm: true },
+      ),
+    ).toEqual({
+      target: 'form',
+      bannerMessage: null,
+      formAlert: 'Kuota hewan kurban ini sudah penuh.',
+      formFieldErrors: {},
+      closeItemForms: false,
+      shouldRefresh: true,
+      keepReceiptCommandId: false,
+    });
+
+    // NETWORK_ERROR in receipt form preserves idempotent commandId and stays in form
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'NETWORK_ERROR',
+          message: 'Koneksi bermasalah. Coba kirim ulang.',
+        },
+        { hasOpenForm: true },
+      ),
+    ).toEqual({
+      target: 'form',
+      bannerMessage: null,
+      formAlert: 'Koneksi bermasalah. Coba kirim ulang.',
+      formFieldErrors: {},
+      closeItemForms: false,
+      shouldRefresh: false,
+      keepReceiptCommandId: true,
+    });
+
+    // Validation error remaps API fieldErrors to local form field names
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'VALIDATION_ERROR',
+          message: 'Periksa isian.',
+          fieldErrors: { moneyAmount: 'Nominal tidak valid', riceGrams: 'Berat tidak valid' },
+        },
+        { hasOpenForm: true },
+      ),
+    ).toEqual({
+      target: 'form',
+      bannerMessage: null,
+      formAlert: 'Periksa isian.',
+      formFieldErrors: { moneyText: 'Nominal tidak valid', riceKgText: 'Berat tidak valid' },
+      closeItemForms: false,
+      shouldRefresh: false,
+      keepReceiptCommandId: false,
+    });
+
+    // Inline quick action error routes to banner and respects alwaysRefreshOnError
+    expect(
+      classifySeasonalMutationError(
+        {
+          code: 'CONFLICT',
+          message: 'Status hewan gagal diperbarui.',
+        },
+        { hasOpenForm: false, alwaysRefreshOnError: true },
+      ),
+    ).toEqual({
+      target: 'banner',
+      bannerMessage: 'Status hewan gagal diperbarui.',
+      formAlert: null,
+      formFieldErrors: {},
+      closeItemForms: false,
+      shouldRefresh: true,
+      keepReceiptCommandId: false,
     });
   });
 });
