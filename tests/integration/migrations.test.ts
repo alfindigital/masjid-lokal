@@ -26,37 +26,58 @@ async function seedBase(db: D1Database): Promise<void> {
     .run();
 }
 
-describe('0001_wave1.sql D1 migration', () => {
+describe('0001_wave1.sql + 0002_wave2.sql D1 migrations', () => {
   let dispose: (() => Promise<void>) | null = null;
   afterEach(async () => {
     if (dispose) await dispose();
     dispose = null;
   });
 
-  test('creates all 13 Wave 1 tables and excludes Wave 2/3 tables', async () => {
+  test('creates all 18 Wave 1 + Wave 2 tables and excludes Wave 3 tables', async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
     const rows = await ctx.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .all<{ name: string }>();
-    expect(rows.results.map((r) => r.name)).toEqual([
+    const tableNames = rows.results.map((r) => r.name);
+    expect(tableNames).toEqual([
       'accounts',
+      'announcements',
       'audit_events',
       'auth_rate_limits',
       'categories',
       'entries',
+      'friday_schedules',
       'fund_targets',
       'funds',
+      'inventory_items',
+      'inventory_logs',
       'invites',
       'masjids',
       'memberships',
       'postings',
+      'regular_studies',
       'sessions',
       'users',
     ]);
+
+    const wave3Tables = [
+      'zakat_periods',
+      'zakat_receipts',
+      'zakat_mustahiks',
+      'zakat_distributions',
+      'qurban_periods',
+      'qurban_animals',
+      'qurban_participants',
+      'qurban_distributions',
+      'tv_settings',
+    ];
+    for (const wave3 of wave3Tables) {
+      expect(tableNames).not.toContain(wave3);
+    }
   });
 
-  test('creates all expected Wave 1 indexes', async () => {
+  test('creates all expected Wave 1 + Wave 2 indexes', async () => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
     const rows = await ctx.db
@@ -64,15 +85,20 @@ describe('0001_wave1.sql D1 migration', () => {
       .all<{ name: string }>();
     expect(rows.results.map((r) => r.name)).toEqual([
       'idx_accounts_masjid',
+      'idx_announcements_masjid_dates',
       'idx_audit_masjid_time',
       'idx_categories_masjid',
       'idx_entries_masjid_date',
+      'idx_friday_schedules_masjid_date',
       'idx_funds_masjid',
+      'idx_inventory_items_masjid_cond',
+      'idx_inventory_logs_item_time',
       'idx_invites_masjid',
       'idx_memberships_masjid',
       'idx_memberships_user',
       'idx_postings_entry',
       'idx_postings_masjid_cell',
+      'idx_regular_studies_masjid_day',
       'idx_sessions_user',
       'idx_targets_masjid',
     ]);
@@ -203,5 +229,109 @@ describe('0001_wave1.sql D1 migration', () => {
     });
     expect(assetRes.status).toBe(200);
     expect(await assetRes.text()).toBe('spa-index');
+  });
+
+  test('enforces Wave 2 UNIQUE, CHECK, and ON DELETE CASCADE constraints', async () => {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    await seedBase(ctx.db);
+
+    // friday_schedules UNIQUE (masjid_id, friday_date) scoped per masjid
+    await ctx.db
+      .prepare(
+        `INSERT INTO friday_schedules (id, masjid_id, friday_date, khatib, updated_by_user_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('fs-1', 'm-1', '2026-12-18', 'Ust. Ahmad', 'u-1', NOW)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO friday_schedules (id, masjid_id, friday_date, khatib, updated_by_user_id, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('fs-dup', 'm-1', '2026-12-18', 'Ust. Lain', 'u-1', NOW)
+        .run(),
+    ).rejects.toThrow(/UNIQUE/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO friday_schedules (id, masjid_id, friday_date, khatib, updated_by_user_id, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('fs-m2', 'm-2', '2026-12-18', 'Ust. Ahmad', 'u-1', NOW)
+        .run(),
+    ).resolves.toBeDefined();
+
+    // regular_studies CHECK day_of_week BETWEEN 0 AND 6
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO regular_studies (id, masjid_id, title, day_of_week, start_time, speaker, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('rs-bad', 'm-1', 'Kajian', 7, '05:30', 'Ust. Ali', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    // inventory_items UNIQUE (masjid_id, code), CHECK quantity >= 0, CHECK condition
+    await ctx.db
+      .prepare(
+        `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, condition, source, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('inv-1', 'm-1', 'INV-001', 'Sound System', 2, 'good', 'wakaf', NOW)
+      .run();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, condition, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('inv-dup', 'm-1', 'INV-001', 'Karpet', 1, 'good', 'beli', NOW)
+        .run(),
+    ).rejects.toThrow(/UNIQUE/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, condition, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('inv-m2', 'm-2', 'INV-001', 'Sound System', 1, 'good', 'beli', NOW)
+        .run(),
+    ).resolves.toBeDefined();
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, condition, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('inv-neg', 'm-1', 'INV-002', 'Mic', -1, 'good', 'beli', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+    await expect(
+      ctx.db
+        .prepare(
+          `INSERT INTO inventory_items (id, masjid_id, code, name, quantity, condition, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind('inv-cond', 'm-1', 'INV-003', 'Mic', 1, 'broken', 'beli', NOW)
+        .run(),
+    ).rejects.toThrow(/CHECK/i);
+
+    // inventory_logs ON DELETE CASCADE from inventory_items
+    await ctx.db
+      .prepare(
+        `INSERT INTO inventory_logs (id, masjid_id, item_id, actor_user_id, action, delta_qty, condition_after, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('log-1', 'm-1', 'inv-1', 'u-1', 'create', 2, 'good', 'Awal', NOW)
+      .run();
+    await ctx.db.prepare('DELETE FROM inventory_items WHERE id = ?').bind('inv-1').run();
+    const logsLeft = await ctx.db
+      .prepare('SELECT COUNT(*) AS count FROM inventory_logs WHERE item_id = ?')
+      .bind('inv-1')
+      .first<{ count: number }>();
+    expect(logsLeft?.count).toBe(0);
   });
 });

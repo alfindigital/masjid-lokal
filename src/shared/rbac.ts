@@ -1,4 +1,4 @@
-// Canonical 4-role RBAC permission matrix for Masjid Lokal v2.0 (Wave 1).
+// Canonical 4-role RBAC permission matrix for Masjid Lokal v2.0 (Wave 1 + Wave 2).
 // Pure TypeScript: shared by Cloudflare Worker middleware and React client.
 
 export type Role = 'admin' | 'treasurer' | 'secretary' | 'auditor';
@@ -10,6 +10,8 @@ export type Permission =
   | 'targets:write'
   | 'import:write'
   | 'export:read'
+  | 'schedules:write'
+  | 'inventory:write'
   | 'masjid:admin'
   | 'members:admin';
 
@@ -22,6 +24,8 @@ export const PERMISSIONS: readonly Permission[] = [
   'targets:write',
   'import:write',
   'export:read',
+  'schedules:write',
+  'inventory:write',
   'masjid:admin',
   'members:admin',
 ] as const;
@@ -34,6 +38,8 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'targets:write',
     'import:write',
     'export:read',
+    'schedules:write',
+    'inventory:write',
     'masjid:admin',
     'members:admin',
   ]),
@@ -45,7 +51,7 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'import:write',
     'export:read',
   ]),
-  secretary: new Set<Permission>(['ledger:read']),
+  secretary: new Set<Permission>(['ledger:read', 'schedules:write', 'inventory:write']),
   auditor: new Set<Permission>(['ledger:read', 'export:read']),
 };
 

@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Miniflare } from 'miniflare';
 
-const MIGRATION_SQL = readFileSync(resolve(process.cwd(), 'migrations/0001_wave1.sql'), 'utf8');
+const MIGRATIONS_DIR = resolve(process.cwd(), 'migrations');
 
 function splitSqlStatements(sql: string): string[] {
   const statements: string[] = [];
@@ -54,7 +54,16 @@ function splitSqlStatements(sql: string): string[] {
   return statements;
 }
 
-const MIGRATION_STATEMENTS = splitSqlStatements(MIGRATION_SQL);
+function loadMigrationStatements(dir: string): string[] {
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+  return files.flatMap((file) =>
+    splitSqlStatements(readFileSync(resolve(dir, file), 'utf8')),
+  );
+}
+
+const MIGRATION_STATEMENTS = loadMigrationStatements(MIGRATIONS_DIR);
 
 export interface CreateTestDbOptions {
   migrationSql?: string;

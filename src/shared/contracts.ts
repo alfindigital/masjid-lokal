@@ -1,8 +1,15 @@
 import type { ErrorCode as DomainErrorCode } from '../domain/errors';
+import type {
+  InventoryCondition,
+  InventoryLogAction,
+  InventorySource,
+} from '../domain/inventory';
 import type { Entry, EntryKind, Id, LocalDate, Period, Summary, TimeZone } from '../domain/model';
 import type { CategoryBreakdown, FridayWeekMode } from '../domain/report-modes';
 import type { TargetProgress } from '../domain/targets';
 import type { Role } from './rbac';
+
+export type { InventoryCondition, InventoryLogAction, InventorySource };
 
 // Shared v2.0 cloud API DTOs and response contracts (TECH_SPEC §3.1, Design Spec §4-§5).
 // Pure TypeScript only: consumed by both Cloudflare Worker and React client.
@@ -242,10 +249,101 @@ export interface MasjidExportDto {
   entries: EntryDto[];
   targets: Omit<TargetDto, 'progress'>[];
   auditEvents: AuditEventDto[];
+  fridaySchedules?: FridayScheduleDto[];
+  regularStudies?: RegularStudyDto[];
+  announcements?: AnnouncementDto[];
+  inventoryItems?: InventoryItemDto[];
+  inventoryLogs?: InventoryLogDto[];
 }
 
-// Strict Public Allowlist DTOs (FR-10, NFR-01, Review Focus #2)
-// Never includes privateNote, reason, donorName, member emails, or internal audit logs.
+// Wave 2: Schedules, Regular Studies & Announcements (FR-11)
+
+export interface FridayScheduleDto {
+  id: Id;
+  masjidId: Id;
+  fridayDate: LocalDate;
+  khatib: string;
+  imam: string;
+  muazin: string;
+  bilal: string;
+  topic: string;
+  notes: string;
+  updatedByUserId: Id;
+  updatedAt: string;
+}
+
+export interface RegularStudyDto {
+  id: Id;
+  masjidId: Id;
+  title: string;
+  dayOfWeek: number;
+  startTime: string;
+  speaker: string;
+  location: string;
+  isActive: boolean;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface AnnouncementDto {
+  id: Id;
+  masjidId: Id;
+  title: string;
+  body: string;
+  startsAt: LocalDate;
+  endsAt: LocalDate | null;
+  showOnPublic: boolean;
+  showOnTv: boolean;
+  createdByUserId: Id;
+  createdAt: string;
+}
+
+// Wave 2: Inventory Items & History Logs (FR-12)
+
+export interface InventoryItemDto {
+  id: Id;
+  masjidId: Id;
+  code: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  location: string;
+  condition: InventoryCondition;
+  acquiredYear: number | null;
+  source: InventorySource;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface InventoryLogDto {
+  id: Id;
+  masjidId: Id;
+  itemId: Id;
+  actorUserId: Id;
+  actorName: string;
+  action: InventoryLogAction;
+  deltaQty: number;
+  conditionAfter: InventoryCondition;
+  note: string;
+  createdAt: string;
+}
+
+export interface InventorySummaryDto {
+  totalTypes: number;
+  activeTypes: number;
+  totalActiveUnits: number;
+  byCondition: Record<InventoryCondition, number>;
+  bySource: Record<InventorySource, number>;
+}
+
+export interface InventoryListResponseDto {
+  items: InventoryItemDto[];
+  summary: InventorySummaryDto;
+}
+
+// Strict Public Allowlist DTOs (FR-10, FR-11, NFR-01, Review Focus #2, #3)
+// Never includes privateNote, reason, donorName, member emails, internal audit logs, schedule notes, or inventory.
 
 export interface PublicMasjidProfileDto {
   slug: string;
@@ -287,8 +385,42 @@ export interface PublicTargetDto {
   status: TargetStatus;
 }
 
+export interface PublicFridayScheduleDto {
+  id: Id;
+  fridayDate: LocalDate;
+  khatib: string;
+  imam: string;
+  muazin: string;
+  bilal: string;
+  topic: string;
+}
+
+export interface PublicRegularStudyDto {
+  id: Id;
+  title: string;
+  dayOfWeek: number;
+  startTime: string;
+  speaker: string;
+  location: string;
+}
+
+export interface PublicAnnouncementDto {
+  id: Id;
+  title: string;
+  body: string;
+  startsAt: LocalDate;
+  endsAt: LocalDate | null;
+}
+
+export interface PublicSchedulesDto {
+  fridaySchedules: PublicFridayScheduleDto[];
+  regularStudies: PublicRegularStudyDto[];
+  announcements: PublicAnnouncementDto[];
+}
+
 export interface PublicSummaryDto {
   masjid: PublicMasjidProfileDto;
   cash: PublicCashSummaryDto | null;
   targets: PublicTargetDto[];
+  schedules?: PublicSchedulesDto | null;
 }

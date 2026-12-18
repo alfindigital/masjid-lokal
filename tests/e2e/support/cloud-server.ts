@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import {
@@ -13,7 +13,7 @@ import { Miniflare } from 'miniflare';
 const WORKER_BUNDLE_PATH = resolve('.cloudflare/output/v1/workers/default/bundle/index.js');
 const ASSETS_DIR_PATH = resolve('.cloudflare/output/v1/workers/default/assets');
 const INDEX_HTML_PATH = resolve(ASSETS_DIR_PATH, 'index.html');
-const MIGRATION_PATH = resolve('migrations/0001_wave1.sql');
+const MIGRATIONS_DIR_PATH = resolve('migrations');
 
 function splitSqlStatements(sql: string): string[] {
   const statements: string[] = [];
@@ -92,11 +92,19 @@ export interface CloudServerHandle {
 
 export async function startCloudServer(): Promise<CloudServerHandle> {
   let bundle: string;
-  let migrationSql: string;
+  let migrationStatements: string[];
   try {
     bundle = readFileSync(WORKER_BUNDLE_PATH, 'utf8');
     readFileSync(INDEX_HTML_PATH, 'utf8');
-    migrationSql = readFileSync(MIGRATION_PATH, 'utf8');
+    const migrationFiles = readdirSync(MIGRATIONS_DIR_PATH)
+      .filter((file) => file.endsWith('.sql'))
+      .sort();
+    if (migrationFiles.length === 0) {
+      throw new Error('No SQL migration files found in migrations/');
+    }
+    migrationStatements = migrationFiles.flatMap((file) =>
+      splitSqlStatements(readFileSync(resolve(MIGRATIONS_DIR_PATH, file), 'utf8')),
+    );
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(
@@ -149,9 +157,8 @@ export async function startCloudServer(): Promise<CloudServerHandle> {
   try {
     const readyUrl = await mf.ready;
     const db = await mf.getD1Database('DB');
-    const statements = splitSqlStatements(migrationSql);
-    if (statements.length > 0) {
-      await db.batch(statements.map((stmt) => db.prepare(stmt)));
+    if (migrationStatements.length > 0) {
+      await db.batch(migrationStatements.map((stmt) => db.prepare(stmt)));
     }
     const origin = `http://localhost:${readyUrl.port}`;
     return {
