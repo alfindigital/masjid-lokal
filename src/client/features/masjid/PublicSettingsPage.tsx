@@ -57,6 +57,7 @@ export function PublicSettingsPage({
   const [publicShowCash, setPublicShowCash] = useState(masjid.publicShowCash);
   const [publicShowTargets, setPublicShowTargets] = useState(masjid.publicShowTargets);
   const [publicShowSchedules, setPublicShowSchedules] = useState(masjid.publicShowSchedules);
+  const [publicShowSeasonal, setPublicShowSeasonal] = useState(masjid.publicShowSeasonal);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(masjid.logoDataUrl);
   const [qrisDataUrl, setQrisDataUrl] = useState<string | null>(masjid.qrisDataUrl);
   const [qrisLabel, setQrisLabel] = useState(masjid.qrisLabel);
@@ -192,6 +193,9 @@ export function PublicSettingsPage({
     if (publicShowTargets !== masjid.publicShowTargets) patch.publicShowTargets = publicShowTargets;
     if (publicShowSchedules !== masjid.publicShowSchedules) {
       patch.publicShowSchedules = publicShowSchedules;
+    }
+    if (publicShowSeasonal !== masjid.publicShowSeasonal) {
+      patch.publicShowSeasonal = publicShowSeasonal;
     }
     if (logoDataUrl !== masjid.logoDataUrl) patch.logoDataUrl = logoDataUrl;
     if (qrisDataUrl !== masjid.qrisDataUrl) patch.qrisDataUrl = qrisDataUrl;
@@ -400,6 +404,25 @@ export function PublicSettingsPage({
               <label htmlFor={`${prefix}-publicShowSchedules`}>
                 Tampilkan jadwal khatib, kajian & pengumuman di halaman publik
               </label>
+            </div>
+            <div className="field-check">
+              <input
+                id={`${prefix}-publicShowSeasonal`}
+                type="checkbox"
+                checked={publicShowSeasonal}
+                disabled={busy || !publicEnabled}
+                aria-describedby={`${prefix}-publicShowSeasonal-hint`}
+                onChange={(e) => {
+                  setPublicShowSeasonal(e.currentTarget.checked);
+                }}
+              />
+              <label htmlFor={`${prefix}-publicShowSeasonal`}>
+                Tampilkan total rekap Zakat & Kurban di halaman publik
+              </label>
+              <p id={`${prefix}-publicShowSeasonal-hint`} className="field-hint">
+                Hanya angka total agregat yang tampil. Nama muzaki, mustahik, dan peserta kurban
+                selalu dijaga privat.
+              </p>
             </div>
           </div>
 

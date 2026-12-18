@@ -385,8 +385,8 @@ export function ImportExportPage({
           <h3>Ekspor Cadangan JSON Penuh</h3>
           <p className="muted">
             Menyertakan profil masjid, dana, akun, kategori, seluruh catatan kas, target dana, jadwal
-            Jumat, kajian rutin, pengumuman, inventaris aset dan riwayatnya, serta riwayat audit
-            dalam format JSON terbuka.
+            Jumat, kajian rutin, pengumuman, inventaris aset dan riwayatnya, data Zakat & Kurban,
+            pengaturan Layar TV, serta riwayat audit dalam format JSON terbuka.
           </p>
           <button
             type="button"

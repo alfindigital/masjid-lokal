@@ -15,6 +15,7 @@ import { CopyIcon } from '../../ui/icons';
 import { CopyFallbackModal } from '../reports/CopyFallbackModal';
 import { InventoryPage } from '../inventory/InventoryPage';
 import { SchedulesPage } from '../schedules/SchedulesPage';
+import { SeasonalPage } from '../seasonal/SeasonalPage';
 import { ImportExportPage } from './ImportExportPage';
 import { MastersPage } from './MastersPage';
 import { PublicSettingsPage } from './PublicSettingsPage';
@@ -25,6 +26,7 @@ type HubSubView =
   | 'hub'
   | 'schedules'
   | 'inventory'
+  | 'seasonal'
   | 'targets'
   | 'public-settings'
   | 'team'
@@ -75,6 +77,7 @@ export function MasjidHubPage({
   const role = activeMembership.role;
   const canWriteSchedules = canPerform(role, 'schedules:write');
   const canWriteInventory = canPerform(role, 'inventory:write');
+  const canWriteSeasonal = canPerform(role, 'seasonal:write');
   const canWriteTargets = canPerform(role, 'targets:write');
   const canWriteMasters = canPerform(role, 'masters:write');
   const canAdminMasjid = canPerform(role, 'masjid:admin');
@@ -135,6 +138,18 @@ export function MasjidHubPage({
         masjidId={activeMembership.masjidId}
         masjidName={masjid?.name ?? activeMembership.name}
         masjidCity={masjid?.city ?? activeMembership.city}
+        timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
+        role={role}
+        onBack={goBackToHub}
+      />
+    );
+  }
+
+  if (subView === 'seasonal') {
+    return (
+      <SeasonalPage
+        key={activeMembership.masjidId}
+        masjidId={activeMembership.masjidId}
         timeZone={masjid?.timeZone ?? 'Asia/Jakarta'}
         role={role}
         onBack={goBackToHub}
@@ -321,6 +336,26 @@ export function MasjidHubPage({
               className="button-secondary button-compact"
               onClick={() => {
                 setSubView('inventory');
+              }}
+            >
+              Buka
+            </button>
+          </li>
+
+          <li className="hub-row">
+            <div className="hub-row-main">
+              <span className="hub-row-title">Zakat & Kurban</span>
+              <span className="hub-row-sub">
+                {canWriteSeasonal
+                  ? 'Kelola periode zakat, mustahik 8 asnaf, dan hewan kurban · Terpisah dari kas operasional'
+                  : 'Lihat rekap zakat, mustahik 8 asnaf, dan kurban · Terpisah dari kas operasional'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button-secondary button-compact"
+              onClick={() => {
+                setSubView('seasonal');
               }}
             >
               Buka
