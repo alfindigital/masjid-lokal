@@ -42,7 +42,7 @@ export const STEPS: readonly string[] = [
 export const DATA_HEADING = 'Di mana data disimpan';
 
 export const DATA_PARAGRAPHS: readonly string[] = [
-  'Data masjid disimpan di database Cloudflare D1, bukan di perangkat Anda. Browser hanya menyimpan salinan baca sementara dan pilihan tema.',
+  'Data masjid disimpan di database Cloudflare D1 yang dikelola platform ini, bukan di perangkat Anda. Browser hanya menyimpan salinan baca sementara dan pilihan tema.',
   'Halaman publik hanya menampilkan ringkasan. Nama donatur dan catatan pengurus tidak ditampilkan di sana.',
 ];
 
@@ -57,7 +57,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Siapa yang bisa melihat data kas?',
     answer:
-      'Hanya pengurus yang diundang ke masjid tersebut, sesuai perannya: admin, bendahara, sekretaris, atau pengawas. Jamaah hanya melihat ringkasan di halaman publik.',
+      'Di dalam aplikasi, hanya pengurus yang diundang ke masjid tersebut, sesuai perannya: admin, bendahara, sekretaris, atau pengawas. Jamaah hanya melihat ringkasan di halaman publik. Pengelola platform punya akses teknis ke database.',
   },
   {
     question: 'Apakah bisa dipakai saat sinyal putus?',
