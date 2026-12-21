@@ -21,5 +21,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["tests", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "eslint.config.js"]
+  "include": ["tests", "astro.config.mjs", "scripts", "vitest.config.ts", "playwright.config.ts", "eslint.config.js"]
 }

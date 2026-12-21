@@ -24,3 +24,4 @@ secrets.*
 
 # Local personal/session notes
 CHECKPOINT.md
+.astro/

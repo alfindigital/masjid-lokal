@@ -1,0 +1,10 @@
+# Masjid Lokal
+
+> Aplikasi web gratis dan open source (MIT) untuk pengurus masjid atau musala di Indonesia: buku kas, laporan Jumat, dan halaman transparansi untuk jamaah. Versi 2.0.0-alpha.1.
+
+Data disimpan di database Cloudflare D1, bukan di perangkat pengguna. Halaman publik jamaah hanya menampilkan ringkasan. Aplikasi ini tidak memindahkan uang, tidak mengirim pesan WhatsApp otomatis, dan bukan pengganti audit profesional.
+
+## Halaman
+
+- [Beranda dan masuk](https://masjid-lokal.alfin-pbg.workers.dev/): penjelasan, cara memakai, tempat penyimpanan data, dan pertanyaan umum.
+- [Kode sumber dan README](https://github.com/alfindigital/masjid-lokal): lisensi MIT.

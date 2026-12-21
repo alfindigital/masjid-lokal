@@ -1,0 +1,55 @@
+/* Signed-out explanation (prerendered). Reuses tokens from tokens.css. */
+
+.intro {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.intro-block {
+  gap: 8px;
+}
+
+.intro-block p,
+.intro-block ul,
+.intro-block ol,
+.intro-block dl {
+  margin: 0;
+}
+
+.intro-block ul,
+.intro-block ol {
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.intro-faq-item {
+  display: grid;
+  gap: 2px;
+  padding-block: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.intro-faq-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.intro-faq-item dt {
+  font-weight: 600;
+}
+
+.intro-faq-item dd {
+  margin: 0;
+  color: var(--muted-text);
+}
+
+.intro-status {
+  padding: 0 4px;
+}
+
+/* Returning browser: hide the prerendered screen until the app renders the workspace. */
+html[data-returning] #root[data-prerendered] > * {
+  visibility: hidden;
+}

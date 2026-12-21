@@ -5,7 +5,7 @@ import type { PublicTvDto } from '../../shared/contracts';
 // Never persists session tokens, cookies, passwords, or auth headers.
 
 const PREFIX = 'masjid-lokal:v2:';
-const LAST_MASJID_KEY = `${PREFIX}last-masjid-id`;
+export const LAST_MASJID_KEY = `${PREFIX}last-masjid-id`;
 const THEME_PREFERENCE_KEY = `${PREFIX}theme-preference`;
 const CACHE_PREFIX = `${PREFIX}cache:`;
 

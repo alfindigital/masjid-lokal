@@ -10,8 +10,8 @@ import {
 } from '@playwright/test';
 import { Miniflare } from 'miniflare';
 
-const WORKER_BUNDLE_PATH = resolve('.cloudflare/output/v1/workers/default/bundle/index.js');
-const ASSETS_DIR_PATH = resolve('.cloudflare/output/v1/workers/default/assets');
+const WORKER_BUNDLE_PATH = resolve('dist/worker/index.js');
+const ASSETS_DIR_PATH = resolve('dist/client');
 const INDEX_HTML_PATH = resolve(ASSETS_DIR_PATH, 'index.html');
 const MIGRATIONS_DIR_PATH = resolve('migrations');
 
@@ -139,7 +139,7 @@ export async function startCloudServer(): Promise<CloudServerHandle> {
           assets: {
             directory: ASSETS_DIR_PATH,
             hasUserWorker: true,
-            notFoundHandling: 'single-page-application',
+            notFoundHandling: '404-page',
             runWorkerFirst: [
               '/*',
               '!/assets/*',

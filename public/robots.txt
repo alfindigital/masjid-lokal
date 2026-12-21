@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://masjid-lokal.alfin-pbg.workers.dev/sitemap.xml

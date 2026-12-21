@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-22 — Build Astro 7 statis: halaman `/` terbaca mesin pencari dan AI (`2.0.0-alpha.1`)
+
+- **Build:** `astro build` (Astro 7, `@astrojs/react`) menggantikan `vite build` + `@cloudflare/vite-plugin`; output `dist/client`, Worker dibundel `wrangler deploy --dry-run --outdir dist/worker`, E2E menguji artefak yang sama. `cloudflare.config.ts`, `vite.config.ts`, dan `index.html` dihapus; `wrangler.jsonc` memakai `not_found_handling: "404-page"`.
+- **Halaman `/`:** layar tamu (form masuk, penjelasan, 4 langkah, tempat data, FAQ 6 pertanyaan) diprarender dari komponen React yang sama dengan aplikasi; pengguna yang pernah masuk tidak melihatnya. Ditambah meta, canonical, Open Graph, JSON-LD (WebApplication + FAQPage), `sitemap.xml`, `robots.txt`, `llms.txt`, `og.png`.
+- **Routing Worker:** `/m/:slug`, `/tv/:slug`, `/gabung/:token` mendapat `app-shell` minimal (noindex), bukan halaman `/`; path ngawur mendapat halaman 404 berstatus 404. Logika API tidak berubah.
+- **Tes:** `tests/integration/app-shell-routing.test.ts`, `tests/e2e/astro-static-pages.spec.ts`, `scripts/check-build.mjs`; `tests/unit/api-client.test.ts` kini membaca `src/pages`, `src/layouts`, dan memeriksa kunci `public/boot.js` (menggantikan pembacaan `index.html`).
+
 ## 2026-12-18 — Implementasi Gelombang 3 v2.0 (`2.0.0-alpha.1`): Zakat & Kurban, Layar TV 16:9 & Mode Gelap WCAG AA
 
 - **Skema D1 & Domain Murni (`migrations/0003_wave3.sql`, `src/domain/seasonal.ts`, `src/domain/prayer.ts`, `src/shared/`):**

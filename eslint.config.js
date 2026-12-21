@@ -14,6 +14,7 @@ export default defineConfig([
     '.superpowers/**',
     '.cloudflare/**',
     '.wrangler/**',
+    '.astro/**',
   ]),
   js.configs.recommended,
   {
@@ -37,7 +38,11 @@ export default defineConfig([
     languageOptions: { globals: {} },
   },
   {
-    files: ['tests/**/*.ts', '*.config.{js,ts}'],
+    files: ['tests/**/*.ts', '*.config.{js,ts,mjs}', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['public/**/*.js'],
+    languageOptions: { globals: globals.browser },
   },
 ]);

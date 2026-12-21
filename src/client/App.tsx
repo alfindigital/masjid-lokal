@@ -420,6 +420,12 @@ export function App() {
     );
   }
 
+  if (authState === 'idle' && getLastMasjidId() === null) {
+    // No previous session in this browser: show the same signed-out screen that was
+    // prerendered, so guests see no change while /api/auth/me is checked.
+    return <AuthPage onAuthenticated={handleAuthenticated} />;
+  }
+
   if (authState === 'idle') {
     return (
       <main className="shell">

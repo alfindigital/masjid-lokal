@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import { AuthPage } from '../client/features/auth/AuthPage';
+import {
+  APP_VERSION,
+  FAQ,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+  SITE_URL,
+} from '../client/content/intro';
+
+const canonical = `${SITE_URL}/`;
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Masjid Lokal',
+    url: canonical,
+    description: SITE_DESCRIPTION,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'id',
+    softwareVersion: APP_VERSION,
+    license: 'https://opensource.org/licenses/MIT',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  },
+];
+---
+
+<Base title={SITE_TITLE} description={SITE_DESCRIPTION} canonical={canonical} indexable withApp jsonLd={jsonLd}>
+  <noscript>Aktifkan JavaScript untuk masuk dan memakai Masjid Lokal.</noscript>
+  <div id="root" data-prerendered>
+    <AuthPage onAuthenticated={() => undefined} />
+  </div>
+</Base>

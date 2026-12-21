@@ -4,6 +4,7 @@ import type { MeDto } from '../../../shared/contracts';
 import { apiClient } from '../../api/client';
 import { FormAlert, TextField, type SummaryItem } from '../../ui/fields';
 import { BrandMark } from '../../ui/icons';
+import { IntroSection } from './IntroSection';
 
 type AuthMode = 'login' | 'register';
 
@@ -204,6 +205,7 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
       <section className="panel" aria-label="Autentikasi pengurus">
         <AuthForm onAuthenticated={onAuthenticated} />
       </section>
+      <IntroSection />
     </main>
   );
 }

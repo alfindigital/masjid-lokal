@@ -15,6 +15,14 @@ import { createSeasonalRoutes } from './routes/seasonal';
 import { createTargetRoutes } from './routes/targets';
 import { createTvRoutes } from './routes/tv';
 
+const APP_SHELL_PATH = '/app-shell/';
+const CLIENT_ROUTE_RE = /^\/(?:m|tv|gabung)\/[^/]+\/?$/;
+
+/** Client routes served by the SPA: /m/:slug, /tv/:slug, /gabung/:token. */
+export function isClientRoutePath(pathname: string): boolean {
+  return CLIENT_ROUTE_RE.test(pathname);
+}
+
 export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }> {
   const app = new Hono<{ Bindings: WorkerEnv; Variables: WorkerVars }>();
 
@@ -53,11 +61,19 @@ export function createWorkerApp(): Hono<{ Bindings: WorkerEnv; Variables: Worker
   app.all('/api/*', (c) => errorJson(c, 404, 'NOT_FOUND', 'Endpoint API tidak ditemukan.'));
 
   app.all('*', async (c) => {
-    if (c.env.ASSETS !== undefined) {
-      const assetResponse = await c.env.ASSETS.fetch(c.req.raw);
-      return applySecurityHeaders(assetResponse);
+    if (c.env.ASSETS === undefined) {
+      return c.text('Not Found', 404);
     }
-    return c.text('Not Found', 404);
+    const url = new URL(c.req.url);
+    const isRead = c.req.method === 'GET' || c.req.method === 'HEAD';
+    // Client routes get the minimal app shell, never the marketing page of "/".
+    if (isRead && isClientRoutePath(url.pathname)) {
+      const shellUrl = new URL(APP_SHELL_PATH, url);
+      const shell = await c.env.ASSETS.fetch(new Request(shellUrl, c.req.raw));
+      return applySecurityHeaders(shell);
+    }
+    const assetResponse = await c.env.ASSETS.fetch(c.req.raw);
+    return applySecurityHeaders(assetResponse);
   });
 
   return app;

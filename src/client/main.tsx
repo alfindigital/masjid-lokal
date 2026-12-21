@@ -1,15 +1,27 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App';
-import './ui/tokens.css';
-import './ui/global.css';
-import './ui/print.css';
+import { getLastMasjidId } from './api/read-cache';
+import { parseAppLocation } from './routing';
 
 const rootEl = document.getElementById('root');
 if (rootEl !== null) {
-  createRoot(rootEl).render(
+  const app = (
     <StrictMode>
       <App />
-    </StrictMode>,
+    </StrictMode>
   );
+  // The prerendered signed-out screen is only adopted when the first client render will match it:
+  // path "/" and no previous session in this browser. Otherwise the app replaces it.
+  const canHydrate =
+    rootEl.hasAttribute('data-prerendered') &&
+    parseAppLocation(window.location.pathname).kind === 'app' &&
+    getLastMasjidId() === null;
+  if (canHydrate) {
+    hydrateRoot(rootEl, app);
+  } else {
+    rootEl.replaceChildren();
+    rootEl.removeAttribute('data-prerendered');
+    createRoot(rootEl).render(app);
+  }
 }

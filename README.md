@@ -35,7 +35,7 @@ Pengecekan: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `n
 
 ## Teknologi
 
-React 19, TypeScript, Vite, Hono di Cloudflare Workers dengan Static Assets dan database D1 (SQLite).
+React 19, TypeScript, Astro 7 (build statis), Hono di Cloudflare Workers dengan Static Assets dan database D1 (SQLite).
 
 ## Dokumentasi
 

@@ -5,6 +5,7 @@ import { createApiClient, type LedgerResponseDto, type TvSettingsInput } from '.
 import {
   clearMasjidReadCache,
   getLastMasjidId,
+  LAST_MASJID_KEY,
   readReadCache,
   readThemePreference,
   readTvSnapshot,
@@ -1127,7 +1128,8 @@ describe('shell routing, slugification, and strict CSP/copy invariants', () => {
   test('src/client and entry HTML/manifest contain zero inline styles, zero em-dashes, and zero sessionStorage', () => {
     const files = [
       ...walkFiles(resolve('src/client')),
-      resolve('index.html'),
+      ...walkFiles(resolve('src/pages')),
+      ...walkFiles(resolve('src/layouts')),
       resolve('public/manifest.webmanifest'),
     ];
     for (const file of files) {
@@ -1141,5 +1143,13 @@ describe('shell routing, slugification, and strict CSP/copy invariants', () => {
         );
       }
     }
+  });
+  test('public/boot.js reads the same last-masjid key as read-cache.ts and only sets data-returning', () => {
+    const boot = readFileSync(resolve('public/boot.js'), 'utf8');
+    expect(boot).toContain(`getItem('${LAST_MASJID_KEY}')`);
+    expect(boot).toContain("setAttribute('data-returning', '1')");
+    expect(boot).not.toContain('—');
+    expect(boot).not.toContain('sessionStorage');
+    expect(boot).not.toContain('setItem');
   });
 });
