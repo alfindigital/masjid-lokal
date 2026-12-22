@@ -62,7 +62,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     question: 'Apakah bisa dipakai saat sinyal putus?',
     answer:
-      'Mencatat transaksi memerlukan internet. Saat sinyal putus, layar TV dan tampilan baca bisa memakai salinan terakhir yang tersimpan di browser.',
+      'Mencatat transaksi memerlukan internet. Saat sinyal putus, layar TV dan tampilan baca yang masih terbuka tetap menampilkan data terakhir. Kalau halamannya ditutup atau dimuat ulang, internet diperlukan lagi.',
   },
   {
     question: 'Bisakah pengurus lain ikut mengelola?',
