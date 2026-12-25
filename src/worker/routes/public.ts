@@ -1,3 +1,4 @@
+import { sha256Hex } from '../auth/crypto';
 import { Hono } from 'hono';
 import type { LocalDate, TimeZone } from '../../domain/model';
 import { balanceThrough, countedPostings, summarize } from '../../domain/report';
@@ -39,7 +40,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const RESERVED_SLUGS = new Set(['api', 'auth', 'gabung', 'masjid', 'admin', 'tv', 'm']);
 const MAX_PUBLIC_RECENT_LINES = 20;
 
-const PUBLIC_MASJID_COLUMNS = `id, slug, name, city, address, time_zone, friday_week_mode, start_date,
+const PUBLIC_MASJID_COLUMNS = `id, slug, name, city, address, currency, time_zone, friday_week_mode, start_date,
   logo_data_url, qris_data_url, qris_label,
   public_enabled, public_show_cash, public_show_targets,
   public_show_schedules, public_show_seasonal, created_at`;
@@ -50,6 +51,7 @@ interface PublicMasjidRow {
   name: string;
   city: string;
   address: string;
+  currency: import('../../domain/money').Currency;
   time_zone: TimeZone;
   friday_week_mode: FridayWeekMode;
   start_date: LocalDate;
@@ -165,6 +167,7 @@ function toPublicMasjidProfile(
     name: row.name,
     city: row.city,
     address: row.address,
+    currency: row.currency,
     timeZone: row.time_zone,
     fridayWeekMode: row.friday_week_mode,
     logoDataUrl: row.logo_data_url,
@@ -649,6 +652,11 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
     if (masjidRow === null) {
       return errorJson(c, 404, 'NOT_FOUND', 'Halaman publik masjid tidak ditemukan.');
     }
+    if (masjidRow.currency !== 'IDR' && c.req.header('X-Money-Version') !== '2') {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Perbarui aplikasi untuk membaca mata uang ini.');
+    }
+    c.header('X-Currency', masjidRow.currency);
+    c.header('X-Snapshot-Id', await sha256Hex('public-masjid:' + masjidRow.id));
 
     const masjid = toPublicMasjidProfile(masjidRow);
     const showCash = masjidRow.public_show_cash === 1;
@@ -703,6 +711,11 @@ export function createPublicRoutes(): Hono<WorkerAppEnv> {
     if (masjidRow === null) {
       return errorJson(c, 404, 'NOT_FOUND', 'Halaman publik masjid tidak ditemukan.');
     }
+    if (masjidRow.currency !== 'IDR' && c.req.header('X-Money-Version') !== '2') {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Perbarui aplikasi untuk membaca mata uang ini.');
+    }
+    c.header('X-Currency', masjidRow.currency);
+    c.header('X-Snapshot-Id', await sha256Hex('public-masjid:' + masjidRow.id));
 
     const tvRow = await c.env.DB.prepare(
       `SELECT ${TV_SETTINGS_COLUMNS}

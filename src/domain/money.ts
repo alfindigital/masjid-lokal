@@ -1,7 +1,30 @@
 import { fail, ok, type Result } from './errors';
 import { MAX_RUPIAH } from './limits';
 
-// Integer rupiah only; no floating point anywhere (PRODUCT_SPEC §3.4).
+export const CURRENCIES = ['IDR', 'USD', 'MYR', 'SAR'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** Unsigned, ungrouped input. Legacy grouped IDR fields use parseRupiah. */
+export function parseMoney(text: string, currency: Currency): number | null {
+  const input = text.trim();
+  if (currency === 'IDR') {
+    const value = Number(input);
+    return PLAIN.test(input) && isRupiah(value) ? value : null;
+  }
+  if (!CURRENCIES.includes(currency)) return null;
+  const match = /^(0|[1-9]\d{0,10})(?:[.,](\d{1,2}))?$/.exec(input);
+  if (!match) return null;
+  const value = Number(String(match[1]) + (match[2] ?? '').padEnd(2, '0'));
+  return isRupiah(value) ? value : null;
+}
+
+export function formatMoney(value: number, currency: Currency, locale = 'id-ID'): string {
+  const digits = currency === 'IDR' ? 0 : 2;
+  return new Intl.NumberFormat(locale, {
+    style: 'currency', currency, currencyDisplay: 'code',
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format(digits === 0 ? value : value / 100);
+}
 
 /** True for a safe integer whose absolute value is within the cap. */
 export function isRupiah(value: number): boolean {

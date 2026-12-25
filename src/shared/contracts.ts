@@ -83,6 +83,7 @@ export interface UserDto {
 }
 
 export interface MasjidMembershipSummaryDto {
+  currency?: import('../domain/money').Currency;
   masjidId: Id;
   slug: string;
   name: string;
@@ -128,6 +129,7 @@ export interface InvitePreviewDto {
 // Masjid Profile & Settings
 
 export interface MasjidDto {
+  currency?: import('../domain/money').Currency;
   id: Id;
   slug: string;
   name: string;
@@ -378,6 +380,8 @@ export interface InventoryListResponseDto {
 // Never includes privateNote, reason, donorName, member emails, internal audit logs, schedule notes, or inventory.
 
 export interface PublicMasjidProfileDto {
+  snapshotId?: string;
+  currency?: import('../domain/money').Currency;
   slug: string;
   name: string;
   city: string;

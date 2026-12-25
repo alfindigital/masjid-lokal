@@ -195,7 +195,7 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
 
     await clearRateLimit(c.env.DB, rateKey);
     const session = await createSession(c.env.DB, row.id);
-    const memberships = await listUserMemberships(c.env.DB, row.id);
+    const memberships = await listUserMemberships(c.env.DB, row.id, c.req.header('X-Money-Version'));
 
     const user: UserDto = {
       id: row.id,
@@ -219,7 +219,7 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
 
   routes.get('/me', requireUser, async (c) => {
     const user = c.get('user');
-    const memberships = await listUserMemberships(c.env.DB, user.id);
+    const memberships = await listUserMemberships(c.env.DB, user.id, c.req.header('X-Money-Version'));
     const data: MeDto = { user, memberships };
     return okJson(c, data, 200);
   });

@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import {
   inventoryConditionLabel,
   inventorySourceLabel,
@@ -24,15 +25,15 @@ export interface PrintInventoryHandoverInput {
 
 const HANDOVER_HEADERS = [
   'No',
-  'Kode',
-  'Nama Aset',
-  'Kategori',
-  'Jumlah & Satuan',
-  'Lokasi',
-  'Kondisi',
-  'Sumber',
-  'Tahun',
-  'Catatan',
+  t("Kode", "Code"),
+  t("Nama Aset", "Asset name"),
+  t("Kategori", "Category"),
+  t("Jumlah & Satuan", "Quantity and unit"),
+  t("Lokasi", "Location"),
+  t("Kondisi", "Condition"),
+  t("Sumber", "Source"),
+  t("Tahun", "Year"),
+  t("Catatan", "Notes"),
 ] as const;
 
 const HANDOVER_COLUMN_CLASSES = [
@@ -49,9 +50,9 @@ const HANDOVER_COLUMN_CLASSES = [
 ] as const;
 
 const SIGNATURE_ROLES = [
-  'Yang Menyerahkan',
-  'Yang Menerima',
-  'Mengetahui (Ketua DKM)',
+  t("Yang Menyerahkan", "Handed over by"),
+  t("Yang Menerima", "Received by"),
+  t("Mengetahui (Ketua DKM)", "Approved by (chair)"),
 ] as const;
 
 function el(doc: Document, tag: string, text?: string, className?: string): HTMLElement {
@@ -86,12 +87,12 @@ function buildSummaryTable(doc: Document, summary: InventorySummaryDto): HTMLEle
   const table = el(doc, 'table', undefined, 'print-summary');
   const tbody = el(doc, 'tbody');
   const rows: readonly [string, number][] = [
-    ['Total Jenis Aktif', summary.activeTypes],
-    ['Total Unit Aktif', summary.totalActiveUnits],
-    ['Baik', summary.byCondition.good],
-    ['Perlu Perbaikan', summary.byCondition.needs_repair],
-    ['Rusak', summary.byCondition.damaged],
-    ['Dihapuskan', summary.byCondition.disposed],
+    [t("Total Jenis Aktif", "Active types"), summary.activeTypes],
+    [t("Total Unit Aktif", "Active units"), summary.totalActiveUnits],
+    [t("Baik", "Good"), summary.byCondition.good],
+    [t("Perlu Perbaikan", "Needs repair"), summary.byCondition.needs_repair],
+    [t("Rusak", "Damaged"), summary.byCondition.damaged],
+    [t("Dihapuskan", "Retired"), summary.byCondition.disposed],
   ];
 
   for (const [label, count] of rows) {
@@ -162,7 +163,7 @@ export function mountPrintInventoryHandover(
   unmountPrintReport(doc);
 
   const timeZone: TimeZone = input.timeZone ?? 'Asia/Jakarta';
-  const cleanName = oneLine(input.masjidName.trim()) || 'Masjid';
+  const cleanName = oneLine(input.masjidName.trim()) || t("Masjid", "Mosque");
   const cleanCity = oneLine(input.masjidCity.trim());
   const masjidLine = cleanCity !== '' ? `${cleanName} - ${cleanCity}` : cleanName;
 
@@ -171,16 +172,16 @@ export function mountPrintInventoryHandover(
 
   const header = el(doc, 'header');
   header.append(
-    el(doc, 'h1', 'Daftar Serah Terima Inventaris Masjid'),
+    el(doc, 'h1', t("Daftar Serah Terima Inventaris Masjid", "Mosque inventory handover")),
     el(doc, 'p', masjidLine),
     el(doc, 'p', `Diterbitkan ${formatIssuedLabel(input.issuedAt, timeZone)}`),
   );
 
-  root.append(header, el(doc, 'h2', 'Ringkasan Inventaris'), buildSummaryTable(doc, input.summary));
-  root.append(el(doc, 'h2', 'Daftar Aset Inventaris'));
+  root.append(header, el(doc, 'h2', t("Ringkasan Inventaris", "Inventory overview")), buildSummaryTable(doc, input.summary));
+  root.append(el(doc, 'h2', t("Daftar Aset Inventaris", "Asset list")));
   root.append(
     input.items.length === 0
-      ? el(doc, 'p', 'Belum ada data aset inventaris pada daftar ini.')
+      ? el(doc, 'p', t("Belum ada data aset inventaris pada daftar ini.", "No assets yet."))
       : buildItemsTable(doc, input.items),
   );
   root.append(buildSignaturesFooter(doc));

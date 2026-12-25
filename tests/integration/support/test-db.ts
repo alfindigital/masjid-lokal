@@ -4,7 +4,7 @@ import { Miniflare } from 'miniflare';
 
 const MIGRATIONS_DIR = resolve(process.cwd(), 'migrations');
 
-function splitSqlStatements(sql: string): string[] {
+export function splitSqlStatements(sql: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inSingleQuote = false;
@@ -41,6 +41,10 @@ function splitSqlStatements(sql: string): string[] {
 
     if (!inSingleQuote && ch === ';') {
       const trimmed = current.trim();
+      if (/^CREATE TRIGGER\b/i.test(trimmed) && !/\bEND$/i.test(trimmed)) {
+        current += ch;
+        continue;
+      }
       if (trimmed.length > 0) statements.push(trimmed);
       current = '';
       continue;

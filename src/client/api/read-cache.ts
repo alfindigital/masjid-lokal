@@ -1,4 +1,6 @@
-import type { PublicTvDto } from '../../shared/contracts';
+import { CURRENCIES } from '../../domain/money';
+import { bookCurrency } from '../ui/book-money';
+import type { PublicTvDto, PublicSummaryDto } from '../../shared/contracts';
 
 // Weak-signal local read cache (TECH_SPEC §3.4).
 // Stores ONLY non-secret read payloads, theme preference, and the last selected public masjid ID.
@@ -7,7 +9,7 @@ import type { PublicTvDto } from '../../shared/contracts';
 const PREFIX = 'masjid-lokal:v2:';
 export const LAST_MASJID_KEY = `${PREFIX}last-masjid-id`;
 const THEME_PREFERENCE_KEY = `${PREFIX}theme-preference`;
-const CACHE_PREFIX = `${PREFIX}cache:`;
+const CACHE_PREFIX = `${PREFIX}cache:money2:`;
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -80,7 +82,7 @@ export function setLastMasjidId(masjidId: string | null): void {
   }
 }
 
-export function writeReadCache(cacheKey: string, data: unknown): boolean {
+export function writeReadCache(cacheKey: string, data: unknown, currency = bookCurrency()): boolean {
   if (cacheKey.trim().length === 0 || FORBIDDEN_CACHE_KEY_RE.test(cacheKey)) {
     return false;
   }
@@ -95,14 +97,14 @@ export function writeReadCache(cacheKey: string, data: unknown): boolean {
       cachedAt: new Date().toISOString(),
       data,
     };
-    storage.setItem(`${CACHE_PREFIX}${cacheKey}`, JSON.stringify(envelope));
+    storage.setItem(`${CACHE_PREFIX}${currency}:${cacheKey}`, JSON.stringify(envelope));
     return true;
   } catch {
     return false;
   }
 }
 
-export function readReadCache<T>(cacheKey: string): CachedPayload<T> | null {
+export function readReadCache<T>(cacheKey: string, currency = bookCurrency()): CachedPayload<T> | null {
   if (cacheKey.trim().length === 0 || FORBIDDEN_CACHE_KEY_RE.test(cacheKey)) {
     return null;
   }
@@ -110,7 +112,7 @@ export function readReadCache<T>(cacheKey: string): CachedPayload<T> | null {
   if (storage === null) return null;
 
   try {
-    const raw = storage.getItem(`${CACHE_PREFIX}${cacheKey}`);
+    const raw = storage.getItem(`${CACHE_PREFIX}${currency}:${cacheKey}`);
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -179,19 +181,46 @@ export function writeThemePreference(preference: ThemePreference): boolean {
   }
 }
 
-export function readTvSnapshot(slug: string): CachedPayload<PublicTvDto> | null {
-  const normalized = slug.trim();
-  if (normalized.length === 0) return null;
-  const loaded = readReadCache<unknown>(`tv:${normalized}`);
-  if (loaded === null) return null;
-  if (typeof loaded.data !== 'object' || loaded.data === null || Array.isArray(loaded.data)) {
-    return null;
-  }
-  return { cachedAt: loaded.cachedAt, data: loaded.data as PublicTvDto };
+
+type PublicSnapshot = PublicTvDto | PublicSummaryDto;
+type Scope = 'tv' | 'public';
+
+export function forgetSnapshot(scope: Scope, slug: string) {
+  try { getStorage()?.removeItem(`${CACHE_PREFIX}last:${scope}:${slug}`); } catch { /* unavailable */ }
 }
 
-export function writeTvSnapshot(slug: string, data: PublicTvDto): boolean {
-  const normalized = slug.trim();
-  if (normalized.length === 0) return false;
-  return writeReadCache(`tv:${normalized}`, data);
+export function saveSnapshot(scope: Scope, slug: string, data: PublicSnapshot): boolean {
+  const {currency, snapshotId} = data.masjid;
+  const storage = getStorage();
+  if (!storage || !slug || data.masjid.slug !== slug) return false;
+  forgetSnapshot(scope,slug);
+  if (!currency || !CURRENCIES.includes(currency) || !snapshotId || !/^[a-f0-9]{64}$/.test(snapshotId)) return false;
+  if (!writeReadCache(`${scope}:${slug}:${snapshotId}`,data,currency)) return false;
+  try {
+    storage.setItem(`${CACHE_PREFIX}last:${scope}:${slug}`,currency+':'+snapshotId);
+    return true;
+  } catch { return false; }
+}
+
+export function loadSnapshot<T extends PublicSnapshot>(scope: Scope, slug: string): CachedPayload<T> | null {
+  try {
+    const pointer = getStorage()?.getItem(`${CACHE_PREFIX}last:${scope}:${slug}`);
+    if (!pointer || !/^[A-Z]{3}:[a-f0-9]{64}$/.test(pointer)) return null;
+    const currency = CURRENCIES.find(code => code === pointer.slice(0,3));
+    if (!currency) return null;
+    const id = pointer.slice(4);
+    const saved = readReadCache<T>(`${scope}:${slug}:${id}`,currency);
+    const profile = saved?.data.masjid;
+    if (!saved || !Number.isFinite(Date.parse(saved.cachedAt)) || profile?.slug !== slug ||
+      profile.currency !== currency || profile.snapshotId !== id) return null;
+    return saved;
+  } catch { return null; }
+}
+
+export function readTvSnapshot(slug: string) {
+  return loadSnapshot<PublicTvDto>('tv',slug);
+}
+
+export function writeTvSnapshot(slug: string, data: PublicTvDto) {
+  return saveSnapshot('tv',slug,data);
 }

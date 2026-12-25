@@ -1,3 +1,5 @@
+import { english } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useMemo, useState, type SubmitEvent } from 'react';
 import type { LocalDate, TimeZone } from '../../../domain/model';
 import { isLocalDate, textLength } from '../../../domain/primitives';
@@ -92,14 +94,14 @@ interface AnnouncementFormState {
 }
 
 const SUB_TABS: readonly { id: ScheduleSubTab; label: string }[] = [
-  { id: 'friday', label: 'Jumat' },
-  { id: 'studies', label: 'Kajian' },
-  { id: 'announcements', label: 'Pengumuman' },
+  { id: 'friday', label: t("Jumat", "Friday") },
+  { id: 'studies', label: t("Kajian", "Study groups") },
+  { id: 'announcements', label: t("Pengumuman", "Announcements") },
 ];
 
 const DAY_OPTIONS: readonly SelectOption[] = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
   value: String(day),
-  label: dayOfWeekLabel(day),
+  label: dayOfWeekLabel(day, english),
 }));
 
 const PERSON_NAME_MAX = 120;
@@ -188,15 +190,15 @@ function announcementStatusBadge(
   today: LocalDate,
 ): { label: string; className: string } {
   if (ann.startsAt > today) {
-    return { label: 'Terjadwal', className: 'entry-badge entry-badge-warning' };
+    return { label: t("Terjadwal", "Scheduled"), className: 'entry-badge entry-badge-warning' };
   }
   if (ann.endsAt !== null && ann.endsAt < today) {
-    return { label: 'Berakhir', className: 'entry-badge entry-badge-neutral' };
+    return { label: t("Berakhir", "Ended"), className: 'entry-badge entry-badge-neutral' };
   }
   if (isAnnouncementActiveOn(ann, today)) {
-    return { label: 'Aktif', className: 'entry-badge entry-badge-primary' };
+    return { label: t("Aktif", "Active"), className: 'entry-badge entry-badge-primary' };
   }
-  return { label: 'Berakhir', className: 'entry-badge entry-badge-neutral' };
+  return { label: t("Berakhir", "Ended"), className: 'entry-badge entry-badge-neutral' };
 }
 
 function groupStudiesByDay(
@@ -221,7 +223,7 @@ function groupStudiesByDay(
   }
   return [...groups.entries()].map(([dayOfWeek, items]) => ({
     dayOfWeek,
-    label: dayOfWeekLabel(dayOfWeek),
+    label: dayOfWeekLabel(dayOfWeek, english),
     items,
   }));
 }
@@ -414,7 +416,7 @@ export function SchedulesPage({
       if (report === null) {
         setErrorBanner(
           reportRes.ok
-            ? 'Gagal menyusun laporan kas Jumat.'
+            ? t("Gagal menyusun laporan kas Jumat.", "Unable to prepare Friday report.")
             : reportRes.error.message,
         );
         return;
@@ -450,7 +452,7 @@ export function SchedulesPage({
 
       const copied = await writeClipboard(text);
       if (copied) {
-        setStatusBanner('Pengumuman Jumat gabungan disalin ke papan klip.');
+        setStatusBanner(t("Pengumuman Jumat gabungan disalin ke papan klip.", "Friday announcement copied."));
         return;
       }
       setCopyFallbackText(text);
@@ -473,9 +475,9 @@ export function SchedulesPage({
 
     const localErrors: Record<string, string> = {};
     if (!isLocalDate(fridayDate)) {
-      localErrors['fridayDate'] = 'Tanggal Jumat harus berformat YYYY-MM-DD yang valid.';
+      localErrors['fridayDate'] = t("Tanggal Jumat harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD.");
     } else if (!isFridayDate(fridayDate)) {
-      localErrors['fridayDate'] = 'Tanggal jadwal Jumat harus jatuh pada hari Jumat.';
+      localErrors['fridayDate'] = t("Tanggal jadwal Jumat harus jatuh pada hari Jumat.", "Choose a Friday.");
     }
     if (textLength(khatib) < 1 || textLength(khatib) > PERSON_NAME_MAX) {
       localErrors['khatib'] = `Nama khatib wajib diisi 1 hingga ${String(PERSON_NAME_MAX)} karakter.`;
@@ -498,7 +500,7 @@ export function SchedulesPage({
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali isian jadwal Jumat di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian jadwal Jumat di bawah ini.", "Check Friday details."));
       return;
     }
 
@@ -546,10 +548,10 @@ export function SchedulesPage({
       localErrors['title'] = `Judul kajian wajib diisi 1 hingga ${String(TITLE_MAX)} karakter.`;
     }
     if (!Number.isInteger(dayOfWeekNum) || dayOfWeekNum < 0 || dayOfWeekNum > 6) {
-      localErrors['dayOfWeek'] = 'Pilih hari kajian yang valid (Ahad sampai Sabtu).';
+      localErrors['dayOfWeek'] = t("Pilih hari kajian yang valid (Ahad sampai Sabtu).", "Select a valid weekday.");
     }
     if (!isValidClockTime(startTime)) {
-      localErrors['startTime'] = 'Jam mulai kajian harus berformat HH:MM (contoh 05:30).';
+      localErrors['startTime'] = t("Jam mulai kajian harus berformat HH:MM (contoh 05:30).", "Use HH:MM, for example 05:30.");
     }
     if (textLength(speaker) < 1 || textLength(speaker) > PERSON_NAME_MAX) {
       localErrors['speaker'] = `Nama pemateri wajib diisi 1 hingga ${String(PERSON_NAME_MAX)} karakter.`;
@@ -563,7 +565,7 @@ export function SchedulesPage({
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali isian kajian rutin di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian kajian rutin di bawah ini.", "Check study group details."));
       return;
     }
 
@@ -619,19 +621,19 @@ export function SchedulesPage({
       localErrors['body'] = `Isi pengumuman wajib diisi 1 hingga ${String(BODY_MAX)} karakter.`;
     }
     if (!isLocalDate(startsAt)) {
-      localErrors['startsAt'] = 'Tanggal mulai harus berformat YYYY-MM-DD yang valid.';
+      localErrors['startsAt'] = t("Tanggal mulai harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for the start date.");
     }
     if (endsAt !== '') {
       if (!isLocalDate(endsAt)) {
-        localErrors['endsAt'] = 'Tanggal berakhir harus berformat YYYY-MM-DD yang valid.';
+        localErrors['endsAt'] = t("Tanggal berakhir harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for the end date.");
       } else if (isLocalDate(startsAt) && endsAt < startsAt) {
-        localErrors['endsAt'] = 'Tanggal berakhir harus sama atau setelah tanggal mulai.';
+        localErrors['endsAt'] = t("Tanggal berakhir harus sama atau setelah tanggal mulai.", "End date cannot precede start date.");
       }
     }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali isian pengumuman di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian pengumuman di bawah ini.", "Check the announcement."));
       return;
     }
 
@@ -725,17 +727,13 @@ export function SchedulesPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Jadwal khatib, kajian, dan pengumuman">
+      <section className="panel" aria-label={t("Jadwal khatib, kajian, dan pengumuman", "Speakers, study groups and announcements")}>
         <div className="hub-page-head">
           <div>
-            <h2>Jadwal & Pengumuman</h2>
-            <p className="muted">
-              Atur jadwal khatib Jumat, kajian rutin, dan pengumuman jamaah.
-            </p>
+            <h2>{t("Jadwal & Pengumuman", "Schedule and announcements")}</h2>
+            <p className="muted"> {t("Atur jadwal khatib Jumat, kajian rutin, dan pengumuman jamaah.", "Manage speakers, classes and public announcements.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
         <button
@@ -749,12 +747,12 @@ export function SchedulesPage({
           <CopyIcon />
           <span>
             {combinedCopyBusy
-              ? 'Menyiapkan pengumuman...'
-              : 'Salin Pengumuman Jumat Gabungan'}
+              ? t("Menyiapkan pengumuman...", "Preparing announcement...")
+              : t("Salin Pengumuman Jumat Gabungan", "Copy combined Friday announcement")}
           </span>
         </button>
 
-        <div className="choice-track" role="group" aria-label="Sub-halaman jadwal">
+        <div className="choice-track" role="group" aria-label={t("Sub-halaman jadwal", "Schedule sections")}>
           {SUB_TABS.map((tab) => (
             <button
               key={tab.id}
@@ -796,14 +794,12 @@ export function SchedulesPage({
                 setLoadState(null);
                 setReloadTick((c) => c + 1);
               }}
-            >
-              Muat ulang
-            </button>
+            > {t("Muat ulang", "Reload")} </button>
           </div>
         </section>
       ) : activeState === null ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat jadwal dan pengumuman masjid...</p>
+          <p className="muted">{t("Memuat jadwal dan pengumuman masjid...", "Loading schedules...")}</p>
         </section>
       ) : null}
 
@@ -815,21 +811,19 @@ export function SchedulesPage({
                 type="button"
                 className="button-primary button-compact-primary"
                 onClick={openFridayCreate}
-              >
-                + Jadwal Jumat
-              </button>
+              > {t("+ Jadwal Jumat", "+ Friday service")} </button>
             </div>
           ) : null}
 
           {canWrite && formOpen ? (
-            <section className="panel" aria-label="Formulir jadwal Jumat">
-              <h3>{fridayForm.editingId === null ? 'Tambah Jadwal Jumat' : 'Ubah Jadwal Jumat'}</h3>
+            <section className="panel" aria-label={t("Formulir jadwal Jumat", "Friday service form")}>
+              <h3>{fridayForm.editingId === null ? t("Tambah Jadwal Jumat", "Add Friday service") : t("Ubah Jadwal Jumat", "Edit Friday service")}</h3>
               <FormAlert message={alertMessage} items={alertItems} />
 
               <form className="form" noValidate onSubmit={(e) => void handleSubmitFriday(e)}>
                 <TextField
                   id={`${prefix}-fridayDate`}
-                  label="Tanggal Jumat"
+                  label={t("Tanggal Jumat", "Friday date")}
                   type="date"
                   value={fridayForm.fridayDate}
                   onChange={(val) => {
@@ -837,17 +831,17 @@ export function SchedulesPage({
                   }}
                   required
                   disabled={busy}
-                  hint="Harus jatuh pada hari Jumat. Tanggal yang sama akan memperbarui jadwal yang ada."
+                  hint={t("Harus jatuh pada hari Jumat. Tanggal yang sama akan memperbarui jadwal yang ada.", "Select a Friday. Existing dates are updated.")}
                   error={fieldErrors['fridayDate']}
                 />
                 <TextField
                   id={`${prefix}-khatib`}
-                  label="Khatib"
+                  label={t("Khatib", "Speaker")}
                   value={fridayForm.khatib}
                   onChange={(val) => {
                     setFridayForm((prev) => ({ ...prev, khatib: val }));
                   }}
-                  placeholder="Contoh: Ust. Ahmad Fauzi"
+                  placeholder={t("Contoh: Ust. Ahmad Fauzi", "Example: Ahmad Fauzi")}
                   required
                   disabled={busy}
                   error={fieldErrors['khatib']}
@@ -855,7 +849,7 @@ export function SchedulesPage({
                 <div className="field-row">
                   <TextField
                     id={`${prefix}-imam`}
-                    label="Imam (opsional)"
+                    label={t("Imam (opsional)", "Imam (optional)")}
                     value={fridayForm.imam}
                     onChange={(val) => {
                       setFridayForm((prev) => ({ ...prev, imam: val }));
@@ -865,7 +859,7 @@ export function SchedulesPage({
                   />
                   <TextField
                     id={`${prefix}-muazin`}
-                    label="Muazin (opsional)"
+                    label={t("Muazin (opsional)", "Muezzin (optional)")}
                     value={fridayForm.muazin}
                     onChange={(val) => {
                       setFridayForm((prev) => ({ ...prev, muazin: val }));
@@ -877,7 +871,7 @@ export function SchedulesPage({
                 <div className="field-row">
                   <TextField
                     id={`${prefix}-bilal`}
-                    label="Bilal (opsional)"
+                    label={t("Bilal (opsional)", "Bilal (optional)")}
                     value={fridayForm.bilal}
                     onChange={(val) => {
                       setFridayForm((prev) => ({ ...prev, bilal: val }));
@@ -887,7 +881,7 @@ export function SchedulesPage({
                   />
                   <TextField
                     id={`${prefix}-topic`}
-                    label="Topik khutbah (opsional)"
+                    label={t("Topik khutbah (opsional)", "Sermon topic (optional)")}
                     value={fridayForm.topic}
                     onChange={(val) => {
                       setFridayForm((prev) => ({ ...prev, topic: val }));
@@ -898,19 +892,19 @@ export function SchedulesPage({
                 </div>
                 <TextField
                   id={`${prefix}-notes`}
-                  label="Catatan internal pengurus (opsional)"
+                  label={t("Catatan internal pengurus (opsional)", "Private notes (optional)")}
                   value={fridayForm.notes}
                   onChange={(val) => {
                     setFridayForm((prev) => ({ ...prev, notes: val }));
                   }}
                   multiline
                   disabled={busy}
-                  hint="Hanya terlihat oleh pengurus, tidak tampil di halaman publik atau pengumuman WA."
+                  hint={t("Hanya terlihat oleh pengurus, tidak tampil di halaman publik atau pengumuman WA.", "Only staff can see this note.")}
                   error={fieldErrors['notes']}
                 />
                 <div className="actions">
                   <button type="submit" className="button-primary" disabled={busy}>
-                    {busy ? 'Menyimpan...' : 'Simpan Jadwal Jumat'}
+                    {busy ? t("Menyimpan...", "Saving...") : t("Simpan Jadwal Jumat", "Save service")}
                   </button>
                   <button
                     type="button"
@@ -920,9 +914,7 @@ export function SchedulesPage({
                       setFormOpen(false);
                       clearFormMessages();
                     }}
-                  >
-                    Batal
-                  </button>
+                  > {t("Batal", "Cancel")} </button>
                 </div>
               </form>
             </section>
@@ -930,7 +922,7 @@ export function SchedulesPage({
 
           {fridays.length === 0 ? (
             <section className="panel">
-              <p className="muted">Belum ada jadwal Jumat yang dicatat untuk masjid ini.</p>
+              <p className="muted">{t("Belum ada jadwal Jumat yang dicatat untuk masjid ini.", "No Friday services yet.")}</p>
             </section>
           ) : (
             <div className="data-stack">
@@ -957,20 +949,19 @@ export function SchedulesPage({
                             : 'entry-badge entry-badge-neutral'
                         }
                       >
-                        {isUpcoming ? 'Terdekat' : isPast ? 'Lewat' : 'Mendatang'}
+                        {isUpcoming ? t("Terdekat", "Upcoming") : isPast ? t("Lewat", "Past") : t("Mendatang", "Upcoming")}
                       </span>
                     </div>
 
-                    <p className="hub-row-title">Khatib: {item.khatib}</p>
+                    <p className="hub-row-title">{t("Khatib:", "Speaker:")} {item.khatib}</p>
                     {metaParts.length > 0 ? (
                       <p className="hub-row-sub">{metaParts.join(' · ')}</p>
                     ) : null}
                     {item.topic.trim() !== '' ? (
-                      <p className="hub-row-sub">Topik: {item.topic}</p>
+                      <p className="hub-row-sub">{t("Topik:", "Topic:")} {item.topic}</p>
                     ) : null}
                     {item.notes.trim() !== '' ? (
-                      <p className="entry-row-internal">
-                        Catatan internal pengurus: {item.notes}
+                      <p className="entry-row-internal"> {t("Catatan internal pengurus:", "Private notes:")} {item.notes}
                       </p>
                     ) : null}
 
@@ -983,9 +974,7 @@ export function SchedulesPage({
                           onClick={() => {
                             openFridayEdit(item);
                           }}
-                        >
-                          Ubah
-                        </button>
+                        > {t("Ubah", "Edit")} </button>
                         <button
                           type="button"
                           className="button-secondary button-compact"
@@ -993,9 +982,7 @@ export function SchedulesPage({
                           onClick={() => {
                             setDeleteTarget({ kind: 'friday', item });
                           }}
-                        >
-                          Hapus
-                        </button>
+                        > {t("Hapus", "Remove")} </button>
                       </div>
                     ) : null}
                   </section>
@@ -1014,26 +1001,24 @@ export function SchedulesPage({
                 type="button"
                 className="button-primary button-compact-primary"
                 onClick={openStudyCreate}
-              >
-                + Kajian Rutin
-              </button>
+              > {t("+ Kajian Rutin", "+ Study group")} </button>
             </div>
           ) : null}
 
           {canWrite && formOpen ? (
-            <section className="panel" aria-label="Formulir kajian rutin">
-              <h3>{studyForm.editingId === null ? 'Tambah Kajian Rutin' : 'Ubah Kajian Rutin'}</h3>
+            <section className="panel" aria-label={t("Formulir kajian rutin", "Study group form")}>
+              <h3>{studyForm.editingId === null ? t("Tambah Kajian Rutin", "Add study group") : t("Ubah Kajian Rutin", "Edit study group")}</h3>
               <FormAlert message={alertMessage} items={alertItems} />
 
               <form className="form" noValidate onSubmit={(e) => void handleSubmitStudy(e)}>
                 <TextField
                   id={`${prefix}-title`}
-                  label="Judul kajian"
+                  label={t("Judul kajian", "Title")}
                   value={studyForm.title}
                   onChange={(val) => {
                     setStudyForm((prev) => ({ ...prev, title: val }));
                   }}
-                  placeholder="Contoh: Kajian Tafsir Al-Quran"
+                  placeholder={t("Contoh: Kajian Tafsir Al-Quran", "Example: Quran study")}
                   required
                   disabled={busy}
                   error={fieldErrors['title']}
@@ -1041,7 +1026,7 @@ export function SchedulesPage({
                 <div className="field-row">
                   <SelectField
                     id={`${prefix}-dayOfWeek`}
-                    label="Hari"
+                    label={t("Hari", "Day")}
                     value={studyForm.dayOfWeek}
                     options={DAY_OPTIONS}
                     onChange={(val) => {
@@ -1052,7 +1037,7 @@ export function SchedulesPage({
                   />
                   <TextField
                     id={`${prefix}-startTime`}
-                    label="Jam mulai (HH:MM)"
+                    label={t("Jam mulai (HH:MM)", "Start time (HH:MM)")}
                     value={studyForm.startTime}
                     onChange={(val) => {
                       setStudyForm((prev) => ({ ...prev, startTime: val }));
@@ -1060,31 +1045,31 @@ export function SchedulesPage({
                     placeholder="05:30"
                     required
                     disabled={busy}
-                    hint="Format 24 jam, contoh 05:30."
+                    hint={t("Format 24 jam, contoh 05:30.", "24-hour format, e.g. 05:30.")}
                     error={fieldErrors['startTime']}
                   />
                 </div>
                 <div className="field-row">
                   <TextField
                     id={`${prefix}-speaker`}
-                    label="Pemateri"
+                    label={t("Pemateri", "Teacher")}
                     value={studyForm.speaker}
                     onChange={(val) => {
                       setStudyForm((prev) => ({ ...prev, speaker: val }));
                     }}
-                    placeholder="Contoh: Ust. Ali Mansur"
+                    placeholder={t("Contoh: Ust. Ali Mansur", "Example: Ali Mansur")}
                     required
                     disabled={busy}
                     error={fieldErrors['speaker']}
                   />
                   <TextField
                     id={`${prefix}-location`}
-                    label="Lokasi (opsional)"
+                    label={t("Lokasi (opsional)", "Location (optional)")}
                     value={studyForm.location}
                     onChange={(val) => {
                       setStudyForm((prev) => ({ ...prev, location: val }));
                     }}
-                    placeholder="Contoh: Ruang Utama"
+                    placeholder={t("Contoh: Ruang Utama", "Example: Main room")}
                     disabled={busy}
                     error={fieldErrors['location']}
                   />
@@ -1100,29 +1085,27 @@ export function SchedulesPage({
                       setStudyForm((prev) => ({ ...prev, isActive: checked }));
                     }}
                   />
-                  <label htmlFor={`${prefix}-isActive`}>
-                    Kajian aktif (tampil di halaman publik & pengumuman gabungan)
-                  </label>
+                  <label htmlFor={`${prefix}-isActive`}> {t("Kajian aktif (tampil di halaman publik & pengumuman gabungan)", "Active (shown publicly and in announcements)")} </label>
                 </div>
                 <TextField
                   id={`${prefix}-notes`}
-                  label="Catatan internal pengurus (opsional)"
+                  label={t("Catatan internal pengurus (opsional)", "Private notes (optional)")}
                   value={studyForm.notes}
                   onChange={(val) => {
                     setStudyForm((prev) => ({ ...prev, notes: val }));
                   }}
                   multiline
                   disabled={busy}
-                  hint="Hanya terlihat oleh pengurus, tidak tampil di halaman publik atau pengumuman WA."
+                  hint={t("Hanya terlihat oleh pengurus, tidak tampil di halaman publik atau pengumuman WA.", "Only staff can see this note.")}
                   error={fieldErrors['notes']}
                 />
                 <div className="actions">
                   <button type="submit" className="button-primary" disabled={busy}>
                     {busy
-                      ? 'Menyimpan...'
+                      ? t("Menyimpan...", "Saving...")
                       : studyForm.editingId === null
-                        ? 'Simpan Kajian'
-                        : 'Simpan Perubahan'}
+                        ? t("Simpan Kajian", "Save study group")
+                        : t("Simpan Perubahan", "Save changes")}
                   </button>
                   <button
                     type="button"
@@ -1132,9 +1115,7 @@ export function SchedulesPage({
                       setFormOpen(false);
                       clearFormMessages();
                     }}
-                  >
-                    Batal
-                  </button>
+                  > {t("Batal", "Cancel")} </button>
                 </div>
               </form>
             </section>
@@ -1142,7 +1123,7 @@ export function SchedulesPage({
 
           {groupedStudies.length === 0 ? (
             <section className="panel">
-              <p className="muted">Belum ada jadwal kajian rutin yang dicatat.</p>
+              <p className="muted">{t("Belum ada jadwal kajian rutin yang dicatat.", "No study groups yet.")}</p>
             </section>
           ) : (
             <div className="day-groups">
@@ -1170,19 +1151,17 @@ export function SchedulesPage({
                                       : 'entry-badge entry-badge-neutral'
                                   }
                                 >
-                                  {study.isActive ? 'Aktif' : 'Nonaktif'}
+                                  {study.isActive ? t("Aktif", "Active") : t("Nonaktif", "Inactive")}
                                 </span>
                               </div>
                             </div>
                           </div>
 
-                          <p className="entry-row-sub">
-                            Pemateri: {study.speaker}
+                          <p className="entry-row-sub"> {t("Pemateri:", "Teacher:")} {study.speaker}
                             {study.location.trim() !== '' ? ` · Lokasi: ${study.location}` : ''}
                           </p>
                           {study.notes.trim() !== '' ? (
-                            <p className="entry-row-internal">
-                              Catatan internal pengurus: {study.notes}
+                            <p className="entry-row-internal"> {t("Catatan internal pengurus:", "Private notes:")} {study.notes}
                             </p>
                           ) : null}
 
@@ -1195,9 +1174,7 @@ export function SchedulesPage({
                                 onClick={() => {
                                   openStudyEdit(study);
                                 }}
-                              >
-                                Ubah
-                              </button>
+                              > {t("Ubah", "Edit")} </button>
                               <button
                                 type="button"
                                 className="button-secondary button-compact"
@@ -1205,9 +1182,7 @@ export function SchedulesPage({
                                 onClick={() => {
                                   setDeleteTarget({ kind: 'study', item: study });
                                 }}
-                              >
-                                Hapus
-                              </button>
+                              > {t("Hapus", "Remove")} </button>
                             </div>
                           ) : null}
                         </div>
@@ -1229,18 +1204,16 @@ export function SchedulesPage({
                 type="button"
                 className="button-primary button-compact-primary"
                 onClick={openAnnouncementCreate}
-              >
-                + Pengumuman
-              </button>
+              > {t("+ Pengumuman", "+ Announcement")} </button>
             </div>
           ) : null}
 
           {canWrite && formOpen ? (
-            <section className="panel" aria-label="Formulir pengumuman masjid">
+            <section className="panel" aria-label={t("Formulir pengumuman masjid", "Announcement form")}>
               <h3>
                 {announcementForm.editingId === null
-                  ? 'Tambah Pengumuman'
-                  : 'Ubah Pengumuman'}
+                  ? t("Tambah Pengumuman", "Add announcement")
+                  : t("Ubah Pengumuman", "Edit announcement")}
               </h3>
               <FormAlert message={alertMessage} items={alertItems} />
 
@@ -1251,19 +1224,19 @@ export function SchedulesPage({
               >
                 <TextField
                   id={`${prefix}-title`}
-                  label="Judul pengumuman"
+                  label={t("Judul pengumuman", "Title")}
                   value={announcementForm.title}
                   onChange={(val) => {
                     setAnnouncementForm((prev) => ({ ...prev, title: val }));
                   }}
-                  placeholder="Contoh: Kerja Bakti Masjid"
+                  placeholder={t("Contoh: Kerja Bakti Masjid", "Example: Volunteer day")}
                   required
                   disabled={busy}
                   error={fieldErrors['title']}
                 />
                 <TextField
                   id={`${prefix}-body`}
-                  label="Isi pengumuman"
+                  label={t("Isi pengumuman", "Message")}
                   value={announcementForm.body}
                   onChange={(val) => {
                     setAnnouncementForm((prev) => ({ ...prev, body: val }));
@@ -1276,7 +1249,7 @@ export function SchedulesPage({
                 <div className="field-row">
                   <TextField
                     id={`${prefix}-startsAt`}
-                    label="Tanggal mulai"
+                    label={t("Tanggal mulai", "Start date")}
                     type="date"
                     value={announcementForm.startsAt}
                     onChange={(val) => {
@@ -1288,7 +1261,7 @@ export function SchedulesPage({
                   />
                   <TextField
                     id={`${prefix}-endsAt`}
-                    label="Tanggal berakhir (opsional)"
+                    label={t("Tanggal berakhir (opsional)", "End date (optional)")}
                     type="date"
                     value={announcementForm.endsAt}
                     onChange={(val) => {
@@ -1309,17 +1282,15 @@ export function SchedulesPage({
                       setAnnouncementForm((prev) => ({ ...prev, showOnPublic: checked }));
                     }}
                   />
-                  <label htmlFor={`${prefix}-showOnPublic`}>
-                    Tampilkan di halaman publik & pengumuman gabungan
-                  </label>
+                  <label htmlFor={`${prefix}-showOnPublic`}> {t("Tampilkan di halaman publik & pengumuman gabungan", "Show publicly and in combined announcement")} </label>
                 </div>
                 <div className="actions">
                   <button type="submit" className="button-primary" disabled={busy}>
                     {busy
-                      ? 'Menyimpan...'
+                      ? t("Menyimpan...", "Saving...")
                       : announcementForm.editingId === null
-                        ? 'Simpan Pengumuman'
-                        : 'Simpan Perubahan'}
+                        ? t("Simpan Pengumuman", "Save announcement")
+                        : t("Simpan Perubahan", "Save changes")}
                   </button>
                   <button
                     type="button"
@@ -1329,9 +1300,7 @@ export function SchedulesPage({
                       setFormOpen(false);
                       clearFormMessages();
                     }}
-                  >
-                    Batal
-                  </button>
+                  > {t("Batal", "Cancel")} </button>
                 </div>
               </form>
             </section>
@@ -1339,7 +1308,7 @@ export function SchedulesPage({
 
           {announcements.length === 0 ? (
             <section className="panel">
-              <p className="muted">Belum ada pengumuman yang dibuat untuk masjid ini.</p>
+              <p className="muted">{t("Belum ada pengumuman yang dibuat untuk masjid ini.", "No announcements yet.")}</p>
             </section>
           ) : (
             <div className="data-stack">
@@ -1356,14 +1325,13 @@ export function SchedulesPage({
                             : 'entry-badge entry-badge-warning'
                         }
                       >
-                        {ann.showOnPublic ? 'Publik' : 'Internal'}
+                        {ann.showOnPublic ? t("Publik", "Public") : 'Internal'}
                       </span>
                     </div>
 
                     <h3>{ann.title}</h3>
                     <p className="schedule-ann-body">{ann.body}</p>
-                    <p className="field-hint">
-                      Berlaku {formatDate(ann.startsAt)}
+                    <p className="field-hint"> {t("Berlaku", "Valid")} {formatDate(ann.startsAt)}
                       {ann.endsAt !== null ? ` s.d. ${formatDate(ann.endsAt)}` : ' hingga selesai'}
                     </p>
 
@@ -1376,9 +1344,7 @@ export function SchedulesPage({
                           onClick={() => {
                             openAnnouncementEdit(ann);
                           }}
-                        >
-                          Ubah
-                        </button>
+                        > {t("Ubah", "Edit")} </button>
                         <button
                           type="button"
                           className="button-secondary button-compact"
@@ -1386,9 +1352,7 @@ export function SchedulesPage({
                           onClick={() => {
                             setDeleteTarget({ kind: 'announcement', item: ann });
                           }}
-                        >
-                          Hapus
-                        </button>
+                        > {t("Hapus", "Remove")} </button>
                       </div>
                     ) : null}
                   </section>
@@ -1403,12 +1367,12 @@ export function SchedulesPage({
         <ConfirmDialog
           title={
             deleteTarget.kind === 'friday'
-              ? 'Hapus Jadwal Jumat?'
+              ? t("Hapus Jadwal Jumat?", "Remove Friday schedule?")
               : deleteTarget.kind === 'study'
-                ? 'Hapus Kajian Rutin?'
-                : 'Hapus Pengumuman?'
+                ? t("Hapus Kajian Rutin?", "Remove study group?")
+                : t("Hapus Pengumuman?", "Remove announcement?")
           }
-          confirmLabel="Hapus"
+          confirmLabel={t("Hapus", "Remove")}
           destructive
           onConfirm={() => {
             void handleConfirmDelete();
@@ -1419,19 +1383,12 @@ export function SchedulesPage({
         >
           <p>
             {deleteTarget.kind === 'friday' ? (
-              <>
-                Jadwal Jumat tanggal{' '}
-                <strong>{formatDate(deleteTarget.item.fridayDate)}</strong> akan dihapus.
-              </>
+              <> {t("Jadwal Jumat tanggal", "Friday service on")}{' '}
+                <strong>{formatDate(deleteTarget.item.fridayDate)}</strong> {t("akan dihapus.", "will be removed.")} </>
             ) : deleteTarget.kind === 'study' ? (
-              <>
-                Kajian <strong>{deleteTarget.item.title}</strong> akan dihapus dari daftar kajian
-                rutin.
-              </>
+              <> {t("Kajian", "Study groups")} <strong>{deleteTarget.item.title}</strong> {t("akan dihapus dari daftar kajian rutin.", "will be removed from study groups.")} </>
             ) : (
-              <>
-                Pengumuman <strong>{deleteTarget.item.title}</strong> akan dihapus.
-              </>
+              <> {t("Pengumuman", "Announcements")} <strong>{deleteTarget.item.title}</strong> {t("akan dihapus.", "will be removed.")} </>
             )}
           </p>
         </ConfirmDialog>
@@ -1439,7 +1396,7 @@ export function SchedulesPage({
 
       {copyFallbackText !== null ? (
         <CopyFallbackModal
-          title="Salin Pengumuman Jumat Gabungan"
+          title={t("Salin Pengumuman Jumat Gabungan", "Copy combined Friday announcement")}
           description="Akses papan klip dibatasi browser. Salin seluruh teks pengumuman dari kotak di bawah ini."
           value={copyFallbackText}
           fieldLabel="Teks pengumuman Jumat gabungan"

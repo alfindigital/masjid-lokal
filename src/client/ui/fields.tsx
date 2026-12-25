@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { ReactNode } from 'react';
 
 interface Described {
@@ -37,7 +38,7 @@ interface TextFieldProps extends Described {
   onChange: (value: string) => void;
   type?: 'text' | 'email' | 'password' | 'date';
   autoComplete?: string;
-  inputMode?: 'numeric' | 'text' | 'email';
+  inputMode?: 'decimal' | 'numeric' | 'text' | 'email';
   placeholder?: string;
   required?: boolean;
   multiline?: boolean;
@@ -151,7 +152,7 @@ export function FormAlert({ message, items = [], children }: FormAlertProps) {
   if (message === null && items.length === 0) return null;
   return (
     <div role="alert" className="form-alert">
-      <p className="form-alert-title">{message ?? 'Periksa isian berikut:'}</p>
+      <p className="form-alert-title">{message ?? t("Periksa isian berikut:", "Check these fields:")}</p>
       {items.length === 0 ? null : (
         <ul>
           {items.map((item) => (

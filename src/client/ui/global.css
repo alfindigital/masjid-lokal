@@ -3387,3 +3387,10 @@ input[type='file']::file-selector-button {
     display: none;
   }
 }
+
+a[hreflang], a[href^="/demo"], .demo-wrap nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}

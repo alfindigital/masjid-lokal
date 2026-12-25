@@ -1,3 +1,4 @@
+import { selectCurrency } from '../../src/client/ui/book-money';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -867,6 +868,7 @@ describe('read-cache (weak-signal fallback without credentials)', () => {
 
     const sampleTv: PublicTvDto = {
       masjid: {
+        snapshotId: 'a'.repeat(64), currency: 'USD',
         slug: 'masjid-al-ikhlas',
         name: 'Masjid Al-Ikhlas',
         city: 'Sleman',
@@ -908,6 +910,13 @@ describe('read-cache (weak-signal fallback without credentials)', () => {
     expect(writeTvSnapshot('masjid-al-ikhlas', sampleTv)).toBe(true);
     const loadedTv = readTvSnapshot('masjid-al-ikhlas');
     expect(loadedTv?.data.masjid.name).toBe('Masjid Al-Ikhlas');
+    const reassigned = {...sampleTv, masjid:{...sampleTv.masjid, snapshotId:'b'.repeat(64), currency:'SAR' as const}};
+    expect(writeTvSnapshot('masjid-al-ikhlas', reassigned)).toBe(true);
+    expect(readTvSnapshot('masjid-al-ikhlas')?.data.masjid.currency).toBe('SAR');
+    expect(writeTvSnapshot('another', reassigned)).toBe(false);
+    const key = 'masjid-lokal:v2:cache:money2:SAR:tv:masjid-al-ikhlas:'+'b'.repeat(64);
+    storage.setItem(key, (storage.getItem(key) ?? '').replace('SAR','USD'));
+    expect(readTvSnapshot('masjid-al-ikhlas')).toBeNull();
 
     expect(
       writeTvSnapshot('masjid-al-ikhlas', {
@@ -972,6 +981,15 @@ describe('read-cache (weak-signal fallback without credentials)', () => {
       totalEntries: 0,
       hasMore: false,
     };
+    const delayed = loadMasjidWorkspace('delayed', {client:{
+      getLedger: () => Promise.resolve({ok:true, data:cachedLedger}),
+      listTargets: () => Promise.resolve({ok:true, data:[]}),
+    }});
+    selectCurrency('MYR');
+    await delayed;
+    expect(readReadCache('ledger:delayed')).toBeNull();
+    selectCurrency('IDR');
+    expect(readReadCache('ledger:delayed')).not.toBeNull();
     writeReadCache('ledger:masjid-1', cachedLedger);
 
     const offlineClient: WorkspaceClient = {

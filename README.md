@@ -6,6 +6,16 @@ Aplikasi buku kas dan transparansi untuk pengurus masjid atau musala: catat pema
 
 > Status: versi `2.0.0-alpha.1`. Sudah lolos pengujian otomatis di komputer lokal, tetapi belum diuji di perangkat Android, Smart TV, printer, atau pilot pengurus masjid sungguhan. Aplikasi ini bukan pengganti audit profesional, tidak memindahkan uang, dan tidak mengirim pesan WhatsApp otomatis.
 
+## Coba tanpa akun
+
+[Demo Indonesia](https://masjid-lokal.alfin-pbg.workers.dev/demo) ? [English demo](https://masjid-lokal.alfin-pbg.workers.dev/demo?lang=en) ? [English app](https://masjid-lokal.alfin-pbg.workers.dev/?lang=en)
+
+Masukkan pemasukan atau pengeluaran fiktif, cek selisihnya, lalu cetak contoh laporan A4. Muat ulang untuk menghapus percobaan.
+
+Saat membuat masjid, pilih IDR, USD, MYR atau SAR jika pengelola server mengaktifkan pilihan tersebut. Mata uang terkunci setelah disimpan. Buku lama tetap rupiah. Zona waktu masih terbatas pada WIB, WITA dan WIT.
+
+Di menu laporan, buka **Laporan Ramadan** dan pilih tanggal setempat. Ringkasan kas, jadwal Jumat dan kajian dapat dicetak bersama rekap zakat terpisah.
+
 ## Yang bisa dilakukan
 
 - Akun dengan email dan sandi, satu akun bisa mengelola beberapa masjid, empat peran (admin, bendahara, sekretaris, pengawas), dan undangan lewat tautan.
@@ -38,6 +48,8 @@ Pengecekan: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `n
 React 19, TypeScript, Astro 7 (build statis), Hono di Cloudflare Workers dengan Static Assets dan database D1 (SQLite).
 
 ## Dokumentasi
+
+- [Desain Ramadan](docs/superpowers/specs/2026-12-25-ramadan-design.md) dan [urutan migrasi serta rilis](specs/ROADMAP.md)
 
 - Rancangan arsitektur: [docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md](docs/superpowers/specs/2026-12-17-masjid-lokal-v2-cloud-design.md)
 - Spesifikasi: [specs/PRODUCT_SPEC.md](specs/PRODUCT_SPEC.md), [specs/TECH_SPEC.md](specs/TECH_SPEC.md), [specs/SECURITY.md](specs/SECURITY.md), [specs/ROADMAP.md](specs/ROADMAP.md)

@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useMemo, useState, type SubmitEvent } from 'react';
 import {
   formatInventoryHandoverCsv,
@@ -70,12 +71,12 @@ type LogsLoadState =
     };
 
 const CONDITION_FILTER_OPTIONS: readonly SelectOption[] = [
-  { value: '', label: 'Semua kondisi' },
+  { value: '', label: t("Semua kondisi", "All conditions") },
   ...CONDITION_OPTIONS,
 ];
 
 const SOURCE_FILTER_OPTIONS: readonly SelectOption[] = [
-  { value: '', label: 'Semua sumber' },
+  { value: '', label: t("Semua sumber", "All sources") },
   ...SOURCE_OPTIONS,
 ];
 
@@ -277,7 +278,7 @@ export function InventoryPage({
     });
     const fileName = handoverCsvFileName(masjidName, today);
     startDownload(csv, fileName, 'text/csv;charset=utf-8');
-    setStatusBanner('Unduhan dimulai.');
+    setStatusBanner(t("Unduhan dimulai.", "Download started."));
   }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -319,7 +320,7 @@ export function InventoryPage({
     const patch = buildUpdateInventoryPayload(editingItem, validated.parsed);
     if (Object.keys(patch).length === 0) {
       setFieldErrors({});
-      setAlertMessage('Belum ada perubahan data yang dilakukan.');
+      setAlertMessage(t("Belum ada perubahan data yang dilakukan.", "No changes made."));
       return;
     }
 
@@ -347,49 +348,41 @@ export function InventoryPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Ringkasan dan ekspor inventaris aset">
+      <section className="panel" aria-label={t("Ringkasan dan ekspor inventaris aset", "Inventory overview and export")}>
         <div className="hub-page-head">
           <div>
-            <h2>Inventaris Aset & Wakaf</h2>
-            <p className="muted">
-              Kelola aset masjid, riwayat perubahan, dan daftar serah terima pengurus.
-            </p>
+            <h2>{t("Inventaris Aset & Wakaf", "Assets and endowments")}</h2>
+            <p className="muted"> {t("Kelola aset masjid, riwayat perubahan, dan daftar serah terima pengurus.", "Track assets, changes and handovers.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
         {readyData !== null ? (
           <>
             <div className="summary-stats">
               <div className="stat-card inventory-stat-card">
-                <span className="stat-label">Jenis aktif</span>
+                <span className="stat-label">{t("Jenis aktif", "Active types")}</span>
                 <span className="stat-value tabular-nums">
                   {String(readyData.summary.activeTypes)}
                 </span>
               </div>
               <div className="stat-card inventory-stat-card">
-                <span className="stat-label">Total unit aktif</span>
+                <span className="stat-label">{t("Total unit aktif", "Active units")}</span>
                 <span className="stat-value stat-income tabular-nums">
                   {String(readyData.summary.totalActiveUnits)}
                 </span>
               </div>
             </div>
 
-            <div className="inventory-summary-chips" aria-label="Ringkasan kondisi aset">
-              <span className="entry-badge entry-badge-primary tabular-nums">
-                Baik: {String(readyData.summary.byCondition.good)}
+            <div className="inventory-summary-chips" aria-label={t("Ringkasan kondisi aset", "Asset condition")}>
+              <span className="entry-badge entry-badge-primary tabular-nums"> {t("Baik:", "Good:")} {String(readyData.summary.byCondition.good)}
               </span>
-              <span className="entry-badge entry-badge-warning tabular-nums">
-                Perlu Perbaikan: {String(readyData.summary.byCondition.needs_repair)}
+              <span className="entry-badge entry-badge-warning tabular-nums"> {t("Perlu Perbaikan:", "Needs repair:")} {String(readyData.summary.byCondition.needs_repair)}
               </span>
-              <span className="entry-badge entry-badge-danger tabular-nums">
-                Rusak: {String(readyData.summary.byCondition.damaged)}
+              <span className="entry-badge entry-badge-danger tabular-nums"> {t("Rusak:", "Damaged:")} {String(readyData.summary.byCondition.damaged)}
               </span>
               {readyData.summary.byCondition.disposed > 0 ? (
-                <span className="entry-badge entry-badge-neutral tabular-nums">
-                  Dihapuskan: {String(readyData.summary.byCondition.disposed)}
+                <span className="entry-badge entry-badge-neutral tabular-nums"> {t("Dihapuskan:", "Retired:")} {String(readyData.summary.byCondition.disposed)}
                 </span>
               ) : null}
             </div>
@@ -397,9 +390,7 @@ export function InventoryPage({
         ) : null}
 
         {canWrite && !formOpen ? (
-          <button type="button" className="button-primary" onClick={openCreateForm}>
-            + Tambah Aset
-          </button>
+          <button type="button" className="button-primary" onClick={openCreateForm}> {t("+ Tambah Aset", "+ Add asset")} </button>
         ) : null}
 
         <div className="inventory-export-actions">
@@ -410,7 +401,7 @@ export function InventoryPage({
             onClick={handlePrintHandover}
           >
             <PrinterIcon />
-            <span>Cetak Serah Terima</span>
+            <span>{t("Cetak Serah Terima", "Print handover")}</span>
           </button>
           <button
             type="button"
@@ -419,7 +410,7 @@ export function InventoryPage({
             onClick={handleDownloadCsv}
           >
             <DownloadIcon />
-            <span>Unduh CSV</span>
+            <span>{t("Unduh CSV", "Download CSV")}</span>
           </button>
         </div>
       </section>
@@ -435,33 +426,33 @@ export function InventoryPage({
       <StatusBanner tone="danger" message={errorBanner} />
 
       {canWrite && formOpen ? (
-        <section className="panel" aria-label="Formulir aset inventaris">
-          <h3>{editingItem === null ? 'Tambah Aset Inventaris' : 'Ubah Aset Inventaris'}</h3>
+        <section className="panel" aria-label={t("Formulir aset inventaris", "Asset form")}>
+          <h3>{editingItem === null ? t("Tambah Aset Inventaris", "Add asset") : t("Ubah Aset Inventaris", "Edit asset")}</h3>
           <FormAlert message={alertMessage} items={alertItems} />
 
           <form className="form" noValidate onSubmit={(e) => void handleSubmit(e)}>
             <div className="field-row">
               <TextField
                 id={`${prefix}-code`}
-                label="Kode aset"
+                label={t("Kode aset", "Asset code")}
                 value={form.code}
                 onChange={(val) => {
                   setForm((prev) => ({ ...prev, code: val }));
                 }}
-                placeholder="Contoh: INV-001"
+                placeholder={t("Contoh: INV-001", "Example: INV-001")}
                 required
                 disabled={busy}
                 error={fieldErrors['code']}
               />
               <TextField
                 id={`${prefix}-acquiredYear`}
-                label="Tahun perolehan (opsional)"
+                label={t("Tahun perolehan (opsional)", "Year acquired (optional)")}
                 value={form.acquiredYear}
                 inputMode="numeric"
                 onChange={(val) => {
                   setForm((prev) => ({ ...prev, acquiredYear: val }));
                 }}
-                placeholder="Contoh: 2024"
+                placeholder={t("Contoh: 2024", "Example: 2024")}
                 disabled={busy}
                 error={fieldErrors['acquiredYear']}
               />
@@ -469,12 +460,12 @@ export function InventoryPage({
 
             <TextField
               id={`${prefix}-name`}
-              label="Nama aset"
+              label={t("Nama aset", "Asset name")}
               value={form.name}
               onChange={(val) => {
                 setForm((prev) => ({ ...prev, name: val }));
               }}
-              placeholder="Contoh: Mikrofon Wireless Ruang Utama"
+              placeholder={t("Contoh: Mikrofon Wireless Ruang Utama", "Example: Wireless microphone")}
               required
               disabled={busy}
               error={fieldErrors['name']}
@@ -483,23 +474,23 @@ export function InventoryPage({
             <div className="field-row">
               <TextField
                 id={`${prefix}-category`}
-                label="Kategori (opsional)"
+                label={t("Kategori (opsional)", "Category (optional)")}
                 value={form.category}
                 onChange={(val) => {
                   setForm((prev) => ({ ...prev, category: val }));
                 }}
-                placeholder="Contoh: Audio & Elektronik"
+                placeholder={t("Contoh: Audio & Elektronik", "Example: Audio equipment")}
                 disabled={busy}
                 error={fieldErrors['category']}
               />
               <TextField
                 id={`${prefix}-location`}
-                label="Lokasi (opsional)"
+                label={t("Lokasi (opsional)", "Location (optional)")}
                 value={form.location}
                 onChange={(val) => {
                   setForm((prev) => ({ ...prev, location: val }));
                 }}
-                placeholder="Contoh: Ruang Utama"
+                placeholder={t("Contoh: Ruang Utama", "Example: Main room")}
                 disabled={busy}
                 error={fieldErrors['location']}
               />
@@ -508,7 +499,7 @@ export function InventoryPage({
             <div className="field-row">
               <TextField
                 id={`${prefix}-quantity`}
-                label="Jumlah"
+                label={t("Jumlah", "Quantity")}
                 value={form.quantity}
                 inputMode="numeric"
                 onChange={(val) => {
@@ -521,7 +512,7 @@ export function InventoryPage({
               />
               <TextField
                 id={`${prefix}-unit`}
-                label="Satuan"
+                label={t("Satuan", "Unit")}
                 value={form.unit}
                 onChange={(val) => {
                   setForm((prev) => ({ ...prev, unit: val }));
@@ -536,7 +527,7 @@ export function InventoryPage({
             <div className="field-row">
               <SelectField
                 id={`${prefix}-condition`}
-                label="Kondisi"
+                label={t("Kondisi", "Condition")}
                 value={form.condition}
                 options={CONDITION_OPTIONS}
                 onChange={(val) => {
@@ -547,7 +538,7 @@ export function InventoryPage({
               />
               <SelectField
                 id={`${prefix}-source`}
-                label="Sumber perolehan"
+                label={t("Sumber perolehan", "Acquisition source")}
                 value={form.source}
                 options={SOURCE_OPTIONS}
                 onChange={(val) => {
@@ -560,7 +551,7 @@ export function InventoryPage({
 
             <TextField
               id={`${prefix}-notes`}
-              label="Catatan aset (opsional)"
+              label={t("Catatan aset (opsional)", "Asset notes (optional)")}
               value={form.notes}
               onChange={(val) => {
                 setForm((prev) => ({ ...prev, notes: val }));
@@ -572,17 +563,17 @@ export function InventoryPage({
 
             <TextField
               id={`${prefix}-logNote`}
-              label="Catatan perubahan untuk riwayat (opsional)"
+              label={t("Catatan perubahan untuk riwayat (opsional)", "Change notes (optional)")}
               value={form.logNote}
               onChange={(val) => {
                 setForm((prev) => ({ ...prev, logNote: val }));
               }}
               placeholder={
                 editingItem === null
-                  ? 'Contoh: Pencatatan aset baru hasil wakaf jamaah'
-                  : 'Contoh: Stok disesuaikan atau dipindahkan ke gudang'
+                  ? t("Contoh: Pencatatan aset baru hasil wakaf jamaah", "Example: New donated equipment")
+                  : t("Contoh: Stok disesuaikan atau dipindahkan ke gudang", "Example: Moved to storage")
               }
-              hint="Untuk menghapus aset tanpa menghilangkan jejak riwayat, ubah kondisi ke Dihapuskan, atur jumlah ke 0, lalu isi catatan perubahan."
+              hint={t("Untuk menghapus aset tanpa menghilangkan jejak riwayat, ubah kondisi ke Dihapuskan, atur jumlah ke 0, lalu isi catatan perubahan.", "Retire an asset to keep its history.")}
               disabled={busy}
               error={fieldErrors['logNote']}
             />
@@ -590,10 +581,10 @@ export function InventoryPage({
             <div className="actions">
               <button type="submit" className="button-primary" disabled={busy}>
                 {busy
-                  ? 'Menyimpan...'
+                  ? t("Menyimpan...", "Saving...")
                   : editingItem === null
-                    ? 'Simpan Aset'
-                    : 'Simpan Perubahan'}
+                    ? t("Simpan Aset", "Save asset")
+                    : t("Simpan Perubahan", "Save changes")}
               </button>
               <button
                 type="button"
@@ -604,23 +595,21 @@ export function InventoryPage({
                   setEditingItem(null);
                   clearFormMessages();
                 }}
-              >
-                Batal
-              </button>
+              > {t("Batal", "Cancel")} </button>
             </div>
           </form>
         </section>
       ) : null}
 
-      <section className="panel ledger-filter-panel" aria-label="Pencarian dan filter inventaris">
+      <section className="panel ledger-filter-panel" aria-label={t("Pencarian dan filter inventaris", "Search inventory")}>
         <div className="search-row">
           <div className="field search-field">
-            <label htmlFor={`${prefix}-search`}>Cari aset</label>
+            <label htmlFor={`${prefix}-search`}>{t("Cari aset", "Find asset")}</label>
             <input
               id={`${prefix}-search`}
               type="text"
               value={filter.q}
-              placeholder="Cari kode, nama, kategori, lokasi..."
+              placeholder={t("Cari kode, nama, kategori, lokasi...", "Search code, name, category, location...")}
               onChange={(event) => {
                 setFilter((prev) => ({ ...prev, q: event.currentTarget.value }));
               }}
@@ -638,7 +627,7 @@ export function InventoryPage({
         <div className="ledger-filters-grid">
           <SelectField
             id={`${prefix}-filter-condition`}
-            label="Kondisi"
+            label={t("Kondisi", "Condition")}
             value={filter.condition}
             options={CONDITION_FILTER_OPTIONS}
             onChange={(val) => {
@@ -650,7 +639,7 @@ export function InventoryPage({
           />
           <SelectField
             id={`${prefix}-filter-source`}
-            label="Sumber"
+            label={t("Sumber", "Source")}
             value={filter.source}
             options={SOURCE_FILTER_OPTIONS}
             onChange={(val) => {
@@ -674,25 +663,23 @@ export function InventoryPage({
                 setLoadState(null);
                 setReloadTick((c) => c + 1);
               }}
-            >
-              Muat ulang
-            </button>
+            > {t("Muat ulang", "Reload")} </button>
           </div>
         </section>
       ) : null}
 
       {readyData === null && activeState === null ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat daftar inventaris aset...</p>
+          <p className="muted">{t("Memuat daftar inventaris aset...", "Loading assets...")}</p>
         </section>
       ) : null}
 
       {readyData !== null ? (
-        <section className="home-section" aria-label="Daftar aset inventaris">
+        <section className="home-section" aria-label={t("Daftar aset inventaris", "Inventory")}>
           <div className="entries-header-row">
-            <h3 className="section-label">Daftar Aset</h3>
+            <h3 className="section-label">{t("Daftar Aset", "Assets")}</h3>
             <span className="muted tabular-nums">
-              {isFetching ? 'Mencari...' : `${String(readyData.items.length)} aset`}
+              {isFetching ? t("Mencari...", "Searching...") : `${String(readyData.items.length)} aset`}
             </span>
           </div>
 
@@ -700,21 +687,17 @@ export function InventoryPage({
             <section className="panel">
               {hasActiveFilter ? (
                 <>
-                  <p className="muted">Tidak ada aset yang cocok dengan filter pencarian ini.</p>
+                  <p className="muted">{t("Tidak ada aset yang cocok dengan filter pencarian ini.", "No matching assets.")}</p>
                   <div className="actions">
                     <button
                       type="button"
                       className="button-secondary button-compact"
                       onClick={resetFilters}
-                    >
-                      Reset filter
-                    </button>
+                    > {t("Reset filter", "Reset filters")} </button>
                   </div>
                 </>
               ) : (
-                <p className="muted">
-                  Belum ada aset inventaris yang dicatat untuk masjid ini.
-                </p>
+                <p className="muted"> {t("Belum ada aset inventaris yang dicatat untuk masjid ini.", "No assets recorded yet.")} </p>
               )}
             </section>
           ) : (
@@ -752,7 +735,7 @@ export function InventoryPage({
                     ) : null}
 
                     {item.notes.trim() !== '' ? (
-                      <p className="entry-row-internal">Catatan: {item.notes}</p>
+                      <p className="entry-row-internal">{t("Catatan:", "Notes:")} {item.notes}</p>
                     ) : null}
 
                     <div className="actions">
@@ -764,9 +747,7 @@ export function InventoryPage({
                           setHistoryItem(item);
                           setLogsState(null);
                         }}
-                      >
-                        Riwayat
-                      </button>
+                      > {t("Riwayat", "History")} </button>
                       {canWrite ? (
                         <button
                           type="button"
@@ -775,9 +756,7 @@ export function InventoryPage({
                           onClick={() => {
                             openEditForm(item);
                           }}
-                        >
-                          Ubah
-                        </button>
+                        > {t("Ubah", "Edit")} </button>
                       ) : null}
                     </div>
                   </section>
@@ -797,14 +776,12 @@ export function InventoryPage({
           }}
         >
           <p className="muted inventory-log-subtitle">
-            {historyItem.code} · Stok saat ini: {String(historyItem.quantity)} {historyItem.unit} ·{' '}
+            {historyItem.code} {t("· Stok saat ini:", "· Stock:")} {String(historyItem.quantity)} {historyItem.unit} ·{' '}
             {inventoryConditionLabel(historyItem.condition)}
           </p>
 
           {activeLogsState === null ? (
-            <p className="muted" role="status">
-              Memuat riwayat perubahan...
-            </p>
+            <p className="muted" role="status"> {t("Memuat riwayat perubahan...", "Loading changes...")} </p>
           ) : activeLogsState.status === 'error' ? (
             <div className="data-stack">
               <StatusBanner tone="danger" message={activeLogsState.errorMessage} />
@@ -816,13 +793,11 @@ export function InventoryPage({
                     setLogsState(null);
                     setLogsReloadTick((c) => c + 1);
                   }}
-                >
-                  Muat ulang
-                </button>
+                > {t("Muat ulang", "Reload")} </button>
               </div>
             </div>
           ) : activeLogsState.logs.length === 0 ? (
-            <p className="muted">Belum ada catatan riwayat perubahan untuk aset ini.</p>
+            <p className="muted">{t("Belum ada catatan riwayat perubahan untuk aset ini.", "No changes yet.")}</p>
           ) : (
             <ol className="hub-list">
               {activeLogsState.logs.map((log) => (
@@ -836,9 +811,8 @@ export function InventoryPage({
                     </span>
                   </div>
                   <p className="inventory-log-meta">
-                    <span>Oleh: {log.actorName}</span>
-                    <span>
-                      Delta stok: {formatInventoryDeltaQty(log.deltaQty)} {historyItem.unit}
+                    <span>{t("Oleh:", "By:")} {log.actorName}</span>
+                    <span> {t("Delta stok:", "Stock change:")} {formatInventoryDeltaQty(log.deltaQty)} {historyItem.unit}
                     </span>
                     <span className={inventoryConditionBadgeClass(log.conditionAfter)}>
                       {inventoryConditionLabel(log.conditionAfter)}
@@ -860,9 +834,7 @@ export function InventoryPage({
                 setHistoryItem(null);
                 setLogsState(null);
               }}
-            >
-              Tutup
-            </button>
+            > {t("Tutup", "Close")} </button>
           </div>
         </Modal>
       ) : null}

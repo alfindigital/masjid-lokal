@@ -57,3 +57,9 @@
 1. Admin/Sekretaris mengisi koordinat masjid & koreksi menit waktu sholat serta memilih slide aktif di **Masjid → Layar TV**.
 2. Pengurus membuka `/tv/<slug>` di browser Smart TV / Android TV / laptop masjid dan masuk layar penuh.
 3. TV menghitung jadwal sholat secara lokal, memutar slide kas/jadwal/target/pengumuman + QRIS, menyegarkan data setiap 5 menit saat online, dan tetap berjalan dari snapshot lokal bila Wi-Fi masjid terputus sementara.
+
+## Jalur Ramadan
+
+- Tamu membuka /demo, mencoba pemasukan dan pengeluaran, mencetak contoh atau mengulang demo. Muat ulang menghapus percobaan.
+- Admin memilih mata uang saat membuat masjid. Pergantian bahasa tidak mengubah satuan.
+- Pengurus membuka Laporan Ramadan, menentukan rentang inklusif, memeriksa kas, jadwal dan zakat, lalu mencetak. Rentang terbalik menghalangi pembuatan laporan.

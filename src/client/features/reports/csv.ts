@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { foreign, bookCurrency } from '../../ui/book-money';
 import type { Summary, TimeZone } from '../../../domain/model';
 import type {
   AccountDto,
@@ -50,13 +52,13 @@ export const CSV_HEADER = [
 ] as const;
 
 export const REPORT_MODE_LABELS: Record<ReportMode, string> = {
-  friday: 'Pekan Jumat',
-  category: 'Per Kategori',
-  monthly: 'Bulanan',
+  friday: t("Pekan Jumat", "Friday week"),
+  category: t("Per Kategori", "By category"),
+  monthly: t("Bulanan", "Monthly"),
 };
 
 export const PUBLIC_TRANSFER_NOTE =
-  'Pindah dana antar akun atau dana bukan uang masuk atau uang keluar.';
+  t("Pindah dana antar akun atau dana bukan uang masuk atau uang keluar.", "Transfers between accounts or funds do not count as income or expenses.");
 
 const BOM = '\uFEFF';
 const RECORD_END = '\r\n';
@@ -85,17 +87,17 @@ export function csvCell(value: string): string {
 export function publicLineKindLabel(line: Pick<PublicReportLineDto, 'kind' | 'amount'>): string {
   switch (line.kind) {
     case 'opening':
-      return 'Saldo awal dicatat';
+      return t("Saldo awal dicatat", "Opening balance recorded");
     case 'adjustment':
-      return 'Koreksi saldo awal';
+      return t("Koreksi saldo awal", "Opening balance adjustment");
     case 'income':
-      return 'Uang masuk';
+      return t("Uang masuk", "Income");
     case 'expense':
-      return 'Uang keluar';
+      return t("Uang keluar", "Expenses");
     case 'transfer':
-      return line.amount >= 0 ? 'Pindah dana masuk' : 'Pindah dana keluar';
+      return line.amount >= 0 ? t("Pindah dana masuk", "Incoming transfer") : t("Pindah dana keluar", "Outgoing transfer");
     case 'reversal':
-      return 'Pembalik';
+      return t("Pembalik", "Reversal");
   }
 }
 
@@ -103,43 +105,43 @@ export function reportSummaryRows(summary: Summary): SummaryDisplayRow[] {
   return [
     {
       key: 'openingBalance',
-      label: 'Saldo sebelum periode',
+      label: t("Saldo sebelum periode", "Previous balance"),
       valueText: formatRupiah(summary.openingBalance),
       isTotal: false,
     },
     {
       key: 'openingMovements',
-      label: 'Saldo awal dicatat',
+      label: t("Saldo awal dicatat", "Opening balance recorded"),
       valueText: formatRupiah(summary.openingMovements),
       isTotal: false,
     },
     {
       key: 'adjustments',
-      label: 'Koreksi saldo awal',
+      label: t("Koreksi saldo awal", "Opening balance adjustment"),
       valueText: formatRupiah(summary.adjustments),
       isTotal: false,
     },
     {
       key: 'income',
-      label: 'Uang masuk',
+      label: t("Uang masuk", "Income"),
       valueText: formatRupiah(summary.income),
       isTotal: false,
     },
     {
       key: 'expense',
-      label: 'Uang keluar',
+      label: t("Uang keluar", "Expenses"),
       valueText: formatRupiah(summary.expense),
       isTotal: false,
     },
     {
       key: 'transfer',
       label: 'Transfer',
-      valueText: `Masuk ${formatRupiah(summary.transferIn)} / Keluar ${formatRupiah(summary.transferOut)}`,
+      valueText: `${t("Masuk", "In")} ${formatRupiah(summary.transferIn)} / ${t("Keluar", "Out")} ${formatRupiah(summary.transferOut)}`,
       isTotal: false,
     },
     {
       key: 'closingBalance',
-      label: 'Saldo akhir',
+      label: t("Saldo akhir", "Closing balance"),
       valueText: formatRupiah(summary.closingBalance),
       isTotal: true,
     },
@@ -153,12 +155,12 @@ export function resolveReportFilterLabels(
 ): { fundLabel: string; accountLabel: string } {
   const fundLabel =
     report.period.fundId === undefined
-      ? 'Semua dana'
-      : (funds.find((item) => item.id === report.period.fundId)?.name ?? 'Dana terpilih');
+      ? t("Semua dana", "All funds")
+      : (funds.find((item) => item.id === report.period.fundId)?.name ?? t("Dana terpilih", "Selected fund"));
   const accountLabel =
     report.period.accountId === undefined
-      ? 'Semua akun'
-      : (accounts.find((item) => item.id === report.period.accountId)?.name ?? 'Akun terpilih');
+      ? t("Semua akun", "All accounts")
+      : (accounts.find((item) => item.id === report.period.accountId)?.name ?? t("Akun terpilih", "Selected account"));
   return { fundLabel, accountLabel };
 }
 
@@ -202,7 +204,8 @@ function csvRow(
     csvCell(fields.category),
     csvCell(fields.fund),
     csvCell(fields.account),
-    String(fields.amount),
+    foreign() ? (fields.amount / 100).toFixed(2) : String(fields.amount),
+    ...(foreign() ? [bookCurrency()] : []),
     csvCell(fields.publicNote),
     fields.revision === null ? '' : String(fields.revision),
     csvCell(fields.issuedAt),
@@ -218,11 +221,11 @@ export function formatPublicReportCsv(
   options: PublicCsvOptions = {},
 ): string {
   const delimiter: CsvDelimiter = options.delimiter ?? ';';
-  const fundLabel = options.fundLabel ?? 'Semua dana';
-  const accountLabel = options.accountLabel ?? 'Semua akun';
+  const fundLabel = options.fundLabel ?? t("Semua dana", "All funds");
+  const accountLabel = options.accountLabel ?? t("Semua akun", "All accounts");
 
   const rows: string[] = [
-    CSV_HEADER.join(delimiter),
+    CSV_HEADER.flatMap(key => key === 'amount' && foreign() ? [key,'currency'] : [key]).join(delimiter),
     csvRow(
       {
         date: report.period.from,
@@ -260,8 +263,8 @@ export function formatPublicReportCsv(
 
 function lineAmountLabel(line: Pick<PublicReportLineDto, 'amount'>): string {
   return line.amount >= 0
-    ? `Masuk ${formatRupiah(line.amount)}`
-    : `Keluar ${formatRupiah(-line.amount)}`;
+    ? `${t("Masuk", "In")} ${formatRupiah(line.amount)}`
+    : `${t("Keluar", "Out")} ${formatRupiah(-line.amount)}`;
 }
 
 function formatLineForText(line: PublicReportLineDto): string[] {
@@ -277,7 +280,7 @@ function formatLineForText(line: PublicReportLineDto): string[] {
     lineAmountLabel(line),
   ].join(' | ')}`;
   const cleanNote = oneLine(line.publicNote.trim());
-  return cleanNote === '' ? [head] : [head, `  Keterangan: ${cleanNote}`];
+  return cleanNote === '' ? [head] : [head, `  ${t("Keterangan", "Description")}: ${cleanNote}`];
 }
 
 /**
@@ -289,17 +292,17 @@ export function formatPublicReportText(
   context: PublicReportContext,
 ): string {
   const timeZone: TimeZone = context.timeZone ?? 'Asia/Jakarta';
-  const fundLabel = oneLine(context.fundLabel ?? 'Semua dana');
-  const accountLabel = oneLine(context.accountLabel ?? 'Semua akun');
+  const fundLabel = oneLine(context.fundLabel ?? t("Semua dana", "All funds"));
+  const accountLabel = oneLine(context.accountLabel ?? t("Semua akun", "All accounts"));
   const summaryLines = reportSummaryRows(report.summary).map(
     (row) => `${row.label}: ${row.valueText}`,
   );
 
   const breakdownLines: string[] = [];
   if (report.mode === 'category' && report.categoryBreakdown !== undefined) {
-    breakdownLines.push('', 'Ringkasan per kategori:');
+    breakdownLines.push('', t("Ringkasan per kategori:", "Category summary:"));
     if (report.categoryBreakdown.income.length > 0) {
-      breakdownLines.push('Uang masuk:');
+      breakdownLines.push(t("Uang masuk:", "Income:"));
       for (const item of report.categoryBreakdown.income) {
         breakdownLines.push(
           `- ${oneLine(item.categoryName)}: ${formatRupiah(item.total)} (${String(item.percent)}%)`,
@@ -307,7 +310,7 @@ export function formatPublicReportText(
       }
     }
     if (report.categoryBreakdown.expense.length > 0) {
-      breakdownLines.push('Uang keluar:');
+      breakdownLines.push(t("Uang keluar:", "Expenses:"));
       for (const item of report.categoryBreakdown.expense) {
         breakdownLines.push(
           `- ${oneLine(item.categoryName)}: ${formatRupiah(item.total)} (${String(item.percent)}%)`,
@@ -324,14 +327,14 @@ export function formatPublicReportText(
 
   const detailLines =
     report.lines.length === 0
-      ? ['Rincian: tidak ada catatan dalam periode ini.']
-      : ['Rincian:', ...report.lines.flatMap(formatLineForText)];
+      ? [t("Rincian: tidak ada catatan dalam periode ini.", "Details: No entries during this period.")]
+      : [t("Rincian:", "Details:"), ...report.lines.flatMap(formatLineForText)];
 
   return [
-    `Laporan Kas ${oneLine(context.masjidName)}`,
+    `${t("Laporan Kas", "Cash report")} ${oneLine(context.masjidName)}`,
     `Mode: ${REPORT_MODE_LABELS[report.mode]}`,
-    `Periode: ${formatDate(report.period.from)} s.d. ${formatDate(report.period.to)}`,
-    `Dana: ${fundLabel} | Akun: ${accountLabel}`,
+    `${t("Periode", "Period")}: ${formatDate(report.period.from)} ${t("s.d.", "to")} ${formatDate(report.period.to)}`,
+    `${t("Dana", "Fund")}: ${fundLabel} | ${t("Akun", "Account")}: ${accountLabel}`,
     '',
     ...summaryLines,
     '',
@@ -340,6 +343,6 @@ export function formatPublicReportText(
     '',
     ...detailLines,
     '',
-    `Versi buku ${String(report.revision)} | Diterbitkan ${formatDateTime(report.issuedAt, timeZone)}`,
+    `${t("Versi buku", "Ledger version")} ${String(report.revision)} | ${t("Diterbitkan", "Issued")} ${formatDateTime(report.issuedAt, timeZone)}`,
   ].join('\n');
 }

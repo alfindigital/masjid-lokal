@@ -1,3 +1,5 @@
+import { english } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import { useId, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import { textLength } from '../../../domain/primitives';
@@ -29,14 +31,14 @@ const TIME_ZONE_OPTIONS: readonly SelectOption[] = [
 ];
 
 const FRIDAY_MODE_OPTIONS: readonly SelectOption[] = [
-  { value: 'sat_fri', label: 'Sabtu - Jumat (berakhir hari Jumat)' },
-  { value: 'fri_thu', label: 'Jumat - Kamis (berakhir hari Kamis)' },
+  { value: 'sat_fri', label: t("Sabtu - Jumat (berakhir hari Jumat)", "Saturday to Friday (ends Friday)") },
+  { value: 'fri_thu', label: t("Jumat - Kamis (berakhir hari Kamis)", "Friday to Thursday (ends Thursday)") },
 ];
 
 function formatKbLabel(dataUrl: string | null): string {
   if (dataUrl === null) return '';
   const bytes = decodedDataUrlBytes(dataUrl);
-  if (bytes === null) return 'Gambar tersimpan';
+  if (bytes === null) return t("Gambar tersimpan", "Image saved");
   return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
@@ -70,14 +72,14 @@ export function PublicSettingsPage({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [copyFallbackUrl, setCopyFallbackUrl] = useState<string | null>(null);
 
-  const publicPath = `/m/${encodeURIComponent(masjid.slug)}`;
+  const publicPath = `/m/${encodeURIComponent(masjid.slug)}${english ? '?lang=en' : ''}`;
   const publicFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${publicPath}` : publicPath;
 
   async function handleCopyLink() {
     const copied = await writeClipboard(publicFullUrl);
     if (copied) {
-      setStatusMessage('Tautan halaman publik disalin ke papan klip.');
+      setStatusMessage(t("Tautan halaman publik disalin ke papan klip.", "Public link copied."));
       return;
     }
     setCopyFallbackUrl(publicFullUrl);
@@ -104,7 +106,7 @@ export function PublicSettingsPage({
         `Logo siap disimpan (${String(Math.max(1, Math.round(compressed.byteLength / 1024)))} KB). Klik Simpan Pengaturan untuk menerapkan.`,
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Logo gagal diproses.';
+      const message = err instanceof Error ? err.message : t("Logo gagal diproses.", "Cannot process logo.");
       setFieldErrors((prev) => ({ ...prev, logoDataUrl: message }));
       setAlertMessage(message);
     } finally {
@@ -136,7 +138,7 @@ export function PublicSettingsPage({
         `Gambar QRIS siap disimpan (${String(Math.max(1, Math.round(compressed.byteLength / 1024)))} KB). Klik Simpan Pengaturan untuk menerapkan.`,
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Gambar QRIS gagal diproses.';
+      const message = err instanceof Error ? err.message : t("Gambar QRIS gagal diproses.", "Cannot process QRIS image.");
       setFieldErrors((prev) => ({ ...prev, qrisDataUrl: message }));
       setAlertMessage(message);
     } finally {
@@ -156,28 +158,28 @@ export function PublicSettingsPage({
     const localErrors: Record<string, string> = {};
 
     if (textLength(trimmedName) < 2 || textLength(trimmedName) > 120) {
-      localErrors['name'] = 'Nama masjid harus diisi antara 2 hingga 120 karakter.';
+      localErrors['name'] = t("Nama masjid harus diisi antara 2 hingga 120 karakter.", "Enter a mosque name between 2 and 120 characters.");
     }
     if (trimmedSlug.length < 3 || trimmedSlug.length > 64) {
-      localErrors['slug'] = 'Slug masjid harus terdiri dari 3 hingga 64 karakter.';
+      localErrors['slug'] = t("Slug masjid harus terdiri dari 3 hingga 64 karakter.", "Use 3 to 64 characters in the public link.");
     } else if (!SLUG_PATTERN.test(trimmedSlug)) {
-      localErrors['slug'] = 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung tunggal.';
+      localErrors['slug'] = t("Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung tunggal.", "Use lowercase letters, digits and single hyphens.");
     } else if (RESERVED_SLUGS.has(trimmedSlug)) {
-      localErrors['slug'] = 'Slug tersebut dicadangkan oleh sistem. Pilih slug lain.';
+      localErrors['slug'] = t("Slug tersebut dicadangkan oleh sistem. Pilih slug lain.", "This public link is reserved. Choose another.");
     }
     if (textLength(trimmedCity) > 100) {
-      localErrors['city'] = 'Nama kota maksimal 100 karakter.';
+      localErrors['city'] = t("Nama kota maksimal 100 karakter.", "Use up to 100 characters for the city.");
     }
     if (textLength(trimmedAddress) > 300) {
-      localErrors['address'] = 'Alamat masjid maksimal 300 karakter.';
+      localErrors['address'] = t("Alamat masjid maksimal 300 karakter.", "Use up to 300 characters for the address.");
     }
     if (textLength(trimmedQrisLabel) > 120) {
-      localErrors['qrisLabel'] = 'Label QRIS maksimal 120 karakter.';
+      localErrors['qrisLabel'] = t("Label QRIS maksimal 120 karakter.", "Use up to 120 characters.");
     }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali pengaturan masjid di bawah ini.');
+      setAlertMessage(t("Periksa kembali pengaturan masjid di bawah ini.", "Check mosque settings."));
       return;
     }
 
@@ -204,7 +206,7 @@ export function PublicSettingsPage({
     if (Object.keys(patch).length === 0) {
       setAlertMessage(null);
       setFieldErrors({});
-      setStatusMessage('Tidak ada perubahan pengaturan untuk disimpan.');
+      setStatusMessage(t("Tidak ada perubahan pengaturan untuk disimpan.", "No changes to save."));
       return;
     }
 
@@ -225,7 +227,7 @@ export function PublicSettingsPage({
         return;
       }
       await onReloadWorkspace();
-      setStatusMessage('Pengaturan profil masjid dan halaman publik berhasil disimpan.');
+      setStatusMessage(t("Pengaturan profil masjid dan halaman publik berhasil disimpan.", "Mosque profile and public settings saved."));
     } finally {
       setBusy(false);
     }
@@ -235,21 +237,17 @@ export function PublicSettingsPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Pengaturan publik, logo, dan QRIS">
+      <section className="panel" aria-label={t("Pengaturan publik, logo, dan QRIS", "Public settings, logo and QRIS")}>
         <div className="hub-page-head">
           <div>
-            <h2>Halaman Publik, Logo & QRIS</h2>
-            <p className="muted">
-              Atur profil masjid, tautan transparansi jamaah, logo, serta QRIS infak.
-            </p>
+            <h2>{t("Halaman Publik, Logo & QRIS", "Public page, logo and QRIS")}</h2>
+            <p className="muted"> {t("Atur profil masjid, tautan transparansi jamaah, logo, serta QRIS infak.", "Manage your profile, public link, logo and QRIS.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
         <div className="invite-summary">
-          <p className="hub-row-title">Tautan Halaman Publik</p>
+          <p className="hub-row-title">{t("Tautan Halaman Publik", "Public page link")}</p>
           <p className="hub-row-sub">{publicFullUrl}</p>
           <div className="actions">
             <button
@@ -260,7 +258,7 @@ export function PublicSettingsPage({
               }}
             >
               <CopyIcon />
-              <span>Salin Link</span>
+              <span>{t("Salin Link", "Copy link")}</span>
             </button>
             <button
               type="button"
@@ -268,9 +266,7 @@ export function PublicSettingsPage({
               onClick={() => {
                 onOpenPublicPage(masjid.slug);
               }}
-            >
-              Buka Halaman Publik
-            </button>
+            > {t("Buka Halaman Publik", "Open public page")} </button>
           </div>
         </div>
       </section>
@@ -278,11 +274,11 @@ export function PublicSettingsPage({
       <StatusBanner tone="success" message={statusMessage} />
       <FormAlert message={alertMessage} items={alertItems} />
 
-      <section className="panel" aria-label="Formulir pengaturan masjid">
+      <section className="panel" aria-label={t("Formulir pengaturan masjid", "Mosque settings")}>
         <form className="form" noValidate onSubmit={(e) => void handleSubmit(e)}>
           <TextField
             id={`${prefix}-name`}
-            label="Nama masjid"
+            label={t("Nama masjid", "Mosque name")}
             value={name}
             onChange={setName}
             required
@@ -292,7 +288,7 @@ export function PublicSettingsPage({
 
           <TextField
             id={`${prefix}-slug`}
-            label="Slug tautan publik"
+            label={t("Slug tautan publik", "Public URL slug")}
             value={slug}
             onChange={(val) => {
               setSlug(val.toLowerCase());
@@ -305,7 +301,7 @@ export function PublicSettingsPage({
 
           <TextField
             id={`${prefix}-city`}
-            label="Kota / Kabupaten"
+            label={t("Kota / Kabupaten", "City or district")}
             value={city}
             onChange={setCity}
             disabled={busy}
@@ -314,7 +310,7 @@ export function PublicSettingsPage({
 
           <TextField
             id={`${prefix}-address`}
-            label="Alamat masjid"
+            label={t("Alamat masjid", "Mosque address")}
             value={address}
             onChange={setAddress}
             multiline
@@ -325,7 +321,7 @@ export function PublicSettingsPage({
           <div className="field-row">
             <SelectField
               id={`${prefix}-timeZone`}
-              label="Zona waktu"
+              label={t("Zona waktu", "Time zone")}
               value={timeZone}
               options={TIME_ZONE_OPTIONS}
               onChange={(val) => {
@@ -336,7 +332,7 @@ export function PublicSettingsPage({
             />
             <SelectField
               id={`${prefix}-fridayWeekMode`}
-              label="Konvensi pekan Jumat"
+              label={t("Konvensi pekan Jumat", "Reporting week")}
               value={fridayWeekMode}
               options={FRIDAY_MODE_OPTIONS}
               onChange={(val) => {
@@ -348,7 +344,7 @@ export function PublicSettingsPage({
           </div>
 
           <div className="form-section-box">
-            <h3>Privasi Halaman Publik (/m/:slug)</h3>
+            <h3>{t("Privasi Halaman Publik (/m/:slug)", "Public page privacy (/m/:slug)")}</h3>
             <div className="field-check">
               <input
                 id={`${prefix}-publicEnabled`}
@@ -359,9 +355,7 @@ export function PublicSettingsPage({
                   setPublicEnabled(e.currentTarget.checked);
                 }}
               />
-              <label htmlFor={`${prefix}-publicEnabled`}>
-                Aktifkan halaman publik jamaah
-              </label>
+              <label htmlFor={`${prefix}-publicEnabled`}> {t("Aktifkan halaman publik jamaah", "Enable public page")} </label>
             </div>
             <div className="field-check">
               <input
@@ -373,9 +367,7 @@ export function PublicSettingsPage({
                   setPublicShowCash(e.currentTarget.checked);
                 }}
               />
-              <label htmlFor={`${prefix}-publicShowCash`}>
-                Tampilkan ringkasan kas Jumat dan grafik kategori
-              </label>
+              <label htmlFor={`${prefix}-publicShowCash`}> {t("Tampilkan ringkasan kas Jumat dan grafik kategori", "Show Friday summary and category charts")} </label>
             </div>
             <div className="field-check">
               <input
@@ -387,9 +379,7 @@ export function PublicSettingsPage({
                   setPublicShowTargets(e.currentTarget.checked);
                 }}
               />
-              <label htmlFor={`${prefix}-publicShowTargets`}>
-                Tampilkan progres target dana publik
-              </label>
+              <label htmlFor={`${prefix}-publicShowTargets`}> {t("Tampilkan progres target dana publik", "Show public fundraising progress")} </label>
             </div>
             <div className="field-check">
               <input
@@ -401,9 +391,7 @@ export function PublicSettingsPage({
                   setPublicShowSchedules(e.currentTarget.checked);
                 }}
               />
-              <label htmlFor={`${prefix}-publicShowSchedules`}>
-                Tampilkan jadwal khatib, kajian & pengumuman di halaman publik
-              </label>
+              <label htmlFor={`${prefix}-publicShowSchedules`}> {t("Tampilkan jadwal khatib, kajian & pengumuman di halaman publik", "Show speakers, schedules and announcements")} </label>
             </div>
             <div className="field-check">
               <input
@@ -416,20 +404,15 @@ export function PublicSettingsPage({
                   setPublicShowSeasonal(e.currentTarget.checked);
                 }}
               />
-              <label htmlFor={`${prefix}-publicShowSeasonal`}>
-                Tampilkan total rekap Zakat & Kurban di halaman publik
-              </label>
-              <p id={`${prefix}-publicShowSeasonal-hint`} className="field-hint">
-                Hanya angka total agregat yang tampil. Nama muzaki, mustahik, dan peserta kurban
-                selalu dijaga privat.
-              </p>
+              <label htmlFor={`${prefix}-publicShowSeasonal`}> {t("Tampilkan total rekap Zakat & Kurban di halaman publik", "Show public zakat and Qurban totals")} </label>
+              <p id={`${prefix}-publicShowSeasonal-hint`} className="field-hint"> {t("Hanya angka total agregat yang tampil. Nama muzaki, mustahik, dan peserta kurban selalu dijaga privat.", "Only totals are public. Names and private details remain hidden.")} </p>
             </div>
           </div>
 
           <div className="form-section-box">
-            <h3>Logo Masjid (Maksimal 100 KB)</h3>
+            <h3>{t("Logo Masjid (Maksimal 100 KB)", "Mosque logo (up to 100 KB)")}</h3>
             <div className="field">
-              <label htmlFor={`${prefix}-logoFile`}>Unggah logo (PNG, JPEG, WebP)</label>
+              <label htmlFor={`${prefix}-logoFile`}>{t("Unggah logo (PNG, JPEG, WebP)", "Upload logo (PNG, JPEG, WebP)")}</label>
               <input
                 id={`${prefix}-logoFile`}
                 type="file"
@@ -439,9 +422,7 @@ export function PublicSettingsPage({
                   void handleLogoFile(e);
                 }}
               />
-              <p className="field-hint">
-                Dikompres otomatis di perangkat sebelum dikirim ke server.
-              </p>
+              <p className="field-hint"> {t("Dikompres otomatis di perangkat sebelum dikirim ke server.", "Compressed locally before upload.")} </p>
               {fieldErrors['logoDataUrl'] !== undefined ? (
                 <p className="field-error">{fieldErrors['logoDataUrl']}</p>
               ) : null}
@@ -462,18 +443,16 @@ export function PublicSettingsPage({
                     onClick={() => {
                       setLogoDataUrl(null);
                     }}
-                  >
-                    Hapus Logo
-                  </button>
+                  > {t("Hapus Logo", "Remove logo")} </button>
                 </div>
               </div>
             ) : null}
           </div>
 
           <div className="form-section-box">
-            <h3>QRIS Donasi Masjid (Maksimal 100 KB)</h3>
+            <h3>{t("QRIS Donasi Masjid (Maksimal 100 KB)", "Donation QRIS (up to 100 KB)")}</h3>
             <div className="field">
-              <label htmlFor={`${prefix}-qrisFile`}>Unggah gambar QRIS (PNG, JPEG, WebP)</label>
+              <label htmlFor={`${prefix}-qrisFile`}>{t("Unggah gambar QRIS (PNG, JPEG, WebP)", "Upload QRIS (PNG, JPEG, WebP)")}</label>
               <input
                 id={`${prefix}-qrisFile`}
                 type="file"
@@ -483,9 +462,7 @@ export function PublicSettingsPage({
                   void handleQrisFile(e);
                 }}
               />
-              <p className="field-hint">
-                Dikompres otomatis menjadi WebP/PNG maks 100 KB agar tetap tajam dipindai.
-              </p>
+              <p className="field-hint"> {t("Dikompres otomatis menjadi WebP/PNG maks 100 KB agar tetap tajam dipindai.", "Compressed automatically to WebP or PNG up to 100 KB.")} </p>
               {fieldErrors['qrisDataUrl'] !== undefined ? (
                 <p className="field-error">{fieldErrors['qrisDataUrl']}</p>
               ) : null}
@@ -494,7 +471,7 @@ export function PublicSettingsPage({
               <div className="media-preview-row">
                 <img
                   src={qrisDataUrl}
-                  alt="Pratinjau QRIS donasi masjid"
+                  alt={t("Pratinjau QRIS donasi masjid", "QRIS preview")}
                   className="masjid-qris-preview"
                 />
                 <div className="media-preview-meta">
@@ -506,19 +483,17 @@ export function PublicSettingsPage({
                     onClick={() => {
                       setQrisDataUrl(null);
                     }}
-                  >
-                    Hapus QRIS
-                  </button>
+                  > {t("Hapus QRIS", "Remove QRIS")} </button>
                 </div>
               </div>
             ) : null}
 
             <TextField
               id={`${prefix}-qrisLabel`}
-              label="Keterangan / NMID QRIS (opsional)"
+              label={t("Keterangan / NMID QRIS (opsional)", "Description / QRIS NMID (optional)")}
               value={qrisLabel}
               onChange={setQrisLabel}
-              placeholder="Contoh: QRIS Resmi Masjid Al-Ikhlas"
+              placeholder={t("Contoh: QRIS Resmi Masjid Al-Ikhlas", "Example: Official mosque QRIS")}
               disabled={busy}
               error={fieldErrors['qrisLabel']}
             />
@@ -529,14 +504,14 @@ export function PublicSettingsPage({
             className="button-primary"
             disabled={busy || logoBusy || qrisBusy}
           >
-            {busy ? 'Menyimpan...' : 'Simpan Pengaturan'}
+            {busy ? t("Menyimpan...", "Saving...") : t("Simpan Pengaturan", "Save settings")}
           </button>
         </form>
       </section>
 
       {copyFallbackUrl !== null ? (
         <CopyFallbackModal
-          title="Salin Tautan Publik"
+          title={t("Salin Tautan Publik", "Copy public link")}
           description="Salin alamat halaman publik masjid di bawah ini:"
           value={copyFallbackUrl}
           fieldLabel="Tautan halaman publik"

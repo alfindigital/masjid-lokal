@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import type { CategoryBreakdown, CategorySubtotal } from '../../../domain/report-modes';
 import { formatRupiah } from '../../ui/format';
 import { oneLine } from './csv';
@@ -32,9 +33,7 @@ export function CategoryChartSvg({ breakdown, maxItemsPerKind = 6 }: CategoryCha
 
   if (incomeItems.length === 0 && expenseItems.length === 0) {
     return (
-      <p className="muted">
-        Belum ada transaksi masuk atau keluar untuk digambarkan pada grafik kategori.
-      </p>
+      <p className="muted"> {t("Belum ada transaksi masuk atau keluar untuk digambarkan pada grafik kategori.", "No income or expenses to chart.")} </p>
     );
   }
 
@@ -100,9 +99,9 @@ export function CategoryChartSvg({ breakdown, maxItemsPerKind = 6 }: CategoryCha
         className="category-chart-svg"
         viewBox={`0 0 ${String(CHART_WIDTH)} ${String(totalHeight)}`}
         role="img"
-        aria-label="Grafik proporsi pemasukan dan pengeluaran per kategori"
+        aria-label={t("Grafik proporsi pemasukan dan pengeluaran per kategori", "Share of income and expenses by category")}
       >
-        <title>Grafik Kas Per Kategori</title>
+        <title>{t("Grafik Kas Per Kategori", "Cash by category")}</title>
         {renderedSections.map((section) => (
           <g key={section.title}>
             <text x={0} y={section.headingY} className="chart-section-label">

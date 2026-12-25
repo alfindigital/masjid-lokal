@@ -1,7 +1,8 @@
+import { t } from '../../ui/i18n';
 import { evaluateRupiahExpression, formatRupiahInput } from '../../../domain/calculator';
 import type { Result } from '../../../domain/errors';
 import type { EntryKind, Id, Posting } from '../../../domain/model';
-import { parseRupiah } from '../../../domain/money';
+import { foreign, parseRupiah } from '../../ui/book-money';
 import type {
   AccountDto,
   ApiError,
@@ -24,12 +25,12 @@ export interface AlertSummaryItem {
 export const DISPLAY_PAGE_SIZE = 100;
 
 export const ENTRY_KIND_LABEL: Record<EntryKind, string> = {
-  opening: 'Saldo awal',
-  income: 'Uang masuk',
-  expense: 'Uang keluar',
-  transfer: 'Pindah dana',
-  reversal: 'Pembalik',
-  adjustment: 'Penyesuaian awal',
+  opening: t("Saldo awal", "Opening balance"),
+  income: t("Uang masuk", "Income"),
+  expense: t("Uang keluar", "Expenses"),
+  transfer: t("Pindah dana", "Transfer"),
+  reversal: t("Pembalik", "Reversal"),
+  adjustment: t("Penyesuaian awal", "Opening adjustment"),
 };
 
 const ALLOWED_CATEGORY_COLORS = new Set([
@@ -105,8 +106,8 @@ function postingCellLabel(
   funds: readonly FundDto[],
   accounts: readonly AccountDto[],
 ): string {
-  const fund = masterDisplayName(funds, posting.fundId) || 'Dana';
-  const account = masterDisplayName(accounts, posting.accountId) || 'Akun';
+  const fund = masterDisplayName(funds, posting.fundId) || t("Dana", "Fund");
+  const account = masterDisplayName(accounts, posting.accountId) || t("Akun", "Account");
   return `${fund} / ${account}`;
 }
 
@@ -219,6 +220,7 @@ export function isPlainDigitsInput(raw: string): boolean {
 }
 
 export function formatLiveAmountText(raw: string): string {
+  if (foreign()) return raw;
   if (isPlainDigitsInput(raw)) {
     return formatRupiahInput(raw);
   }
@@ -240,6 +242,11 @@ export function appendThousandZeros(raw: string): string {
 }
 
 export function evaluatePositiveAmount(raw: string): Result<number> {
+  if (foreign()) {
+    const result = parseRupiah(raw);
+    if (result.ok && result.value === 0) return { ok:false, error:{code:'VALIDATION_ERROR', message:t("Nominal harus positif.", "Enter a positive amount.")} };
+    return result;
+  }
   return evaluateRupiahExpression(raw);
 }
 
@@ -248,12 +255,12 @@ export function parseSignedOpeningAmount(raw: string, negative: boolean): Result
   if (trimmed === '') {
     return {
       ok: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Nominal saldo awal wajib diisi.' },
+      error: { code: 'VALIDATION_ERROR', message: t("Nominal saldo awal wajib diisi.", "Enter an opening amount.") },
     };
   }
   const hasLeadingMinus = trimmed.startsWith('-');
   const unsigned = hasLeadingMinus ? trimmed.slice(1).trim() : trimmed;
-  if (hasArithmeticOperator(unsigned)) {
+  if (!foreign() && hasArithmeticOperator(unsigned)) {
     const evaluated = evaluateRupiahExpression(trimmed);
     if (!evaluated.ok) return evaluated;
     return {
@@ -264,7 +271,7 @@ export function parseSignedOpeningAmount(raw: string, negative: boolean): Result
   if (hasLeadingMinus && unsigned === '') {
     return {
       ok: false,
-      error: { code: 'VALIDATION_ERROR', message: 'Nominal saldo awal wajib diisi.' },
+      error: { code: 'VALIDATION_ERROR', message: t("Nominal saldo awal wajib diisi.", "Enter an opening amount.") },
     };
   }
   const parsed = parseRupiah(unsigned);

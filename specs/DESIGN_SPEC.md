@@ -71,3 +71,7 @@ Navigasi pil mengambang bawah selalu tetap **4 tab ramping** agar tidak penuh se
 - Layar minimum `360px` nol horizontal overflow; pada layar pendek / zoom 200% (`max-height: 460px`), dock bawah otomatis berubah menjadi `position: static` agar formulir & daftar tetap leluasa.
 - Cetak A4 menyembunyikan navigasi/dock/catatan internal dan menampilkan metadata tanggal terbit + versi buku.
 - Copy ketahanan jaringan jujur: *"Belum tersimpan ke server. Catatanmu masih di formulir — periksa sinyal lalu coba lagi."* dan *"Kas baru saja diubah pengurus lain. Muat ulang data terbaru sebelum menyimpan."*
+
+## Tampilan Ramadan
+
+Gunakan ?lang=en untuk bahasa Inggris. Pertahankan nama dan catatan pengguna. Tampilkan contoh nominal sebelum pembuatan buku dan konfirmasi mata uang asing. Cetakan A4 menyebut masjid, periode dan mata uang. Beri penanda contoh pada cetakan demo.

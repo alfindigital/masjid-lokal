@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type {
   AccountDto,
@@ -82,7 +83,7 @@ export function ReceiptModal({
     } catch (err) {
       return {
         ok: false,
-        message: err instanceof Error ? err.message : 'Kuitansi tidak dapat dibuat.',
+        message: err instanceof Error ? err.message : t("Kuitansi tidak dapat dibuat.", "Cannot create receipt."),
       };
     }
   }, [masjid.name, masjid.city, masjid.timeZone, entry, categoryName, fundName, accountName, donorInput, issuedAt]);
@@ -99,7 +100,7 @@ export function ReceiptModal({
       setStatusMessage(`Unduhan dimulai: ${fileName}`);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal membuat gambar PNG kuitansi.',
+        err instanceof Error ? err.message : t("Gagal membuat gambar PNG kuitansi.", "Unable to generate receipt image."),
       );
     } finally {
       setBusy(false);
@@ -114,14 +115,12 @@ export function ReceiptModal({
   }
 
   return (
-    <Modal title="Kuitansi Donasi" onClose={onClose} initialFocusId={donorFieldId}>
+    <Modal title={t("Kuitansi Donasi", "Donation receipt")} onClose={onClose} initialFocusId={donorFieldId}>
       {!receiptResult.ok ? (
         <>
           <StatusBanner tone="danger" message={receiptResult.message} />
           <div className="actions">
-            <button type="button" className="button-secondary" onClick={onClose}>
-              Tutup
-            </button>
+            <button type="button" className="button-secondary" onClick={onClose}> {t("Tutup", "Close")} </button>
           </div>
         </>
       ) : (
@@ -131,18 +130,18 @@ export function ReceiptModal({
 
           <TextField
             id={donorFieldId}
-            label="Nama donatur pada kuitansi (opsional)"
+            label={t("Nama donatur pada kuitansi (opsional)", "Donor name (optional)")}
             value={donorInput}
             onChange={setDonorInput}
-            placeholder="Hamba Allah"
-            hint='Kosongkan untuk menampilkan "Hamba Allah".'
+            placeholder={t("Hamba Allah", "Anonymous")}
+            hint={t("Kosongkan untuk menampilkan \"Hamba Allah\".", "Leave blank to show Anonymous.")}
             disabled={busy}
           />
 
-          <section className="receipt-preview" aria-label="Pratinjau kuitansi donasi">
+          <section className="receipt-preview" aria-label={t("Pratinjau kuitansi donasi", "Receipt preview")}>
             <div className="receipt-preview-head">
               <div>
-                <p className="receipt-eyebrow">Kuitansi Donasi</p>
+                <p className="receipt-eyebrow">{t("Kuitansi Donasi", "Donation receipt")}</p>
                 <h3>{receiptResult.data.masjidName}</h3>
                 {receiptResult.data.masjidCity !== '' ? (
                   <p className="muted">{receiptResult.data.masjidCity}</p>
@@ -156,18 +155,18 @@ export function ReceiptModal({
 
             <dl className="receipt-dl">
               <div>
-                <dt>Diterima dari</dt>
+                <dt>{t("Diterima dari", "Received from")}</dt>
                 <dd>{receiptResult.data.donorName}</dd>
               </div>
               <div>
-                <dt>Kategori / Dana</dt>
+                <dt>{t("Kategori / Dana", "Category / Fund")}</dt>
                 <dd>
                   {receiptResult.data.categoryName} | {receiptResult.data.fundName} (
                   {receiptResult.data.accountName})
                 </dd>
               </div>
               <div>
-                <dt>Keterangan</dt>
+                <dt>{t("Keterangan", "Description")}</dt>
                 <dd>{receiptResult.data.publicNote || '-'}</dd>
               </div>
             </dl>
@@ -176,8 +175,7 @@ export function ReceiptModal({
               <span className="receipt-amount-value tabular-nums">
                 {receiptResult.data.amountText}
               </span>
-              <span className="receipt-terbilang">
-                Terbilang: {receiptResult.data.terbilangText}
+              <span className="receipt-terbilang"> {t("Terbilang:", "In words:")} {receiptResult.data.terbilangText}
               </span>
             </div>
           </section>
@@ -192,7 +190,7 @@ export function ReceiptModal({
               }}
             >
               <DownloadIcon />
-              <span>{busy ? 'Menyiapkan PNG...' : 'Unduh PNG'}</span>
+              <span>{busy ? t("Menyiapkan PNG...", "Preparing PNG...") : t("Unduh PNG", "Download PNG")}</span>
             </button>
             <button
               type="button"
@@ -201,11 +199,9 @@ export function ReceiptModal({
               onClick={handlePrint}
             >
               <PrinterIcon />
-              <span>Cetak</span>
+              <span>{t("Cetak", "Print")}</span>
             </button>
-            <button type="button" className="button-secondary" onClick={onClose}>
-              Tutup
-            </button>
+            <button type="button" className="button-secondary" onClick={onClose}> {t("Tutup", "Close")} </button>
           </div>
         </div>
       )}

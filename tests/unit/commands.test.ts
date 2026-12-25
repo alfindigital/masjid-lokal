@@ -129,6 +129,14 @@ describe('postEntry income/expense (FR-02)', () => {
 });
 
 describe('createDataset and postOpening (FR-01, TECH_SPEC §2.4)', () => {
+  test.each(['USD', 'MYR', 'SAR'] as const)('creates a %s book without relabelling', (currency) => {
+    const { book, funds, accounts, categories } = makeBook();
+    const data = unwrap(createDataset({
+      commandId: BOOK_COMMAND_ID, book: { ...book, currency }, funds, accounts, categories,
+    }));
+    expect(data.book.currency).toBe(currency);
+  });
+
   test('a new book has revision 0, IDR and one create_book audit event', () => {
     const data = makeBook();
     expect(data).toMatchObject({ revision: 0, book: { id: BOOK_ID, currency: 'IDR', timeZone: 'Asia/Jakarta', startDate: '2026-10-01' } });

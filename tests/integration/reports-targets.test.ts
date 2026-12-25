@@ -1,3 +1,4 @@
+import { moneyClient } from './support/money-client';
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type {
@@ -685,12 +686,12 @@ describe('Worker Reports (3 Mode) & Fund Targets API (FR-06, FR-08, Review Focus
     15_000,
   );
 
-  test(
-    'computes automated fund target progress, enforces RBAC and cross-tenant isolation, and records audit events',
-    async () => {
+  test.each(['IDR', 'USD'] as const)(
+    '%s computes automated fund target progress, enforces RBAC and cross-tenant isolation, and records audit events',
+    async (currency) => {
       const ctx = await createTestDb();
       dispose = ctx.dispose;
-      const app = createWorkerApp();
+      const app = moneyClient(currency);
       const env = { DB: ctx.db };
 
       const adminA = await registerUser(app, env, {

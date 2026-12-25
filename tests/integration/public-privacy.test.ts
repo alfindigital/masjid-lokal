@@ -557,6 +557,7 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
     expect(Object.keys(body.data.masjid).sort()).toEqual([
       'address',
       'city',
+      'currency',
       'fridayWeekMode',
       'logoDataUrl',
       'name',
@@ -566,6 +567,7 @@ describe('Worker Public API (/api/public/:slug/summary) & Security Headers (FR-1
       'timeZone',
     ]);
     expect(body.data.masjid).toEqual({
+      currency: 'IDR',
       slug: 'al-falah',
       name: 'Masjid Al-Falah',
       city: 'Bekasi',

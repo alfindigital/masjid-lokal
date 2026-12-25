@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { unit, foreign } from '../../ui/book-money';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { formatRupiahInput } from '../../../domain/calculator';
 import { isLocalDate, isMeaningfulReason } from '../../../domain/primitives';
@@ -44,12 +46,12 @@ interface QuickEntryPageProps {
 }
 
 const CALC_TOKENS: readonly { token: string; label: string; ariaLabel: string }[] = [
-  { token: ' + ', label: '+', ariaLabel: 'Tambah' },
-  { token: ' - ', label: '-', ariaLabel: 'Kurang' },
-  { token: ' \u00D7 ', label: '\u00D7', ariaLabel: 'Kali' },
-  { token: ' / ', label: '/', ariaLabel: 'Bagi' },
-  { token: '(', label: '(', ariaLabel: 'Kurung buka' },
-  { token: ')', label: ')', ariaLabel: 'Kurung tutup' },
+  { token: ' + ', label: '+', ariaLabel: t("Tambah", "Add") },
+  { token: ' - ', label: '-', ariaLabel: t("Kurang", "Subtract") },
+  { token: ' \u00D7 ', label: '\u00D7', ariaLabel: t("Kali", "Multiply") },
+  { token: ' / ', label: '/', ariaLabel: t("Bagi", "Divide") },
+  { token: '(', label: '(', ariaLabel: t("Kurung buka", "Open parenthesis") },
+  { token: ')', label: ')', ariaLabel: t("Kurung tutup", "Close parenthesis") },
 ];
 
 export function QuickEntryPage({
@@ -239,10 +241,10 @@ export function QuickEntryPage({
     const trimmedDate = date.trim();
 
     if (effectiveFundId === '') {
-      localErrors['fundId'] = 'Dana wajib dipilih.';
+      localErrors['fundId'] = t("Dana wajib dipilih.", "Select a fund.");
     }
     if (effectiveAccountId === '') {
-      localErrors['accountId'] = 'Akun wajib dipilih.';
+      localErrors['accountId'] = t("Akun wajib dipilih.", "Select an account.");
     }
 
     if (kind === 'opening') {
@@ -254,7 +256,7 @@ export function QuickEntryPage({
       if (Object.keys(localErrors).length > 0 || !parsedOpening.ok) {
         setFieldErrors(localErrors);
         setGeneralErrors([]);
-        setAlertMessage('Periksa kembali isian saldo awal di bawah ini.');
+        setAlertMessage(t("Periksa kembali isian saldo awal di bawah ini.", "Check the opening balance."));
         setErrorCode('VALIDATION_ERROR');
         return;
       }
@@ -283,7 +285,7 @@ export function QuickEntryPage({
     }
 
     if (!isLocalDate(trimmedDate)) {
-      localErrors['date'] = 'Tanggal transaksi harus valid (YYYY-MM-DD).';
+      localErrors['date'] = t("Tanggal transaksi harus valid (YYYY-MM-DD).", "Use a valid date (YYYY-MM-DD).");
     } else if (trimmedDate < ledger.masjid.startDate) {
       localErrors['date'] = `Tanggal tidak boleh sebelum mulai pembukuan (${formatDate(ledger.masjid.startDate)}).`;
     }
@@ -295,25 +297,25 @@ export function QuickEntryPage({
 
     if (kind === 'transfer') {
       if (effectiveToFundId === '') {
-        localErrors['toFundId'] = 'Dana tujuan wajib dipilih.';
+        localErrors['toFundId'] = t("Dana tujuan wajib dipilih.", "Select a destination fund.");
       }
       if (effectiveToAccountId === '') {
-        localErrors['toAccountId'] = 'Akun tujuan wajib dipilih.';
+        localErrors['toAccountId'] = t("Akun tujuan wajib dipilih.", "Select a destination account.");
       }
       if (effectiveFundId === effectiveToFundId && effectiveAccountId === effectiveToAccountId) {
-        localErrors['toAccountId'] = 'Dana atau akun tujuan harus berbeda dengan sumber.';
+        localErrors['toAccountId'] = t("Dana atau akun tujuan harus berbeda dengan sumber.", "Choose a different destination account or fund.");
       }
       if (!isMeaningfulReason(reason.trim())) {
-        localErrors['reason'] = 'Alasan pemindahan dana wajib diisi.';
+        localErrors['reason'] = t("Alasan pemindahan dana wajib diisi.", "Enter a transfer reason.");
       }
     } else if (effectiveCategoryId === '') {
-      localErrors['categoryId'] = 'Kategori wajib dipilih.';
+      localErrors['categoryId'] = t("Kategori wajib dipilih.", "Select a category.");
     }
 
     if (Object.keys(localErrors).length > 0 || !parsedAmount.ok) {
       setFieldErrors(localErrors);
       setGeneralErrors([]);
-      setAlertMessage('Periksa kembali isian transaksi di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian transaksi di bawah ini.", "Check your transaction."));
       setErrorCode('VALIDATION_ERROR');
       return;
     }
@@ -421,12 +423,12 @@ export function QuickEntryPage({
         setNegativeOpening(false);
         setConfirmRestricted(false);
         setAppliedSuggestionNote(null);
-        setStatusMessage('Tersimpan. Lanjut catat berikutnya.');
+        setStatusMessage(t("Tersimpan. Lanjut catat berikutnya.", "Saved. Enter another transaction."));
         await onSavedContinue();
         return;
       }
 
-      await onSavedAndExit('Catatan kas tersimpan.');
+      await onSavedAndExit(t("Catatan kas tersimpan.", "Entry saved."));
     } finally {
       busyRef.current = false;
       setBusyMode(null);
@@ -439,7 +441,7 @@ export function QuickEntryPage({
     try {
       const fresh = await onReloadLedger();
       if (fresh === null) {
-        setAlertMessage('Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.');
+        setAlertMessage(t("Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.", "Unable to reload. Check your connection."));
         return;
       }
       pendingIdsRef.current = null;
@@ -447,7 +449,7 @@ export function QuickEntryPage({
       setAlertMessage(null);
       setFieldErrors({});
       setGeneralErrors([]);
-      setStatusMessage('Data kas terbaru dimuat. Periksa isian Anda lalu klik Simpan lagi.');
+      setStatusMessage(t("Data kas terbaru dimuat. Periksa isian Anda lalu klik Simpan lagi.", "Ledger updated. Check and save again."));
     } finally {
       setReloading(false);
     }
@@ -465,7 +467,7 @@ export function QuickEntryPage({
     <section className="panel entry-page" aria-labelledby={`${prefix}-heading`}>
       <div className="entry-page-head">
         <div>
-          <h2 id={`${prefix}-heading`}>Catat Kas</h2>
+          <h2 id={`${prefix}-heading`}>{t("Catat Kas", "Record transaction")}</h2>
           <p className="muted">{ledger.masjid.name}</p>
         </div>
         <button
@@ -482,13 +484,13 @@ export function QuickEntryPage({
           }}
         >
           <FlagIcon />
-          <span>Saldo Awal</span>
+          <span>{t("Saldo Awal", "Opening balance")}</span>
         </button>
       </div>
 
       {!hasAnyOpening && kind !== 'opening' ? (
         <div className="opening-hint-strip">
-          <span>Belum mencatat saldo awal masjid?</span>
+          <span>{t("Belum mencatat saldo awal masjid?", "Ready to set an opening balance?")}</span>
           <button
             type="button"
             className="link-button"
@@ -496,9 +498,7 @@ export function QuickEntryPage({
             onClick={() => {
               switchKind('opening');
             }}
-          >
-            Catat Saldo Awal
-          </button>
+          > {t("Catat Saldo Awal", "Record opening balance")} </button>
         </div>
       ) : null}
 
@@ -514,9 +514,7 @@ export function QuickEntryPage({
               onClick={() => {
                 void executeSubmit(lastMode);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         ) : null}
         {errorCode === 'STALE_REVISION' ? (
@@ -529,7 +527,7 @@ export function QuickEntryPage({
                 void handleReload();
               }}
             >
-              {reloading ? 'Memuat ulang...' : 'Muat ulang data terbaru'}
+              {reloading ? t("Memuat ulang...", "Reloading...") : t("Muat ulang data terbaru", "Reload latest data")}
             </button>
           </div>
         ) : null}
@@ -537,7 +535,7 @@ export function QuickEntryPage({
 
       <form className="form" noValidate onSubmit={handleFormSubmit}>
         <fieldset className="choice">
-          <legend>Jenis transaksi</legend>
+          <legend>{t("Jenis transaksi", "Transaction type")}</legend>
           <div className="choice-track">
             <div className="choice-item choice-income">
               <input
@@ -553,7 +551,7 @@ export function QuickEntryPage({
               />
               <label htmlFor={`${prefix}-kind-income`}>
                 <ArrowDownLeftIcon />
-                <span>Masuk</span>
+                <span>{t("Masuk", "Income")}</span>
               </label>
             </div>
             <div className="choice-item choice-expense">
@@ -570,7 +568,7 @@ export function QuickEntryPage({
               />
               <label htmlFor={`${prefix}-kind-expense`}>
                 <ArrowUpRightIcon />
-                <span>Keluar</span>
+                <span>{t("Keluar", "Expenses")}</span>
               </label>
             </div>
             <div className="choice-item choice-transfer">
@@ -587,41 +585,38 @@ export function QuickEntryPage({
               />
               <label htmlFor={`${prefix}-kind-transfer`}>
                 <ArrowLeftRightIcon />
-                <span>Pindah</span>
+                <span>{t("Pindah", "Transfer")}</span>
               </label>
             </div>
           </div>
         </fieldset>
 
         {kind === 'opening' ? (
-          <div className="banner banner-info">
-            Saldo awal dicatat pada tanggal mulai pembukuan ({formatDate(ledger.masjid.startDate)})
-            untuk satu kombinasi Dana & Akun.
-          </div>
+          <div className="banner banner-info"> {t("Saldo awal dicatat pada tanggal mulai pembukuan (", "Opening balance is recorded on the start date (")}{formatDate(ledger.masjid.startDate)}{t(") untuk satu kombinasi Dana & Akun.", ") for one fund and account.")} </div>
         ) : null}
 
         <div className="field-amount">
           <TextField
             id={`${prefix}-amount`}
-            label={kind === 'opening' ? 'Nominal saldo awal (Rp)' : 'Nominal (Rp)'}
+            label={kind === 'opening' ? `${t("Nominal saldo awal","Opening amount")} (${unit()})` : `${t("Nominal","Amount")} (${unit()})`}
             value={amountText}
             onChange={(next) => {
               setAmountText(formatLiveAmountText(next));
               clearErrorAfterEdit();
             }}
-            inputMode={calculatorOpen || isExpression ? 'text' : 'numeric'}
+            inputMode={foreign() ? 'decimal' : calculatorOpen || isExpression ? 'text' : 'numeric'}
             placeholder="0"
             required
             disabled={busy}
             hint={
-              calculatorOpen
-                ? 'Contoh hitung: 50000*8 + 20000*15 (tanpa tanda titik desimal).'
-                : 'Ketik angka rupiah atau buka kalkulator untuk hitung cepat.'
+              foreign() ? t("Contoh 12.50, tanpa pemisah ribuan.", "Example: 12.50 without grouping.") : calculatorOpen
+                ? t("Contoh hitung: 50000*8 + 20000*15 (tanpa tanda titik desimal).", "Example: 50000*8 + 20000*15 without separators.")
+                : t("Ketik angka rupiah atau buka kalkulator untuk hitung cepat.", "Enter rupiah or use the calculator.")
             }
             error={fieldErrors['amount']}
           />
 
-          <div className="amount-toolbar">
+          {!foreign() && <div className="amount-toolbar">
             <button
               type="button"
               className="button-secondary button-compact"
@@ -645,13 +640,11 @@ export function QuickEntryPage({
               onClick={() => {
                 setCalculatorOpen((open) => !open);
               }}
-            >
-              Kalkulator
-            </button>
-          </div>
+            > {t("Kalkulator", "Calculator")} </button>
+          </div>}
 
           {calculatorOpen ? (
-            <div className="calc-pad" role="group" aria-label="Tombol kalkulator rupiah">
+            <div className="calc-pad" role="group" aria-label={t("Tombol kalkulator rupiah", "Rupiah keypad")}>
               {CALC_TOKENS.map((item) => (
                 <button
                   key={item.label}
@@ -670,7 +663,7 @@ export function QuickEntryPage({
                 <button
                   type="button"
                   className="calc-key calc-key-apply"
-                  aria-label="Terapkan hasil perhitungan"
+                  aria-label={t("Terapkan hasil perhitungan", "Use result")}
                   disabled={busy || amountText.trim() === ''}
                   onClick={applyCalculatorResult}
                 >
@@ -708,7 +701,7 @@ export function QuickEntryPage({
                 clearErrorAfterEdit();
               }}
             />
-            <label htmlFor={`${prefix}-opening-negative`}>Saldo awal di bawah nol (minus)</label>
+            <label htmlFor={`${prefix}-opening-negative`}>{t("Saldo awal di bawah nol (minus)", "Negative opening balance")}</label>
           </div>
         ) : null}
 
@@ -716,7 +709,7 @@ export function QuickEntryPage({
           <div className="field">
             <TextField
               id={`${prefix}-publicNote`}
-              label="Keterangan publik (opsional)"
+              label={t("Keterangan publik (opsional)", "Public description (optional)")}
               value={publicNote}
               onChange={(value) => {
                 setPublicNote(value);
@@ -727,15 +720,15 @@ export function QuickEntryPage({
               }}
               placeholder={
                 kind === 'income'
-                  ? 'Contoh: Kotak Jumat Pekan 1'
-                  : 'Contoh: Token listrik & air bulan ini'
+                  ? t("Contoh: Kotak Jumat Pekan 1", "Example: Friday collection")
+                  : t("Contoh: Token listrik & air bulan ini", "Example: Utility bills")
               }
               disabled={busy}
-              hint="Tampil di laporan jamaah. Ketik kata kunci untuk saran dari riwayat masjid."
+              hint={t("Tampil di laporan jamaah. Ketik kata kunci untuk saran dari riwayat masjid.", "Visible to the community. Type for suggestions.")}
               error={fieldErrors['publicNote']}
             />
             {suggestions.length > 0 ? (
-              <div className="suggestion-list" role="region" aria-label="Saran dari riwayat kas">
+              <div className="suggestion-list" role="region" aria-label={t("Saran dari riwayat kas", "Suggested entries")}>
                 {suggestions.map((item) => {
                   const catName = masterDisplayName(ledger.categories, item.categoryId);
                   const fName = masterDisplayName(ledger.funds, item.fundId);
@@ -765,7 +758,7 @@ export function QuickEntryPage({
         <div className="field-row">
           <SelectField
             id={`${prefix}-fundId`}
-            label={kind === 'transfer' ? 'Dana asal' : 'Dana'}
+            label={kind === 'transfer' ? t("Dana asal", "Source fund") : t("Dana", "Fund")}
             value={effectiveFundId}
             options={fundOptions}
             onChange={(value) => {
@@ -778,7 +771,7 @@ export function QuickEntryPage({
           />
           <SelectField
             id={`${prefix}-accountId`}
-            label={kind === 'transfer' ? 'Akun asal' : 'Akun'}
+            label={kind === 'transfer' ? t("Akun asal", "Source account") : t("Akun", "Account")}
             value={effectiveAccountId}
             options={accountOptions}
             onChange={(value) => {
@@ -791,10 +784,7 @@ export function QuickEntryPage({
         </div>
 
         {openingExistsForCell ? (
-          <p className="banner banner-warning">
-            Kombinasi Dana & Akun ini sudah memiliki saldo awal. Gunakan tombol Sesuaikan di
-            Ringkasan jika ingin mengubahnya.
-          </p>
+          <p className="banner banner-warning"> {t("Kombinasi Dana & Akun ini sudah memiliki saldo awal. Gunakan tombol Sesuaikan di Ringkasan jika ingin mengubahnya.", "An opening balance already exists. Adjust it from the overview.")} </p>
         ) : null}
 
         {kind === 'transfer' ? (
@@ -802,7 +792,7 @@ export function QuickEntryPage({
             <div className="field-row">
               <SelectField
                 id={`${prefix}-toFundId`}
-                label="Dana tujuan"
+                label={t("Dana tujuan", "Destination fund")}
                 value={effectiveToFundId}
                 options={fundOptions}
                 onChange={(value) => {
@@ -814,7 +804,7 @@ export function QuickEntryPage({
               />
               <SelectField
                 id={`${prefix}-toAccountId`}
-                label="Akun tujuan"
+                label={t("Akun tujuan", "Destination account")}
                 value={effectiveToAccountId}
                 options={accountOptions}
                 onChange={(value) => {
@@ -828,11 +818,8 @@ export function QuickEntryPage({
 
             {sourceIsRestricted ? (
               <div className="restricted-box" role="note">
-                <p className="restricted-box-title">Peringatan Dana Terikat</p>
-                <p className="muted">
-                  Dana asal ({selectedFund.name}) bertanda Dana Terikat. Pastikan pemindahan ini
-                  sesuai amanah peruntukan dana.
-                </p>
+                <p className="restricted-box-title">{t("Peringatan Dana Terikat", "Restricted fund warning")}</p>
+                <p className="muted"> {t("Dana asal (", "Source fund (")}{selectedFund.name}{t(") bertanda Dana Terikat. Pastikan pemindahan ini sesuai amanah peruntukan dana.", ") is restricted. Verify permitted use.")} </p>
                 <div className="field-check">
                   <input
                     id={`${prefix}-confirm-restricted`}
@@ -843,16 +830,14 @@ export function QuickEntryPage({
                       setConfirmRestricted(event.currentTarget.checked);
                     }}
                   />
-                  <label htmlFor={`${prefix}-confirm-restricted`}>
-                    Konfirmasi pemindahan dari Dana Terikat
-                  </label>
+                  <label htmlFor={`${prefix}-confirm-restricted`}> {t("Konfirmasi pemindahan dari Dana Terikat", "Confirm restricted fund transfer")} </label>
                 </div>
               </div>
             ) : null}
 
             <TextField
               id={`${prefix}-reason`}
-              label="Alasan pemindahan dana"
+              label={t("Alasan pemindahan dana", "Reason for transfer")}
               value={reason}
               onChange={(value) => {
                 setReason(value);
@@ -861,14 +846,14 @@ export function QuickEntryPage({
               multiline
               required
               disabled={busy}
-              placeholder="Contoh: Setor tunai kotak Jumat ke rekening bank"
-              hint="Wajib diisi. Disimpan sebagai catatan internal."
+              placeholder={t("Contoh: Setor tunai kotak Jumat ke rekening bank", "Example: Deposit Friday collection")}
+              hint={t("Wajib diisi. Disimpan sebagai catatan internal.", "Required. Kept private.")}
               error={fieldErrors['reason']}
             />
 
             <TextField
               id={`${prefix}-publicNote`}
-              label="Keterangan publik (opsional)"
+              label={t("Keterangan publik (opsional)", "Public description (optional)")}
               value={publicNote}
               onChange={(value) => {
                 setPublicNote(value);
@@ -883,7 +868,7 @@ export function QuickEntryPage({
         {kind === 'income' || kind === 'expense' ? (
           <SelectField
             id={`${prefix}-categoryId`}
-            label="Kategori"
+            label={t("Kategori", "Category")}
             value={effectiveCategoryId}
             options={categoryOptions}
             onChange={(value) => {
@@ -899,7 +884,7 @@ export function QuickEntryPage({
           <>
             <TextField
               id={`${prefix}-date`}
-              label="Tanggal transaksi"
+              label={t("Tanggal transaksi", "Transaction date")}
               type="date"
               value={date}
               onChange={(value) => {
@@ -914,13 +899,13 @@ export function QuickEntryPage({
             {kind === 'income' ? (
               <TextField
                 id={`${prefix}-donorName`}
-                label="Nama donatur (opsional)"
+                label={t("Nama donatur (opsional)", "Donor name (optional)")}
                 value={donorName}
                 onChange={(value) => {
                   setDonorName(value);
                   clearErrorAfterEdit();
                 }}
-                placeholder="Untuk keperluan kuitansi donasi"
+                placeholder={t("Untuk keperluan kuitansi donasi", "For the donation receipt")}
                 disabled={busy}
                 error={fieldErrors['donorName']}
               />
@@ -928,7 +913,7 @@ export function QuickEntryPage({
 
             <TextField
               id={`${prefix}-privateNote`}
-              label="Catatan internal (tidak tampil di laporan publik)"
+              label={t("Catatan internal (tidak tampil di laporan publik)", "Internal notes (excluded from public reports)")}
               value={privateNote}
               onChange={(value) => {
                 setPrivateNote(value);
@@ -944,7 +929,7 @@ export function QuickEntryPage({
         <div className="bottom-dock">
           <div className="quick-submit-actions">
             <button type="submit" className="button-primary" disabled={busy}>
-              {busyMode === 'save' ? 'Menyimpan...' : 'Simpan'}
+              {busyMode === 'save' ? t("Menyimpan...", "Saving...") : t("Simpan", "Save")}
             </button>
             <button
               type="button"
@@ -954,7 +939,7 @@ export function QuickEntryPage({
                 void executeSubmit('continue');
               }}
             >
-              {busyMode === 'continue' ? 'Menyimpan...' : 'Simpan & catat lagi'}
+              {busyMode === 'continue' ? t("Menyimpan...", "Saving...") : t("Simpan & catat lagi", "Save and add another")}
             </button>
           </div>
         </div>
@@ -962,8 +947,8 @@ export function QuickEntryPage({
 
       {confirmDialog?.type === 'restricted' ? (
         <ConfirmDialog
-          title="Konfirmasi Transfer Dana Terikat"
-          confirmLabel="Ya, lanjutkan transfer"
+          title={t("Konfirmasi Transfer Dana Terikat", "Confirm restricted transfer")}
+          confirmLabel={t("Ya, lanjutkan transfer", "Yes, transfer")}
           onCancel={() => {
             setConfirmDialog(null);
           }}
@@ -974,17 +959,14 @@ export function QuickEntryPage({
             void executeSubmit(pendingMode, { forceConfirmRestricted: true });
           }}
         >
-          <p>
-            Dana asal <strong>{selectedFund?.name ?? 'Dana Terikat'}</strong> ditandai sebagai Dana
-            Terikat. Lanjutkan pemindahan dana ini?
-          </p>
+          <p> {t("Dana asal", "Source fund")} <strong>{selectedFund?.name ?? t("Dana Terikat", "Restricted fund")}</strong> {t("ditandai sebagai Dana Terikat. Lanjutkan pemindahan dana ini?", "is restricted. Continue only for permitted uses.")} </p>
         </ConfirmDialog>
       ) : null}
 
       {confirmDialog?.type === 'negative-opening' ? (
         <ConfirmDialog
-          title="Saldo awal di bawah nol?"
-          confirmLabel="Ya, simpan"
+          title={t("Saldo awal di bawah nol?", "Negative opening balance?")}
+          confirmLabel={t("Ya, simpan", "Yes, save")}
           onCancel={() => {
             setConfirmDialog(null);
           }}
@@ -994,9 +976,8 @@ export function QuickEntryPage({
             void executeSubmit(pendingMode, { forceNegativeOpening: true });
           }}
         >
-          <p>
-            Saldo awal untuk {masterDisplayName(ledger.funds, effectiveFundId)} /{' '}
-            {masterDisplayName(ledger.accounts, effectiveAccountId)} akan tercatat{' '}
+          <p> {t("Saldo awal untuk", "Opening balance for")} {masterDisplayName(ledger.funds, effectiveFundId)} /{' '}
+            {masterDisplayName(ledger.accounts, effectiveAccountId)} {t("akan tercatat", "will be")}{' '}
             <strong>{formatRupiah(confirmDialog.amount)}</strong>.
           </p>
         </ConfirmDialog>

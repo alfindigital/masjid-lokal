@@ -1,3 +1,4 @@
+import type { Currency } from '../../domain/money';
 import type { LocalDate, TimeZone } from '../../domain/model';
 import type { FridayWeekMode } from '../../domain/report-modes';
 import type {
@@ -31,6 +32,7 @@ const DEFAULT_CATEGORIES = [
 ] as const;
 
 interface MasjidRow {
+  currency: Currency;
   id: string;
   slug: string;
   name: string;
@@ -52,6 +54,7 @@ interface MasjidRow {
 }
 
 interface MembershipSummaryRow {
+  currency: Currency;
   masjid_id: string;
   slug: string;
   name: string;
@@ -85,12 +88,14 @@ interface InviteLookupRow extends InviteRow {
   masjid_name: string;
   masjid_city: string;
   masjid_slug: string;
+  currency: Currency;
 }
 
 function mapMasjidRow(row: MasjidRow): MasjidDto {
   return {
     id: row.id,
     slug: row.slug,
+    currency: row.currency,
     name: row.name,
     city: row.city,
     address: row.address,
@@ -138,10 +143,11 @@ function mapInviteRow(row: InviteRow): InviteDto {
 export async function listUserMemberships(
   db: D1Database,
   userId: string,
+  moneyVersion?: string,
 ): Promise<MasjidMembershipSummaryDto[]> {
   const rows = await db
     .prepare(
-      `SELECT m.masjid_id, ms.slug, ms.name, ms.city, m.role, m.status
+      `SELECT m.masjid_id, ms.currency, ms.slug, ms.name, ms.city, m.role, m.status
        FROM memberships m
        INNER JOIN masjids ms ON ms.id = m.masjid_id
        WHERE m.user_id = ? AND m.status = 'active'
@@ -150,9 +156,10 @@ export async function listUserMemberships(
     .bind(userId)
     .all<MembershipSummaryRow>();
 
-  return rows.results.map((row) => ({
+  return rows.results.filter(row => row.currency === 'IDR' || moneyVersion === '2').map((row) => ({
     masjidId: row.masjid_id,
     slug: row.slug,
+    currency: row.currency,
     name: row.name,
     city: row.city,
     role: row.role,
@@ -166,7 +173,7 @@ export async function findMasjidById(
 ): Promise<MasjidDto | null> {
   const row = await db
     .prepare(
-      `SELECT id, slug, name, city, address, time_zone, friday_week_mode, start_date,
+      `SELECT id, slug, name, city, address, currency, time_zone, friday_week_mode, start_date,
               ledger_revision, logo_data_url, qris_data_url, qris_label,
               public_enabled, public_show_cash, public_show_targets,
               public_show_schedules, public_show_seasonal, created_at
@@ -204,6 +211,7 @@ export interface CreateMasjidInput {
   slug: string;
   city: string;
   address: string;
+  currency?: Currency;
   timeZone: TimeZone;
   fridayWeekMode: FridayWeekMode;
   startDate: LocalDate;
@@ -226,11 +234,11 @@ export async function createMasjidWithDefaults(
     db
       .prepare(
         `INSERT INTO masjids (
-           id, slug, name, city, address, time_zone, friday_week_mode, start_date,
+           id, slug, name, city, address, currency, time_zone, friday_week_mode, start_date,
            ledger_revision, logo_data_url, qris_data_url, qris_label,
            public_enabled, public_show_cash, public_show_targets,
            public_show_schedules, public_show_seasonal, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, 1, 1, 0, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, 1, 1, 0, ?)`,
       )
       .bind(
         masjidId,
@@ -238,6 +246,7 @@ export async function createMasjidWithDefaults(
         input.name,
         input.city,
         input.address,
+        input.currency ?? 'IDR',
         input.timeZone,
         input.fridayWeekMode,
         input.startDate,
@@ -314,6 +323,7 @@ export async function createMasjidWithDefaults(
     name: input.name,
     city: input.city,
     address: input.address,
+    currency: input.currency ?? 'IDR',
     timeZone: input.timeZone,
     fridayWeekMode: input.fridayWeekMode,
     startDate: input.startDate,
@@ -749,7 +759,7 @@ async function lookupInviteByHash(
   return db
     .prepare(
       `SELECT i.id, i.masjid_id, i.role, i.expires_at, i.used_at, i.revoked_at, i.created_at,
-              m.name AS masjid_name, m.city AS masjid_city, m.slug AS masjid_slug
+              m.name AS masjid_name, m.city AS masjid_city, m.currency, m.slug AS masjid_slug
        FROM invites i
        INNER JOIN masjids m ON m.id = i.masjid_id
        WHERE i.token_hash = ?`,
@@ -892,6 +902,7 @@ export async function acceptInviteByToken(
     membership: {
       masjidId: row.masjid_id,
       slug: row.masjid_slug,
+      currency: row.currency,
       name: row.masjid_name,
       city: row.masjid_city,
       role: row.role,

@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useState } from 'react';
 import type {
   InvitePreviewDto,
@@ -33,23 +34,23 @@ interface InviteAcceptState {
 function inviteErrorMessage(code: string, fallback: string): { message: string; retryable: boolean } {
   switch (code) {
     case 'INVITE_USED':
-      return { message: 'Tautan undangan ini sudah pernah digunakan.', retryable: false };
+      return { message: t("Tautan undangan ini sudah pernah digunakan.", "Invitation already used."), retryable: false };
     case 'INVITE_EXPIRED':
       return {
-        message: 'Tautan undangan ini sudah kedaluwarsa. Minta admin masjid membuat tautan baru.',
+        message: t("Tautan undangan ini sudah kedaluwarsa. Minta admin masjid membuat tautan baru.", "Invitation expired. Ask the admin for a new link."),
         retryable: false,
       };
     case 'INVITE_REVOKED':
-      return { message: 'Tautan undangan ini telah dicabut oleh admin masjid.', retryable: false };
+      return { message: t("Tautan undangan ini telah dicabut oleh admin masjid.", "Invitation revoked by admin."), retryable: false };
     case 'NOT_FOUND':
     case 'INVITE_NOT_FOUND':
       return {
-        message: 'Undangan tidak ditemukan. Periksa kembali tautan undangan dari WhatsApp.',
+        message: t("Undangan tidak ditemukan. Periksa kembali tautan undangan dari WhatsApp.", "Invitation not found. Check the WhatsApp link."),
         retryable: false,
       };
     case 'NETWORK_ERROR':
       return {
-        message: 'Belum dapat terhubung ke server. Periksa sinyal lalu coba lagi.',
+        message: t("Belum dapat terhubung ke server. Periksa sinyal lalu coba lagi.", "Check your connection and retry."),
         retryable: true,
       };
     default:
@@ -103,7 +104,7 @@ export function AcceptInvitePage({
         if (res.error.code === 'CONFLICT') {
           setAcceptState({
             token: requestToken,
-            error: 'Anda sudah terdaftar sebagai pengurus aktif di masjid ini.',
+            error: t("Anda sudah terdaftar sebagai pengurus aktif di masjid ini.", "You already belong to this mosque."),
             alreadyMember: true,
           });
           return;
@@ -145,15 +146,13 @@ export function AcceptInvitePage({
     <main className="shell">
       <header className="shell-head">
         <BrandMark />
-        <h1>Undangan Pengurus Masjid</h1>
-        <p className="shell-subtitle">
-          Gabung mengelola pembukuan dan administrasi masjid bersama tim.
-        </p>
+        <h1>{t("Undangan Pengurus Masjid", "Mosque team invitation")}</h1>
+        <p className="shell-subtitle"> {t("Gabung mengelola pembukuan dan administrasi masjid bersama tim.", "Manage records together with your team.")} </p>
       </header>
 
       {activeResult === null ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat informasi undangan...</p>
+          <p className="muted">{t("Memuat informasi undangan...", "Loading invitation...")}</p>
         </section>
       ) : null}
 
@@ -170,13 +169,9 @@ export function AcceptInvitePage({
                   setAcceptState(null);
                   setReloadCount((c) => c + 1);
                 }}
-              >
-                Coba lagi
-              </button>
+              > {t("Coba lagi", "Retry")} </button>
             ) : null}
-            <button type="button" className="button-secondary" onClick={onGoHome}>
-              Kembali ke beranda
-            </button>
+            <button type="button" className="button-secondary" onClick={onGoHome}> {t("Kembali ke beranda", "Home")} </button>
           </div>
         </section>
       ) : null}
@@ -188,19 +183,17 @@ export function AcceptInvitePage({
             {activeResult.preview.masjidCity.length > 0 ? (
               <p className="muted">{activeResult.preview.masjidCity}</p>
             ) : null}
-            <p>
-              Peran:{' '}
+            <p> {t("Peran:", "Role:")}{' '}
               <span className="role-pill">{formatRoleLabel(activeResult.preview.role)}</span>
             </p>
-            <p className="field-hint">
-              Berlaku hingga {formatDateTime(activeResult.preview.expiresAt)}
+            <p className="field-hint"> {t("Berlaku hingga", "Valid until")} {formatDateTime(activeResult.preview.expiresAt)}
             </p>
           </div>
 
           <FormAlert message={acceptError} />
 
           {!authChecked ? (
-            <p className="muted">Memeriksa sesi masuk...</p>
+            <p className="muted">{t("Memeriksa sesi masuk...", "Checking session...")}</p>
           ) : currentUser !== null ? (
             <div className="form">
               <div className="account-strip">
@@ -216,15 +209,11 @@ export function AcceptInvitePage({
                     setAcceptState(null);
                     void onLogout();
                   }}
-                >
-                  Ganti akun
-                </button>
+                > {t("Ganti akun", "Switch account")} </button>
               </div>
 
               {alreadyMember ? (
-                <button type="button" className="button-primary" onClick={onGoHome}>
-                  Buka aplikasi masjid
-                </button>
+                <button type="button" className="button-primary" onClick={onGoHome}> {t("Buka aplikasi masjid", "Open workspace")} </button>
               ) : (
                 <button
                   type="button"
@@ -235,15 +224,14 @@ export function AcceptInvitePage({
                   }}
                 >
                   {accepting
-                    ? 'Memproses undangan...'
+                    ? t("Memproses undangan...", "Processing invitation...")
                     : `Gabung sebagai ${formatRoleLabel(activeResult.preview.role)}`}
                 </button>
               )}
             </div>
           ) : (
             <div className="form">
-              <p className="muted">
-                Masuk atau daftar akun terlebih dahulu untuk bergabung sebagai{' '}
+              <p className="muted"> {t("Masuk atau daftar akun terlebih dahulu untuk bergabung sebagai", "Sign in or register to join as")}{' '}
                 {formatRoleLabel(activeResult.preview.role)}.
               </p>
               <AuthForm

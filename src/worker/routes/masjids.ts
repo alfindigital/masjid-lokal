@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { CURRENCIES } from '../../domain/money';
 import type { TimeZone } from '../../domain/model';
 import { isLocalDate, textLength } from '../../domain/primitives';
 import type { FridayWeekMode } from '../../domain/report-modes';
@@ -81,7 +82,7 @@ export function createMasjidRoutes(): Hono<WorkerAppEnv> {
 
   routes.get('/', requireUser, async (c) => {
     const user = c.get('user');
-    const memberships = await listUserMemberships(c.env.DB, user.id);
+    const memberships = await listUserMemberships(c.env.DB, user.id, c.req.header('X-Money-Version'));
     return okJson(c, memberships, 200);
   });
 
@@ -123,6 +124,15 @@ export function createMasjidRoutes(): Hono<WorkerAppEnv> {
       }
     }
 
+    const requested = body['currency'] === undefined ? 'IDR' : body['currency'];
+    const currency = CURRENCIES.find(code => code === requested);
+    const supplied = c.req.header('X-Currency');
+    if (!currency || (supplied !== undefined && supplied !== currency) ||
+        (currency !== 'IDR' && (c.env.ENABLE_FOREIGN_CURRENCY !== 'true' ||
+          c.req.header('X-Money-Version') !== '2' || supplied !== currency))) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Mata uang tidak tersedia.');
+    }
+    c.header('X-Currency', currency);
     let timeZone: TimeZone = 'Asia/Jakarta';
     if (body['timeZone'] !== undefined) {
       if (!isTimeZone(body['timeZone'])) {
@@ -199,6 +209,7 @@ export function createMasjidRoutes(): Hono<WorkerAppEnv> {
         slug,
         city,
         address,
+        currency,
         timeZone,
         fridayWeekMode,
         startDate,
@@ -231,6 +242,9 @@ export function createMasjidRoutes(): Hono<WorkerAppEnv> {
 
     const body = parsed.value;
     const fieldErrors: Record<string, string> = {};
+    if ('currency' in body) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Mata uang masjid terkunci.');
+    }
     const patch: UpdateMasjidPatch = {};
 
     if (body['name'] !== undefined) {

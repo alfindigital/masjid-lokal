@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { MAX_RUPIAH } from '../../src/domain/limits';
-import { isRupiah, parseRupiah } from '../../src/domain/money';
+import { isRupiah, parseRupiah, parseMoney, formatMoney } from '../../src/domain/money';
 
 // TECH_SPEC §4: parseRupiah accepts ASCII digits without separators or with
 // Indonesian thousands grouping, trims outer whitespace, and rejects everything else.
@@ -88,5 +88,23 @@ describe('isRupiah numeric safety (PRODUCT_SPEC §1.2)', () => {
     [Number.MAX_SAFE_INTEGER + 1, 'unsafe integer'],
   ])('%s is not rupiah (%s)', (value) => {
     expect(isRupiah(value)).toBe(false);
+  });
+});
+
+describe('integer currency units', () => {
+  test.each(['USD', 'MYR', 'SAR'] as const)('%s decimal units', (currency) => {
+    expect(parseMoney('12.50', currency)).toBe(1250);
+    expect(parseMoney('0,01', currency)).toBe(1);
+    expect(parseMoney('0', currency)).toBe(0);
+    expect(parseMoney('10000000000', currency)).toBe(MAX_RUPIAH);
+    expect(formatMoney(-1250, currency, 'en-US')).toContain('12.50');
+    expect(formatMoney(-1250, currency)).toContain(currency);
+    for (const invalid of ['1.005', '1,000', '1,000.00', '1e2', '-1', '10000000000.01', '']) {
+      expect(parseMoney(invalid, currency)).toBeNull();
+    }
+  });
+  test('IDR stays whole', () => {
+    expect(parseMoney('1250', 'IDR')).toBe(1250);
+    expect(parseMoney('12.50', 'IDR')).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { unit, foreign } from '../../ui/book-money';
 import { useEffect, useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import {
@@ -276,7 +278,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     () =>
       periods.map((p) => ({
         value: p.id,
-        label: `${p.title} (${String(p.year)}) - ${p.status === 'open' ? 'Dibuka' : 'Ditutup'}`,
+        label: `${p.title} (${String(p.year)}) - ${p.status === 'open' ? t("Dibuka", "Open") : t("Ditutup", "Closed")}`,
       })),
     [periods],
   );
@@ -452,7 +454,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     if (suggestion === null) {
       setReceiptErrors((prev) => ({
         ...prev,
-        soulCount: 'Isi jumlah jiwa dengan bilangan bulat 1 hingga 1000 terlebih dahulu.',
+        soulCount: t("Isi jumlah jiwa dengan bilangan bulat 1 hingga 1000 terlebih dahulu.", "Enter a whole number of people within the allowed range."),
       }));
       return;
     }
@@ -563,7 +565,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     const patch = buildUpdateMustahikPayload(editingMustahik, validated.value);
     if (Object.keys(patch).length === 0) {
       setMustahikErrors({});
-      setMustahikAlert('Belum ada perubahan data mustahik yang dilakukan.');
+      setMustahikAlert(t("Belum ada perubahan data mustahik yang dilakukan.", "No recipient changes."));
       return;
     }
 
@@ -625,7 +627,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         }
         setDistFormOpen(false);
         setDistForm(emptyZakatDistributionForm(today, mustahiks[0]?.id ?? ''));
-        setStatusBanner('Distribusi zakat berhasil dicatat.');
+        setStatusBanner(t("Distribusi zakat berhasil dicatat.", "Distribution saved."));
         refreshZakatData();
       } finally {
         setBusy(false);
@@ -636,7 +638,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
     const patch = buildUpdateZakatDistPayload(editingDist, validated.value);
     if (Object.keys(patch).length === 0) {
       setDistErrors({});
-      setDistAlert('Belum ada perubahan data distribusi yang dilakukan.');
+      setDistAlert(t("Belum ada perubahan data distribusi yang dilakukan.", "No distribution changes."));
       return;
     }
 
@@ -667,7 +669,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
       }
       setDistFormOpen(false);
       setEditingDist(null);
-      setStatusBanner('Distribusi zakat berhasil diperbarui.');
+      setStatusBanner(t("Distribusi zakat berhasil diperbarui.", "Distribution updated."));
       refreshZakatData();
     } finally {
       setBusy(false);
@@ -696,7 +698,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         handleZakatItemError(res.error, { hasOpenForm: false });
         return;
       }
-      setStatusBanner('Status penyaluran zakat diperbarui menjadi Disalurkan.');
+      setStatusBanner(t("Status penyaluran zakat diperbarui menjadi Disalurkan.", "Marked as distributed."));
       refreshZakatData();
     } finally {
       setBusy(false);
@@ -727,7 +729,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         }
         setDistFormOpen(false);
         setDistForm(emptyZakatDistributionForm(today, mustahiks[0]?.id ?? ''));
-        setStatusBanner('Distribusi zakat (melebihi penerimaan saat ini) berhasil dicatat.');
+        setStatusBanner(t("Distribusi zakat (melebihi penerimaan saat ini) berhasil dicatat.", "Distribution above current receipts saved."));
         refreshZakatData();
         return;
       }
@@ -746,7 +748,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
       }
       setDistFormOpen(false);
       setEditingDist(null);
-      setStatusBanner('Distribusi zakat (melebihi penerimaan saat ini) berhasil diperbarui.');
+      setStatusBanner(t("Distribusi zakat (melebihi penerimaan saat ini) berhasil diperbarui.", "Distribution above current receipts updated."));
       refreshZakatData();
     } finally {
       setBusy(false);
@@ -758,13 +760,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
       <StatusBanner tone="success" message={statusBanner} />
       <StatusBanner tone="danger" message={errorBanner} />
 
-      <section className="panel" aria-label="Periode zakat">
+      <section className="panel" aria-label={t("Periode zakat", "Zakat period")}>
         <div className="hub-page-head">
           <div>
-            <h3>Periode Zakat</h3>
-            <p className="muted">
-              Kelola penerimaan zakat, daftar mustahik 8 asnaf, dan penyaluran per musim.
-            </p>
+            <h3>{t("Periode Zakat", "Zakat period")}</h3>
+            <p className="muted"> {t("Kelola penerimaan zakat, daftar mustahik 8 asnaf, dan penyaluran per musim.", "Manage receipts, eight categories of recipients and distributions.")} </p>
           </div>
           {canWrite && !periodFormOpen ? (
             <button
@@ -777,9 +777,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                 setPeriodErrors({});
                 setPeriodFormOpen(true);
               }}
-            >
-              + Buat Periode Zakat
-            </button>
+            > {t("+ Buat Periode Zakat", "+ Create zakat period")} </button>
           ) : null}
         </div>
 
@@ -793,37 +791,28 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                 onClick={() => {
                   setPeriodsTick((c) => c + 1);
                 }}
-              >
-                Muat ulang periode
-              </button>
+              > {t("Muat ulang periode", "Reload periods")} </button>
             </div>
           </>
         ) : null}
 
         {periodsView.isInitialLoading ? (
-          <p className="muted" aria-live="polite">
-            Memuat periode zakat...
-          </p>
+          <p className="muted" aria-live="polite"> {t("Memuat periode zakat...", "Loading periods...")} </p>
         ) : null}
 
         {periodsView.readyData !== null ? (
           periods.length === 0 ? (
             <>
-              <p className="muted">
-                Belum ada periode zakat. Buat periode baru (misalnya Ramadhan 1448H) untuk mulai
-                mencatat penerimaan dan mustahik.
-              </p>
+              <p className="muted"> {t("Belum ada periode zakat. Buat periode baru (misalnya Ramadhan 1448H) untuk mulai mencatat penerimaan dan mustahik.", "Create your first zakat period.")} </p>
               {periodsView.isRefreshing ? (
-                <p className="muted" role="status" aria-live="polite">
-                  Memperbarui daftar periode...
-                </p>
+                <p className="muted" role="status" aria-live="polite"> {t("Memperbarui daftar periode...", "Refreshing periods...")} </p>
               ) : null}
             </>
           ) : (
             <>
               <SelectField
                 id={`${prefix}-zakat-period`}
-                label="Pilih periode zakat"
+                label={t("Pilih periode zakat", "Select zakat period")}
                 value={activePeriodId ?? ''}
                 options={periodOptions}
                 disabled={busy}
@@ -839,10 +828,8 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     <span className={seasonalPeriodBadgeClass(selectedPeriod.status)}>
                       {seasonalPeriodStatusLabel(selectedPeriod.status)}
                     </span>
-                    <span className="entry-badge entry-badge-neutral tabular-nums">
-                      Standar Fitrah: {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} /{' '}
-                      {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} per jiwa
-                    </span>
+                    <span className="entry-badge entry-badge-neutral tabular-nums"> {t("Standar Fitrah:", "Fitrah rate:")} {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} /{' '}
+                      {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} {t("per jiwa", "per person")} </span>
                   </div>
 
                   {canWrite ? (
@@ -855,8 +842,8 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                       }}
                     >
                       {selectedPeriod.status === 'open'
-                        ? 'Tutup Periode Zakat'
-                        : 'Buka Kembali Periode'}
+                        ? t("Tutup Periode Zakat", "Close zakat period")
+                        : t("Buka Kembali Periode", "Reopen period")}
                     </button>
                   ) : null}
                 </div>
@@ -866,8 +853,8 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
         ) : null}
 
         {canWrite && periodFormOpen ? (
-          <div className="form-section-box" role="region" aria-label="Formulir periode zakat baru">
-            <h3>Buat Periode Zakat Baru</h3>
+          <div className="form-section-box" role="region" aria-label={t("Formulir periode zakat baru", "New zakat period form")}>
+            <h3>{t("Buat Periode Zakat Baru", "Create zakat period")}</h3>
             <FormAlert
               message={periodAlert}
               items={buildAlertItems(`${prefix}-zp`, periodErrors)}
@@ -876,19 +863,19 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
               <div className="field-row">
                 <TextField
                   id={`${prefix}-zp-title`}
-                  label="Judul periode zakat"
+                  label={t("Judul periode zakat", "Period title")}
                   value={periodForm.title}
                   onChange={(val) => {
                     setPeriodForm((prev) => ({ ...prev, title: val }));
                   }}
-                  placeholder="Contoh: Ramadhan 1448H"
+                  placeholder={t("Contoh: Ramadhan 1448H", "Example: Ramadan 1448 AH")}
                   required
                   disabled={busy}
                   error={periodErrors['title']}
                 />
                 <TextField
                   id={`${prefix}-zp-year`}
-                  label="Tahun Masehi"
+                  label={t("Tahun Masehi", "Gregorian year")}
                   value={periodForm.year}
                   inputMode="numeric"
                   onChange={(val) => {
@@ -904,30 +891,30 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
               <div className="field-row">
                 <TextField
                   id={`${prefix}-zp-fitrahMoneyText`}
-                  label="Standar uang fitrah per jiwa (Rp)"
+                  label={`${t("Standar uang fitrah per jiwa", "Fitrah amount per person")} (${unit()})`}
                   value={periodForm.fitrahMoneyText}
-                  inputMode="numeric"
+                  inputMode={foreign() ? 'decimal' : 'numeric'}
                   onChange={(val) => {
                     setPeriodForm((prev) => ({
                       ...prev,
                       fitrahMoneyText: formatLiveAmountText(val),
                     }));
                   }}
-                  placeholder="45.000"
-                  hint="Isi 0 jika hanya mencatat beras."
+                  placeholder={foreign() ? "12.50" : "45.000"}
+                  hint={t("Isi 0 jika hanya mencatat beras.", "Enter zero for rice only.")}
                   required
                   disabled={busy}
                   error={periodErrors['fitrahMoneyText']}
                 />
                 <TextField
                   id={`${prefix}-zp-fitrahRiceKgText`}
-                  label="Standar beras fitrah per jiwa (kg)"
+                  label={t("Standar beras fitrah per jiwa (kg)", "Rice per person (kg)")}
                   value={periodForm.fitrahRiceKgText}
                   onChange={(val) => {
                     setPeriodForm((prev) => ({ ...prev, fitrahRiceKgText: val }));
                   }}
                   placeholder="2,5"
-                  hint="Contoh: 2,5 atau 2.8 (ketelitian 1 gram)."
+                  hint={t("Contoh: 2,5 atau 2.8 (ketelitian 1 gram).", "Example: 2.5 or 2.8 to the nearest gram.")}
                   required
                   disabled={busy}
                   error={periodErrors['fitrahRiceKgText']}
@@ -936,7 +923,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
               <div className="actions">
                 <button type="submit" className="button-primary" disabled={busy}>
-                  {busy ? 'Menyimpan...' : 'Simpan Periode'}
+                  {busy ? t("Menyimpan...", "Saving...") : t("Simpan Periode", "Save period")}
                 </button>
                 <button
                   type="button"
@@ -947,9 +934,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     setPeriodAlert(null);
                     setPeriodErrors({});
                   }}
-                >
-                  Batal
-                </button>
+                > {t("Batal", "Cancel")} </button>
               </div>
             </form>
           </div>
@@ -964,13 +949,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
       ) : null}
 
       {selectedPeriod !== null && summary !== null ? (
-        <section className="panel" aria-label="Ringkasan periode zakat">
+        <section className="panel" aria-label={t("Ringkasan periode zakat", "Zakat summary")}>
           <div className="seasonal-row-head">
-            <h3>Ringkasan {selectedPeriod.title}</h3>
+            <h3>{t("Ringkasan", "Overview")} {selectedPeriod.title}</h3>
             {isRefreshing ? (
-              <span className="muted" role="status" aria-live="polite">
-                Memperbarui data...
-              </span>
+              <span className="muted" role="status" aria-live="polite"> {t("Memperbarui data...", "Updating...")} </span>
             ) : null}
           </div>
 
@@ -983,7 +966,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
           <div className="summary-stats">
             <div className="stat-card seasonal-stat-card">
-              <span className="stat-label">Penerimaan Uang & Beras</span>
+              <span className="stat-label">{t("Penerimaan Uang & Beras", "Money and rice received")}</span>
               <span className="stat-value stat-income tabular-nums">
                 {formatRupiah(summary.collectedMoneyAmount)}
               </span>
@@ -991,12 +974,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                 {formatRiceGrams(summary.collectedRiceGrams)}
               </span>
               <span className="hub-row-sub tabular-nums">
-                {String(summary.receiptCount)} kwitansi · {String(summary.totalSouls)} jiwa
-              </span>
+                {String(summary.receiptCount)} {t("kwitansi ·", "receipts ·")} {String(summary.totalSouls)} {t("jiwa", "people")} </span>
             </div>
 
             <div className="stat-card seasonal-stat-card">
-              <span className="stat-label">Total Disalurkan</span>
+              <span className="stat-label">{t("Total Disalurkan", "Total distributed")}</span>
               <span className="stat-value tabular-nums">
                 {formatRupiah(summary.distributedMoneyAmount)}
               </span>
@@ -1004,12 +986,11 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                 {formatRiceGrams(summary.distributedRiceGrams)}
               </span>
               <span className="hub-row-sub tabular-nums">
-                {String(summary.distributedCount)} disalurkan · {String(summary.plannedCount)} rencana
-              </span>
+                {String(summary.distributedCount)} {t("disalurkan ·", "distributed ·")} {String(summary.plannedCount)} {t("rencana", "planned")} </span>
             </div>
 
             <div className="stat-card seasonal-stat-card">
-              <span className="stat-label">Sisa Belum Disalurkan</span>
+              <span className="stat-label">{t("Sisa Belum Disalurkan", "Remaining balance")}</span>
               <span
                 className={`stat-value tabular-nums ${
                   summary.isMoneyOverDistributed ? 'stat-expense' : 'stat-income'
@@ -1027,12 +1008,10 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
             </div>
 
             <div className="stat-card seasonal-stat-card">
-              <span className="stat-label">Rencana & Mustahik</span>
+              <span className="stat-label">{t("Rencana & Mustahik", "Plans and recipients")}</span>
               <span className="stat-value tabular-nums">
-                {String(summary.mustahikCount)} mustahik
-              </span>
-              <span className="hub-row-sub tabular-nums">
-                Rencana salur:{' '}
+                {String(summary.mustahikCount)} {t("mustahik", "recipients")} </span>
+              <span className="hub-row-sub tabular-nums"> {t("Rencana salur:", "Planned distribution:")}{' '}
                 {formatZakatMoneyAndRice(summary.plannedMoneyAmount, summary.plannedRiceGrams)}
               </span>
             </div>
@@ -1050,29 +1029,26 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
               onClick={() => {
                 setDetailTick((c) => c + 1);
               }}
-            >
-              Muat ulang data zakat
-            </button>
+            > {t("Muat ulang data zakat", "Reload zakat")} </button>
           </div>
         </section>
       ) : null}
 
       {selectedPeriod !== null && detailView.isInitialLoading ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat daftar penerimaan, mustahik, dan distribusi zakat...</p>
+          <p className="muted">{t("Memuat daftar penerimaan, mustahik, dan distribusi zakat...", "Loading receipts, recipients and distributions...")}</p>
         </section>
       ) : null}
 
       {selectedPeriod !== null && detailView.readyData !== null ? (
         <>
           {/* 1. Penerimaan Zakat (Muzaki) */}
-          <section className="panel" aria-label="Penerimaan zakat dari muzaki">
+          <section className="panel" aria-label={t("Penerimaan zakat dari muzaki", "Zakat receipts")}>
             <div className="hub-page-head">
               <div>
-                <h3>Penerimaan Zakat (Muzaki)</h3>
+                <h3>{t("Penerimaan Zakat (Muzaki)", "Zakat received")}</h3>
                 <p className="muted tabular-nums">
-                  {String(receipts.length)} kwitansi · identitas muzaki tetap privat
-                </p>
+                  {String(receipts.length)} {t("kwitansi · identitas muzaki tetap privat", "receipts · donor names stay private")} </p>
               </div>
               {canWrite && !receiptFormOpen ? (
                 <button
@@ -1087,9 +1063,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     setReceiptErrors({});
                     setReceiptFormOpen(true);
                   }}
-                >
-                  + Catat Penerimaan
-                </button>
+                > {t("+ Catat Penerimaan", "+ Record receipt")} </button>
               ) : null}
             </div>
 
@@ -1097,9 +1071,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
               <div
                 className="form-section-box"
                 role="region"
-                aria-label="Formulir penerimaan zakat"
+                aria-label={t("Formulir penerimaan zakat", "Receipt form")}
               >
-                <h4>Catat Penerimaan Zakat Baru</h4>
+                <h4>{t("Catat Penerimaan Zakat Baru", "Record zakat receipt")}</h4>
                 <FormAlert
                   message={receiptAlert}
                   items={buildAlertItems(`${prefix}-zr`, receiptErrors)}
@@ -1108,7 +1082,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-zr-date`}
-                      label="Tanggal penerimaan"
+                      label={t("Tanggal penerimaan", "Date received")}
                       type="date"
                       value={receiptForm.date}
                       onChange={(val) => {
@@ -1121,7 +1095,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     />
                     <SelectField
                       id={`${prefix}-zr-kind`}
-                      label="Jenis zakat"
+                      label={t("Jenis zakat", "Zakat type")}
                       value={receiptForm.kind}
                       options={ZAKAT_KIND_OPTIONS}
                       onChange={(val) => {
@@ -1136,20 +1110,20 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-zr-muzakiName`}
-                      label="Nama muzaki"
+                      label={t("Nama muzaki", "Donor name")}
                       value={receiptForm.muzakiName}
                       onChange={(val) => {
                         onReceiptFieldEdited();
                         setReceiptForm((prev) => ({ ...prev, muzakiName: val }));
                       }}
-                      placeholder="Contoh: Bapak Ahmad"
+                      placeholder={t("Contoh: Bapak Ahmad", "Example: Ahmad")}
                       required
                       disabled={busy}
                       error={receiptErrors['muzakiName']}
                     />
                     <TextField
                       id={`${prefix}-zr-soulCount`}
-                      label="Jumlah jiwa"
+                      label={t("Jumlah jiwa", "Number of people")}
                       value={receiptForm.soulCount}
                       inputMode="numeric"
                       onChange={(val) => {
@@ -1164,7 +1138,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
                   <SelectField
                     id={`${prefix}-zr-paymentForm`}
-                    label="Bentuk pembayaran"
+                    label={t("Bentuk pembayaran", "Payment form")}
                     value={receiptForm.paymentForm}
                     options={PAYMENT_FORM_OPTIONS}
                     onChange={(val) => {
@@ -1179,18 +1153,14 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
                   {receiptForm.kind === 'fitrah' ? (
                     <div className="seasonal-fitrah-helper">
-                      <span className="field-hint tabular-nums">
-                        Standar periode: {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} atau{' '}
-                        {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} per jiwa.
-                      </span>
+                      <span className="field-hint tabular-nums"> {t("Standar periode:", "Period rate:")} {formatRupiah(selectedPeriod.fitrahMoneyPerPerson)} {t("atau", "or")}{' '}
+                        {formatRiceGrams(selectedPeriod.fitrahRiceGramsPerPerson)} {t("per jiwa.", "per person.")} </span>
                       <button
                         type="button"
                         className="button-secondary button-compact"
                         disabled={busy}
                         onClick={applyStandardFitrahSuggestion}
-                      >
-                        Isi Sesuai Standar Fitrah
-                      </button>
+                      > {t("Isi Sesuai Standar Fitrah", "Use fitrah rate")} </button>
                     </div>
                   ) : null}
 
@@ -1198,9 +1168,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     {receiptForm.paymentForm === 'money' || receiptForm.paymentForm === 'both' ? (
                       <TextField
                         id={`${prefix}-zr-moneyText`}
-                        label="Nominal uang (Rp)"
+                        label={`${t("Nominal uang", "Amount")} (${unit()})`}
                         value={receiptForm.moneyText}
-                        inputMode="numeric"
+                        inputMode={foreign() ? 'decimal' : 'numeric'}
                         onChange={(val) => {
                           onReceiptFieldEdited();
                           setReceiptForm((prev) => ({
@@ -1208,7 +1178,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                             moneyText: formatLiveAmountText(val),
                           }));
                         }}
-                        placeholder="180.000"
+                        placeholder={foreign() ? "12.50" : "180.000"}
                         required
                         disabled={busy}
                         error={receiptErrors['moneyText']}
@@ -1218,14 +1188,14 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     {receiptForm.paymentForm === 'rice' || receiptForm.paymentForm === 'both' ? (
                       <TextField
                         id={`${prefix}-zr-riceKgText`}
-                        label="Berat beras (kg)"
+                        label={t("Berat beras (kg)", "Rice weight (kg)")}
                         value={receiptForm.riceKgText}
                         onChange={(val) => {
                           onReceiptFieldEdited();
                           setReceiptForm((prev) => ({ ...prev, riceKgText: val }));
                         }}
-                        placeholder="Contoh: 2,5 atau 2.8"
-                        hint="Disimpan presisi hingga ketelitian 1 gram."
+                        placeholder={t("Contoh: 2,5 atau 2.8", "Example: 2.5 or 2.8")}
+                        hint={t("Disimpan presisi hingga ketelitian 1 gram.", "Saved to the nearest gram.")}
                         required
                         disabled={busy}
                         error={receiptErrors['riceKgText']}
@@ -1235,7 +1205,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
                   <TextField
                     id={`${prefix}-zr-note`}
-                    label="Catatan internal (opsional)"
+                    label={t("Catatan internal (opsional)", "Private notes (optional)")}
                     value={receiptForm.note}
                     onChange={(val) => {
                       onReceiptFieldEdited();
@@ -1249,10 +1219,10 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="actions">
                     <button type="submit" className="button-primary" disabled={busy}>
                       {busy
-                        ? 'Menyimpan...'
+                        ? t("Menyimpan...", "Saving...")
                         : receiptErrorCode === 'NETWORK_ERROR'
-                          ? 'Coba Lagi Simpan Penerimaan'
-                          : 'Simpan Penerimaan'}
+                          ? t("Coba Lagi Simpan Penerimaan", "Retry saving")
+                          : t("Simpan Penerimaan", "Save receipt")}
                     </button>
                     <button
                       type="button"
@@ -1265,16 +1235,14 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                         setReceiptAlert(null);
                         setReceiptErrors({});
                       }}
-                    >
-                      Batal
-                    </button>
+                    > {t("Batal", "Cancel")} </button>
                   </div>
                 </form>
               </div>
             ) : null}
 
             {receipts.length === 0 ? (
-              <p className="muted">Belum ada penerimaan zakat pada periode ini.</p>
+              <p className="muted">{t("Belum ada penerimaan zakat pada periode ini.", "No receipts yet.")}</p>
             ) : (
               <ul className="hub-list">
                 {receipts.map((receipt) => (
@@ -1288,8 +1256,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                           {formatDate(receipt.date)}
                         </span>
                         <span className="entry-badge entry-badge-neutral tabular-nums">
-                          {String(receipt.soulCount)} jiwa
-                        </span>
+                          {String(receipt.soulCount)} {t("jiwa", "people")} </span>
                       </div>
                       <span className="seasonal-row-amount tabular-nums">
                         {formatZakatMoneyAndRice(receipt.moneyAmount, receipt.riceGrams)}
@@ -1297,7 +1264,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     </div>
                     <p className="hub-row-title">{receipt.muzakiName}</p>
                     {receipt.note.trim() !== '' ? (
-                      <p className="entry-row-internal">Catatan: {receipt.note}</p>
+                      <p className="entry-row-internal">{t("Catatan:", "Notes:")} {receipt.note}</p>
                     ) : null}
                   </li>
                 ))}
@@ -1306,13 +1273,12 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           </section>
 
           {/* 2. Daftar Mustahik (8 Asnaf) */}
-          <section className="panel" aria-label="Daftar mustahik 8 asnaf">
+          <section className="panel" aria-label={t("Daftar mustahik 8 asnaf", "Eight recipient groups")}>
             <div className="hub-page-head">
               <div>
-                <h3>Daftar Mustahik (8 Asnaf)</h3>
+                <h3>{t("Daftar Mustahik (8 Asnaf)", "Recipients (eight groups)")}</h3>
                 <p className="muted tabular-nums">
-                  {String(mustahiks.length)} mustahik · nama dan wilayah tidak pernah dipublikasikan
-                </p>
+                  {String(mustahiks.length)} {t("mustahik · nama dan wilayah tidak pernah dipublikasikan", "recipients · names and addresses stay private")} </p>
               </div>
               {canWrite && !mustahikFormOpen ? (
                 <button
@@ -1326,15 +1292,13 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     setMustahikErrors({});
                     setMustahikFormOpen(true);
                   }}
-                >
-                  + Tambah Mustahik
-                </button>
+                > {t("+ Tambah Mustahik", "+ Add recipient")} </button>
               ) : null}
             </div>
 
             {canMutatePeriod && mustahikFormOpen ? (
-              <div className="form-section-box" role="region" aria-label="Formulir mustahik zakat">
-                <h4>{editingMustahik === null ? 'Tambah Mustahik Baru' : 'Ubah Data Mustahik'}</h4>
+              <div className="form-section-box" role="region" aria-label={t("Formulir mustahik zakat", "Recipient form")}>
+                <h4>{editingMustahik === null ? t("Tambah Mustahik Baru", "Add recipient") : t("Ubah Data Mustahik", "Edit recipient")}</h4>
                 <FormAlert
                   message={mustahikAlert}
                   items={buildAlertItems(`${prefix}-zm`, mustahikErrors)}
@@ -1343,19 +1307,19 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-zm-name`}
-                      label="Nama mustahik"
+                      label={t("Nama mustahik", "Recipient name")}
                       value={mustahikForm.name}
                       onChange={(val) => {
                         setMustahikForm((prev) => ({ ...prev, name: val }));
                       }}
-                      placeholder="Contoh: Ibu Aminah"
+                      placeholder={t("Contoh: Ibu Aminah", "Example: Aminah")}
                       required
                       disabled={busy}
                       error={mustahikErrors['name']}
                     />
                     <SelectField
                       id={`${prefix}-zm-asnaf`}
-                      label="Golongan asnaf"
+                      label={t("Golongan asnaf", "Recipient category")}
                       value={mustahikForm.asnaf}
                       options={ZAKAT_ASNAF_OPTIONS}
                       onChange={(val) => {
@@ -1368,19 +1332,19 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
                   <TextField
                     id={`${prefix}-zm-area`}
-                    label="Wilayah / RT (opsional)"
+                    label={t("Wilayah / RT (opsional)", "Area (optional)")}
                     value={mustahikForm.area}
                     onChange={(val) => {
                       setMustahikForm((prev) => ({ ...prev, area: val }));
                     }}
-                    placeholder="Contoh: RT 03 / RW 02"
+                    placeholder={t("Contoh: RT 03 / RW 02", "Example: District 3")}
                     disabled={busy}
                     error={mustahikErrors['area']}
                   />
 
                   <TextField
                     id={`${prefix}-zm-priorityNote`}
-                    label="Catatan prioritas (opsional)"
+                    label={t("Catatan prioritas (opsional)", "Priority notes (optional)")}
                     value={mustahikForm.priorityNote}
                     onChange={(val) => {
                       setMustahikForm((prev) => ({ ...prev, priorityNote: val }));
@@ -1393,10 +1357,10 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="actions">
                     <button type="submit" className="button-primary" disabled={busy}>
                       {busy
-                        ? 'Menyimpan...'
+                        ? t("Menyimpan...", "Saving...")
                         : editingMustahik === null
-                          ? 'Simpan Mustahik'
-                          : 'Simpan Perubahan'}
+                          ? t("Simpan Mustahik", "Save recipient")
+                          : t("Simpan Perubahan", "Save changes")}
                     </button>
                     <button
                       type="button"
@@ -1408,9 +1372,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                         setMustahikAlert(null);
                         setMustahikErrors({});
                       }}
-                    >
-                      Batal
-                    </button>
+                    > {t("Batal", "Cancel")} </button>
                   </div>
                 </form>
               </div>
@@ -1419,7 +1381,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
             {mustahiks.length > 0 ? (
               <SelectField
                 id={`${prefix}-zm-filter-asnaf`}
-                label="Filter golongan asnaf"
+                label={t("Filter golongan asnaf", "Filter recipients")}
                 value={asnafFilter}
                 options={ZAKAT_ASNAF_FILTER_OPTIONS}
                 onChange={(val) => {
@@ -1431,8 +1393,8 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
             {filteredMustahiks.length === 0 ? (
               <p className="muted">
                 {mustahiks.length === 0
-                  ? 'Belum ada data mustahik pada periode ini.'
-                  : 'Tidak ada mustahik pada golongan asnaf yang dipilih.'}
+                  ? t("Belum ada data mustahik pada periode ini.", "No recipients yet.")
+                  : t("Tidak ada mustahik pada golongan asnaf yang dipilih.", "No recipients in this group.")}
               </p>
             ) : (
               <ul className="hub-list">
@@ -1454,17 +1416,15 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                             setMustahikErrors({});
                             setMustahikFormOpen(true);
                           }}
-                        >
-                          Ubah
-                        </button>
+                        > {t("Ubah", "Edit")} </button>
                       ) : null}
                     </div>
                     <p className="hub-row-title">{item.name}</p>
                     {item.area.trim() !== '' ? (
-                      <p className="hub-row-sub">Wilayah: {item.area}</p>
+                      <p className="hub-row-sub">{t("Wilayah:", "Area:")} {item.area}</p>
                     ) : null}
                     {item.priorityNote.trim() !== '' ? (
-                      <p className="entry-row-internal">Catatan: {item.priorityNote}</p>
+                      <p className="entry-row-internal">{t("Catatan:", "Notes:")} {item.priorityNote}</p>
                     ) : null}
                   </li>
                 ))}
@@ -1473,13 +1433,12 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           </section>
 
           {/* 3. Distribusi Zakat */}
-          <section className="panel" aria-label="Distribusi zakat kepada mustahik">
+          <section className="panel" aria-label={t("Distribusi zakat kepada mustahik", "Zakat distribution")}>
             <div className="hub-page-head">
               <div>
-                <h3>Distribusi Zakat</h3>
+                <h3>{t("Distribusi Zakat", "Zakat distribution")}</h3>
                 <p className="muted tabular-nums">
-                  {String(distributions.length)} catatan penyaluran
-                </p>
+                  {String(distributions.length)} {t("catatan penyaluran", "distributions")} </p>
               </div>
               {canWrite && !distFormOpen ? (
                 <button
@@ -1493,22 +1452,18 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     setDistErrors({});
                     setDistFormOpen(true);
                   }}
-                >
-                  + Catat Distribusi
-                </button>
+                > {t("+ Catat Distribusi", "+ Record distribution")} </button>
               ) : null}
             </div>
 
             {canWrite && mustahiks.length === 0 ? (
-              <p className="field-hint">
-                Tambahkan minimal satu mustahik terlebih dahulu sebelum mencatat distribusi zakat.
-              </p>
+              <p className="field-hint"> {t("Tambahkan minimal satu mustahik terlebih dahulu sebelum mencatat distribusi zakat.", "Add a recipient first.")} </p>
             ) : null}
 
             {canMutatePeriod && distFormOpen ? (
-              <div className="form-section-box" role="region" aria-label="Formulir distribusi zakat">
+              <div className="form-section-box" role="region" aria-label={t("Formulir distribusi zakat", "Distribution form")}>
                 <h4>
-                  {editingDist === null ? 'Catat Distribusi Zakat Baru' : 'Ubah Distribusi Zakat'}
+                  {editingDist === null ? t("Catat Distribusi Zakat Baru", "Record zakat distribution") : t("Ubah Distribusi Zakat", "Edit distribution")}
                 </h4>
                 <FormAlert
                   message={distAlert}
@@ -1518,7 +1473,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   {editingDist === null ? (
                     <SelectField
                       id={`${prefix}-zd-mustahikId`}
-                      label="Mustahik penerima"
+                      label={t("Mustahik penerima", "Recipient")}
                       value={distForm.mustahikId}
                       options={mustahikSelectOptions}
                       onChange={(val) => {
@@ -1528,10 +1483,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                       error={distErrors['mustahikId']}
                     />
                   ) : (
-                    <p className="hub-row-sub">
-                      Mustahik:{' '}
+                    <p className="hub-row-sub"> {t("Mustahik:", "Recipient:")}{' '}
                       <strong>
-                        {mustahikById.get(editingDist.mustahikId)?.name ?? 'Mustahik'}
+                        {mustahikById.get(editingDist.mustahikId)?.name ?? t("Mustahik", "Recipient")}
                       </strong>
                     </p>
                   )}
@@ -1539,7 +1493,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-zd-date`}
-                      label="Tanggal distribusi"
+                      label={t("Tanggal distribusi", "Distribution date")}
                       type="date"
                       value={distForm.date}
                       onChange={(val) => {
@@ -1551,7 +1505,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     />
                     <SelectField
                       id={`${prefix}-zd-status`}
-                      label="Status penyaluran"
+                      label={t("Status penyaluran", "Distribution status")}
                       value={distForm.status}
                       options={ZAKAT_DIST_STATUS_OPTIONS}
                       onChange={(val) => {
@@ -1567,7 +1521,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
                   <SelectField
                     id={`${prefix}-zd-paymentForm`}
-                    label="Bentuk penyaluran"
+                    label={t("Bentuk penyaluran", "Distribution form")}
                     value={distForm.paymentForm}
                     options={PAYMENT_FORM_OPTIONS}
                     onChange={(val) => {
@@ -1583,16 +1537,16 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     {distForm.paymentForm === 'money' || distForm.paymentForm === 'both' ? (
                       <TextField
                         id={`${prefix}-zd-moneyText`}
-                        label="Nominal uang (Rp)"
+                        label={`${t("Nominal uang", "Amount")} (${unit()})`}
                         value={distForm.moneyText}
-                        inputMode="numeric"
+                        inputMode={foreign() ? 'decimal' : 'numeric'}
                         onChange={(val) => {
                           setDistForm((prev) => ({
                             ...prev,
                             moneyText: formatLiveAmountText(val),
                           }));
                         }}
-                        placeholder="100.000"
+                        placeholder={foreign() ? "12.50" : "100.000"}
                         required
                         disabled={busy}
                         error={distErrors['moneyText']}
@@ -1602,12 +1556,12 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                     {distForm.paymentForm === 'rice' || distForm.paymentForm === 'both' ? (
                       <TextField
                         id={`${prefix}-zd-riceKgText`}
-                        label="Berat beras (kg)"
+                        label={t("Berat beras (kg)", "Rice weight (kg)")}
                         value={distForm.riceKgText}
                         onChange={(val) => {
                           setDistForm((prev) => ({ ...prev, riceKgText: val }));
                         }}
-                        placeholder="Contoh: 2,5 atau 5"
+                        placeholder={t("Contoh: 2,5 atau 5", "Example: 2.5 or 5")}
                         required
                         disabled={busy}
                         error={distErrors['riceKgText']}
@@ -1618,10 +1572,10 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                   <div className="actions">
                     <button type="submit" className="button-primary" disabled={busy}>
                       {busy
-                        ? 'Menyimpan...'
+                        ? t("Menyimpan...", "Saving...")
                         : editingDist === null
-                          ? 'Simpan Distribusi'
-                          : 'Simpan Perubahan'}
+                          ? t("Simpan Distribusi", "Save distribution")
+                          : t("Simpan Perubahan", "Save changes")}
                     </button>
                     <button
                       type="button"
@@ -1633,16 +1587,14 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                         setDistAlert(null);
                         setDistErrors({});
                       }}
-                    >
-                      Batal
-                    </button>
+                    > {t("Batal", "Cancel")} </button>
                   </div>
                 </form>
               </div>
             ) : null}
 
             {distributions.length === 0 ? (
-              <p className="muted">Belum ada catatan distribusi zakat pada periode ini.</p>
+              <p className="muted">{t("Belum ada catatan distribusi zakat pada periode ini.", "No distributions yet.")}</p>
             ) : (
               <ul className="hub-list">
                 {distributions.map((dist) => {
@@ -1667,10 +1619,9 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                           {formatZakatMoneyAndRice(dist.moneyAmount, dist.riceGrams)}
                         </span>
                       </div>
-                      <p className="hub-row-title">{mustahik?.name ?? 'Mustahik'}</p>
+                      <p className="hub-row-title">{mustahik?.name ?? t("Mustahik", "Recipient")}</p>
                       {dist.distributedAt !== null ? (
-                        <p className="hub-row-sub">
-                          Disalurkan: {formatDateTime(dist.distributedAt, timeZone)}
+                        <p className="hub-row-sub"> {t("Disalurkan:", "Distributed:")} {formatDateTime(dist.distributedAt, timeZone)}
                         </p>
                       ) : null}
                       {canWrite ? (
@@ -1683,9 +1634,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                               onClick={() => {
                                 void handleQuickMarkDistributed(dist);
                               }}
-                            >
-                              Tandai Disalurkan
-                            </button>
+                            > {t("Tandai Disalurkan", "Mark as distributed")} </button>
                           ) : null}
                           <button
                             type="button"
@@ -1698,9 +1647,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
                               setDistErrors({});
                               setDistFormOpen(true);
                             }}
-                          >
-                            Ubah
-                          </button>
+                          > {t("Ubah", "Edit")} </button>
                         </div>
                       ) : null}
                     </li>
@@ -1714,8 +1661,8 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
 
       {overDistPending !== null ? (
         <ConfirmDialog
-          title="Distribusi Melebihi Penerimaan?"
-          confirmLabel="Ya, Tetap Simpan"
+          title={t("Distribusi Melebihi Penerimaan?", "Distribution exceeds receipts?")}
+          confirmLabel={t("Ya, Tetap Simpan", "Yes, save anyway")}
           destructive
           onConfirm={() => {
             void handleConfirmOverDistribution();
@@ -1725,10 +1672,7 @@ export function ZakatSection({ masjidId, timeZone, canWrite }: ZakatSectionProps
           }}
         >
           <p>{overDistPending.message}</p>
-          <p className="field-hint">
-            Konfirmasi ini hanya membolehkan pencatatan melebihi total penerimaan zakat periode
-            ini tanpa mengubah saldo kas operasional masjid.
-          </p>
+          <p className="field-hint"> {t("Konfirmasi ini hanya membolehkan pencatatan melebihi total penerimaan zakat periode ini tanpa mengubah saldo kas operasional masjid.", "This confirmation permits recording an excess distribution only. It does not transfer money.")} </p>
         </ConfirmDialog>
       ) : null}
     </div>

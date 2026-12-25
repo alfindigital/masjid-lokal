@@ -1,3 +1,7 @@
+import { english, locale } from './i18n';
+import { t } from './i18n';
+import { formatMoney } from '../../domain/money';
+import { bookCurrency, foreign } from './book-money';
 import type { LocalDate, TimeZone } from '../../domain/model';
 import type { Role } from '../../shared/rbac';
 
@@ -10,7 +14,7 @@ const GROUPED = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
   useGrouping: true,
 });
-const DATE = new Intl.DateTimeFormat('id-ID', {
+const DATE = new Intl.DateTimeFormat(locale, {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -18,6 +22,7 @@ const DATE = new Intl.DateTimeFormat('id-ID', {
 });
 
 export function formatRupiah(value: number): string {
+  if (foreign() || english) return formatMoney(value, bookCurrency(), locale);
   return RUPIAH.format(value).replace(/\s/g, '');
 }
 
@@ -69,10 +74,10 @@ export function todayIn(timeZone: TimeZone, now: Date = new Date()): LocalDate {
 }
 
 const ROLE_LABELS: Record<Role, string> = {
-  admin: 'Ketua / Admin',
-  treasurer: 'Bendahara',
-  secretary: 'Sekretaris',
-  auditor: 'Pengawas',
+  admin: t("Ketua / Admin", "Chair / Admin"),
+  treasurer: t("Bendahara", "Treasurer"),
+  secretary: t("Sekretaris", "Secretary"),
+  auditor: t("Pengawas", "Supervisor"),
 };
 
 export function formatRoleLabel(role: Role): string {

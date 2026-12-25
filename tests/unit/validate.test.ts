@@ -76,8 +76,8 @@ describe('book and masters (TECH_SPEC §2.2, §4)', () => {
     expectCode({ ...rawDataset(), book: { ...rawDataset().book, timeZone: 'Asia/Singapore' } }, 'VALIDATION_ERROR', 'book.timeZone');
   });
 
-  test('a currency other than IDR is rejected', () => {
-    expectCode({ ...rawDataset(), book: { ...rawDataset().book, currency: 'USD' } }, 'VALIDATION_ERROR', 'book.currency');
+  test('unsupported currencies are rejected', () => {
+    expectCode({ ...rawDataset(), book: { ...rawDataset().book, currency: 'EUR' } }, 'VALIDATION_ERROR', 'book.currency');
   });
 
   test('an impossible start date is rejected', () => {

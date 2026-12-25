@@ -13,8 +13,8 @@ Target utama: pengurus masjid sukarela (Ketua, Bendahara, Sekretaris, Pengawas) 
 
 ### 1.2 Aturan bisnis inti
 - **Model produk:** 100% gratis penuh untuk seluruh 5 modul tanpa paywall, tanpa billing, dan tanpa iklan; berjalan di Cloudflare Free Tier (biaya operasional Rp0 di tahap awal).
-- **Mata uang & integritas kas (dipertahankan dari v0.1.0):**
-  - IDR bilangan bulat (`integer` rupiah). Nominal transaksi >0; saldo awal boleh nol atau negatif dengan konfirmasi. Batas maksimum absolut tiap posting dan saldo agregat Rp1.000.000.000.000.
+- **Mata uang dan integritas kas:**
+  - Satu mata uang permanen per masjid. IDR memakai rupiah utuh. USD, MYR dan SAR memakai dua desimal. Tidak ada konversi. Nominal transaksi >0; saldo awal boleh nol atau negatif dengan konfirmasi. Batas maksimum absolut tiap posting dan saldo agregat 1.000.000.000.000 satuan terkecil.
   - Pisahkan dimensi dana (dengan penanda opsional *Dana Terikat* untuk peringatan saat pemindahan dana, tanpa mengklaim fatwa syariah) dan akun (Kas/Bank/QRIS).
   - Transfer bukan pemasukan/pengeluaran (2 posting berlawanan atomik, alasan internal wajib).
   - Transaksi kas tidak dihapus diam-diam; koreksi memakai `reversal` + `replacement` atomik dengan alasan wajib dan identitas pelaku (`actor_user_id`). Koreksi saldo awal memakai `adjustment` terpisah.

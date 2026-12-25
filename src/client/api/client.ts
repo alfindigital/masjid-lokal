@@ -1,3 +1,5 @@
+import { english } from '../ui/i18n';
+import { bookCurrency } from '../ui/book-money';
 import type { BankPresetId } from '../../domain/bank-presets';
 import type { EntryKind, Id, LocalDate, Posting, Summary, TimeZone } from '../../domain/model';
 import type { FridayWeekMode } from '../../domain/report-modes';
@@ -74,6 +76,7 @@ export interface LogoutResponseDto {
 }
 
 export interface CreateMasjidRequest {
+  currency?: import('../../domain/money').Currency;
   name: string;
   slug: string;
   city?: string;
@@ -661,11 +664,11 @@ const KNOWN_ERROR_CODES = new Set<string>([
   'INTERNAL_ERROR',
 ]);
 
-const MUTATION_NETWORK_MESSAGE =
+const MUTATION_NETWORK_MESSAGE = english ? "Not saved. Check your connection and retry using the form." :
   'Belum tersimpan ke server. Catatanmu masih di formulir - periksa sinyal lalu coba lagi.';
-const READ_NETWORK_MESSAGE =
+const READ_NETWORK_MESSAGE = english ? "Cannot reach the server. Check your connection and retry." :
   'Belum dapat terhubung ke server. Periksa sinyal lalu coba lagi.';
-const SERVER_ERROR_MESSAGE =
+const SERVER_ERROR_MESSAGE = english ? "Server error. Please try again." :
   'Terjadi kesalahan pada server. Silakan coba lagi.';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -711,9 +714,48 @@ function parseApiError(raw: unknown, status: number): ApiError {
       ? raw['currentRevision']
       : undefined;
 
-  const error: ApiError = { code, message };
+  const translated: Record<ErrorCode, string> = {
+    VALIDATION_ERROR: 'Check your entries and try again.',
+    DUPLICATE_COMMAND: 'This request was already processed. Reload before retrying.',
+    STORAGE_FAILED: 'Could not save your changes. Please retry.',
+    LIMIT_EXCEEDED: 'This operation exceeds the permitted limit.',
+    INVALID_BACKUP: 'Choose a valid backup for this ledger.',
+    UNSUPPORTED_VERSION: 'Unsupported data version. Update the app.',
+    INVALID_REFERENCE: 'A referenced record is missing. Reload your ledger.',
+    ALREADY_REVERSED: 'This transaction has already been reversed.',
+    CSV_INVALID: 'Check CSV columns, dates and amounts.',
+    RESTORE_CANCELLED: 'Restore cancelled.',
+    SNAPSHOT_NOT_FOUND: 'Snapshot not found.',
+    NOT_FOUND: 'This item could not be found.',
+    CONFLICT: 'This record has changed. Reload and try again.',
+    RATE_LIMITED: 'Too many attempts. Wait before retrying.',
+    INVITE_NOT_FOUND: 'Invitation not found.',
+    INVITE_USED: 'This invitation was already used.',
+    INVITE_EXPIRED: 'This invitation expired. Ask for a new link.',
+    INVITE_REVOKED: 'This invitation was revoked.',
+    LAST_ADMIN_REQUIRED: 'Keep at least one active administrator.',
+    RESTRICTED_FUND_CONFIRM_REQUIRED: 'Confirm this restricted fund transfer.',
+    DUPLICATE_IMPORT: 'This file was already imported.',
+    PAYLOAD_TOO_LARGE: 'Choose a smaller file.',
+    MASJID_NOT_EMPTY: 'This import requires an empty ledger.',
+    INVALID_IMAGE: 'Choose a supported image.',
+    ANIMAL_FULL: 'All shares for this animal are taken.',
+    OVER_DISTRIBUTION_CONFIRM_REQUIRED: 'Distribution exceeds available receipts. Check the totals before confirming.',
+    PERIOD_CLOSED: 'Reopen this period before editing.',
+    NETWORK_ERROR: READ_NETWORK_MESSAGE,
+    INTERNAL_ERROR: SERVER_ERROR_MESSAGE,
+    INVALID_CREDENTIALS: 'Check your email and password.',
+    EMAIL_EXISTS: 'This email is already registered.',
+    SLUG_TAKEN: 'This public link is already taken.',
+    UNAUTHORIZED: 'Sign in to continue.',
+    FORBIDDEN: 'You do not have permission for this action.',
+    STALE_REVISION: 'The ledger changed. Reload it before saving.',
+  };
+  const error: ApiError = { code, message: english ? translated[code] : message };
   if (fieldErrors !== undefined) {
-    error.fieldErrors = fieldErrors;
+    error.fieldErrors = english
+      ? Object.fromEntries(Object.keys(fieldErrors).map(key => [key, 'Check this field.']))
+      : fieldErrors;
   }
   if (currentRevision !== undefined) {
     error.currentRevision = currentRevision;
@@ -752,7 +794,12 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => globalThi
     const method = options?.method ?? 'GET';
     const headers: Record<string, string> = {
       Accept: 'application/json',
+      'X-Money-Version': '2',
     };
+    if (method !== 'GET' && path.startsWith('/api/masjids')) {
+      headers['X-Currency'] = path === '/api/masjids'
+        ? (options?.body as CreateMasjidRequest).currency ?? 'IDR' : bookCurrency();
+    }
     const init: RequestInit = {
       method,
       credentials: 'same-origin',
@@ -801,6 +848,13 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => globalThi
     }
 
     if (parsed['ok'] === true && Object.hasOwn(parsed, 'data')) {
+      if (path.startsWith('/api/public/')) {
+        const identity = response.headers.get('X-Snapshot-Id');
+        const data = parsed['data'];
+        if (identity && isRecord(data) && isRecord(data['masjid'])) {
+          data['masjid']['snapshotId'] = identity;
+        }
+      }
       return { ok: true, data: parsed['data'] as T };
     }
 

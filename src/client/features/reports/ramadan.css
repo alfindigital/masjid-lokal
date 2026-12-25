@@ -1,0 +1,28 @@
+﻿.demo-wrap {width:min(100%,960px);margin:auto;padding:clamp(16px,4vw,44px);display:grid;gap:32px;line-height:1.55}
+.demo-wrap nav,.ramadan-entry {display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.demo-wrap nav {grid-column:1/-1;border-bottom:1px solid var(--muted-text);padding-bottom:14px}
+.demo-wrap a {color:var(--primary);font-weight:700}
+.demo-wrap h1 {font-size:clamp(2rem,4vw,3.25rem);line-height:1.08;letter-spacing:-.035em}
+.demo-entry,.ramadan-card,.ramadan-panel[open] {display:grid;gap:14px}
+.demo-entry {margin-top:24px}
+.demo-entry label,.ramadan-panel label {display:grid;gap:6px;font-weight:600}
+.demo-entry button,.demo-entry input,.demo-entry select,.ramadan-panel button,.ramadan-panel input {min-height:44px;border-radius:10px;border:1px solid var(--muted-text);padding:9px;font:inherit}
+.demo-entry button:not(.button-primary),.ramadan-panel button:not(.button-primary) {background:var(--surface);color:var(--text)}
+.ramadan-panel summary {font-weight:700;cursor:pointer;color:var(--primary)}
+.ramadan-card {background:var(--surface);border-radius:18px;padding:18px;overflow-wrap:anywhere;margin-bottom:12px;min-width:0}
+.ramadan-card :is(h2,h3,p,dl,dd){margin:0}
+.ramadan-card header {background:#145a45;color:white;padding:20px;border-radius:12px}
+.ramadan-card header :is(p,h2,small){color:inherit}
+.ramadan-card header strong {font-size:1.75rem;font-variant-numeric:tabular-nums}
+.ramadan-card header p:last-of-type {margin-top:18px}
+.ramadan-card dl {display:grid;grid-template-columns:auto 1fr;gap:8px}
+.ramadan-card dd {text-align:right;font-weight:600}
+.ramadan-card h3 {font-size:1rem;border-top:1px solid var(--muted-text);padding-top:12px}
+@media(min-width:760px){.demo-wrap {grid-template-columns:1fr 1.15fr}.demo-wrap section{min-width:0}}
+@media print {
+ .ramadan-card.print-report {display:block;background:white;color:black;padding:0}
+ .ramadan-card.print-report header {color:black;background:white;padding:0}
+ .ramadan-card.print-report h3 {margin-top:12pt}
+ .ramadan-entry {break-inside:avoid;margin-top:5pt}
+}
+.ramadan-panel > summary { min-height: 44px; line-height: 44px; cursor: pointer; }

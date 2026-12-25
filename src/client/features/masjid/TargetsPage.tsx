@@ -1,7 +1,9 @@
+import { t } from '../../ui/i18n';
+import { unit, foreign } from '../../ui/book-money';
 import { useId, useMemo, useState, type SubmitEvent } from 'react';
-import { formatRupiahInput } from '../../../domain/calculator';
+import { formatRupiahInput } from '../../ui/book-money';
 import type { TimeZone } from '../../../domain/model';
-import { parseRupiah } from '../../../domain/money';
+import { parseRupiah } from '../../ui/book-money';
 import { isLocalDate, textLength } from '../../../domain/primitives';
 import type {
   CategoryDto,
@@ -28,9 +30,9 @@ interface TargetsPageProps {
 }
 
 const TARGET_STATUS_LABEL: Record<TargetStatus, string> = {
-  active: 'Aktif',
-  completed: 'Tercapai',
-  archived: 'Diarsipkan',
+  active: t("Aktif", "Active"),
+  completed: t("Tercapai", "Reached"),
+  archived: t("Diarsipkan", "Archived"),
 };
 
 const TARGET_STATUS_BADGE: Record<TargetStatus, string> = {
@@ -40,9 +42,9 @@ const TARGET_STATUS_BADGE: Record<TargetStatus, string> = {
 };
 
 const STATUS_OPTIONS: readonly SelectOption[] = [
-  { value: 'active', label: 'Aktif' },
-  { value: 'completed', label: 'Tercapai' },
-  { value: 'archived', label: 'Diarsipkan' },
+  { value: 'active', label: t("Aktif", "Active") },
+  { value: 'completed', label: t("Tercapai", "Reached") },
+  { value: 'archived', label: t("Diarsipkan", "Archived") },
 ];
 
 interface TargetFormState {
@@ -111,7 +113,7 @@ export function TargetsPage({
   const fundOptions = useMemo<SelectOption[]>(() => {
     const items = funds.filter((item) => !item.archived || item.id === form.fundId);
     return [
-      { value: '', label: 'Semua dana pemasukan' },
+      { value: '', label: t("Semua dana pemasukan", "All income funds") },
       ...items.map((item) => ({
         value: item.id,
         label: item.archived ? `${item.name} (diarsipkan)` : item.name,
@@ -124,7 +126,7 @@ export function TargetsPage({
       (item) => item.kind === 'income' && (!item.archived || item.id === form.categoryId),
     );
     return [
-      { value: '', label: 'Semua kategori pemasukan' },
+      { value: '', label: t("Semua kategori pemasukan", "All income categories") },
       ...items.map((item) => ({
         value: item.id,
         label: item.archived ? `${item.name} (diarsipkan)` : item.name,
@@ -166,33 +168,33 @@ export function TargetsPage({
     const localErrors: Record<string, string> = {};
 
     if (textLength(trimmedTitle) < 1 || textLength(trimmedTitle) > 120) {
-      localErrors['title'] = 'Judul target wajib diisi 1 hingga 120 karakter.';
+      localErrors['title'] = t("Judul target wajib diisi 1 hingga 120 karakter.", "Use 1 to 120 characters.");
     }
     if (textLength(trimmedDesc) > 500) {
-      localErrors['description'] = 'Deskripsi target maksimal 500 karakter.';
+      localErrors['description'] = t("Deskripsi target maksimal 500 karakter.", "Use up to 500 characters.");
     }
 
     const parsedAmount = parseRupiah(form.amountText.trim());
     if (!parsedAmount.ok) {
       localErrors['targetAmount'] = parsedAmount.error.message;
     } else if (parsedAmount.value < 1) {
-      localErrors['targetAmount'] = 'Nominal target harus lebih dari 0.';
+      localErrors['targetAmount'] = t("Nominal target harus lebih dari 0.", "Enter a positive goal.");
     }
 
     if (!isLocalDate(trimmedStart)) {
-      localErrors['startDate'] = 'Tanggal mulai harus berformat YYYY-MM-DD yang valid.';
+      localErrors['startDate'] = t("Tanggal mulai harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for the start date.");
     }
     if (trimmedEnd !== '') {
       if (!isLocalDate(trimmedEnd)) {
-        localErrors['endDate'] = 'Tanggal selesai harus berformat YYYY-MM-DD yang valid.';
+        localErrors['endDate'] = t("Tanggal selesai harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for the end date.");
       } else if (isLocalDate(trimmedStart) && trimmedEnd < trimmedStart) {
-        localErrors['endDate'] = 'Tanggal selesai harus sama atau setelah tanggal mulai.';
+        localErrors['endDate'] = t("Tanggal selesai harus sama atau setelah tanggal mulai.", "End date must be on or after the start date.");
       }
     }
 
     if (Object.keys(localErrors).length > 0 || !parsedAmount.ok) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali isian target dana di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian target dana di bawah ini.", "Check your goal details."));
       return;
     }
 
@@ -271,26 +273,20 @@ export function TargetsPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Target dana program masjid">
+      <section className="panel" aria-label={t("Target dana program masjid", "Mosque fundraising goals")}>
         <div className="hub-page-head">
           <div>
-            <h2>Target Dana Program</h2>
-            <p className="muted">
-              Progres dihitung otomatis dari pemasukan bersih yang sesuai dana dan kategori.
-            </p>
+            <h2>{t("Target Dana Program", "Fundraising goals")}</h2>
+            <p className="muted"> {t("Progres dihitung otomatis dari pemasukan bersih yang sesuai dana dan kategori.", "Progress uses net income matching the selected filters.")} </p>
           </div>
           <div className="actions">
-            <button type="button" className="button-secondary button-compact" onClick={onBack}>
-              Kembali
-            </button>
+            <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
             {canWrite && !formOpen ? (
               <button
                 type="button"
                 className="button-primary button-compact-primary"
                 onClick={openCreateForm}
-              >
-                + Tambah Target
-              </button>
+              > {t("+ Tambah Target", "+ Add goal")} </button>
             ) : null}
           </div>
         </div>
@@ -301,19 +297,19 @@ export function TargetsPage({
       {!formOpen ? <FormAlert message={alertMessage} items={alertItems} /> : null}
 
       {formOpen && canWrite ? (
-        <section className="panel" aria-label="Formulir target dana">
-          <h3>{form.editingId === null ? 'Buat Target Dana Baru' : 'Ubah Target Dana'}</h3>
+        <section className="panel" aria-label={t("Formulir target dana", "Goal form")}>
+          <h3>{form.editingId === null ? t("Buat Target Dana Baru", "New goal") : t("Ubah Target Dana", "Edit goal")}</h3>
           <FormAlert message={alertMessage} items={alertItems} />
 
           <form className="form" noValidate onSubmit={(e) => void handleSubmit(e)}>
             <TextField
               id={`${prefix}-title`}
-              label="Judul program target"
+              label={t("Judul program target", "Program title")}
               value={form.title}
               onChange={(val) => {
                 setForm((prev) => ({ ...prev, title: val }));
               }}
-              placeholder="Contoh: Renovasi Tempat Wudhu"
+              placeholder={t("Contoh: Renovasi Tempat Wudhu", "Example: Ablution facilities")}
               required
               disabled={busy}
               error={fieldErrors['title']}
@@ -321,7 +317,7 @@ export function TargetsPage({
 
             <TextField
               id={`${prefix}-description`}
-              label="Keterangan singkat (opsional)"
+              label={t("Keterangan singkat (opsional)", "Short description (optional)")}
               value={form.description}
               onChange={(val) => {
                 setForm((prev) => ({ ...prev, description: val }));
@@ -332,13 +328,13 @@ export function TargetsPage({
             />
 
             <div className="field field-amount">
-              <label htmlFor={`${prefix}-targetAmount`}>Target nominal (Rp)</label>
+              <label htmlFor={`${prefix}-targetAmount`}>{t("Target nominal (", "Goal amount (")}{unit()})</label>
               <input
                 id={`${prefix}-targetAmount`}
                 type="text"
-                inputMode="numeric"
+                inputMode={foreign() ? 'decimal' : 'numeric'}
                 value={form.amountText}
-                placeholder="10.000.000"
+                placeholder={foreign() ? "12.50" : "10.000.000"}
                 disabled={busy}
                 aria-invalid={fieldErrors['targetAmount'] === undefined ? undefined : true}
                 onChange={(event) => {
@@ -354,7 +350,7 @@ export function TargetsPage({
             <div className="field-row">
               <TextField
                 id={`${prefix}-startDate`}
-                label="Tanggal mulai"
+                label={t("Tanggal mulai", "Start date")}
                 type="date"
                 value={form.startDate}
                 onChange={(val) => {
@@ -366,7 +362,7 @@ export function TargetsPage({
               />
               <TextField
                 id={`${prefix}-endDate`}
-                label="Tanggal selesai (opsional)"
+                label={t("Tanggal selesai (opsional)", "End date (optional)")}
                 type="date"
                 value={form.endDate}
                 onChange={(val) => {
@@ -380,7 +376,7 @@ export function TargetsPage({
             <div className="field-row">
               <SelectField
                 id={`${prefix}-fundId`}
-                label="Hitung dari Dana"
+                label={t("Hitung dari Dana", "Fund")}
                 value={form.fundId}
                 options={fundOptions}
                 onChange={(val) => {
@@ -391,7 +387,7 @@ export function TargetsPage({
               />
               <SelectField
                 id={`${prefix}-categoryId`}
-                label="Hitung dari Kategori"
+                label={t("Hitung dari Kategori", "Category")}
                 value={form.categoryId}
                 options={categoryOptions}
                 onChange={(val) => {
@@ -405,7 +401,7 @@ export function TargetsPage({
             {form.editingId !== null ? (
               <SelectField
                 id={`${prefix}-status`}
-                label="Status target"
+                label={t("Status target", "Goal status")}
                 value={form.status}
                 options={STATUS_OPTIONS}
                 onChange={(val) => {
@@ -426,14 +422,12 @@ export function TargetsPage({
                   setForm((prev) => ({ ...prev, isPublic: checked }));
                 }}
               />
-              <label htmlFor={`${prefix}-isPublic`}>
-                Tampilkan progres di halaman publik masjid
-              </label>
+              <label htmlFor={`${prefix}-isPublic`}> {t("Tampilkan progres di halaman publik masjid", "Show progress publicly")} </label>
             </div>
 
             <div className="actions">
               <button type="submit" className="button-primary" disabled={busy}>
-                {busy ? 'Menyimpan...' : form.editingId === null ? 'Simpan Target' : 'Simpan Perubahan'}
+                {busy ? t("Menyimpan...", "Saving...") : form.editingId === null ? t("Simpan Target", "Save goal") : t("Simpan Perubahan", "Save changes")}
               </button>
               <button
                 type="button"
@@ -444,9 +438,7 @@ export function TargetsPage({
                   setFieldErrors({});
                   setAlertMessage(null);
                 }}
-              >
-                Batal
-              </button>
+              > {t("Batal", "Cancel")} </button>
             </div>
           </form>
         </section>
@@ -454,19 +446,19 @@ export function TargetsPage({
 
       {targets.length === 0 ? (
         <section className="panel">
-          <p className="muted">Belum ada target dana program yang dibuat untuk masjid ini.</p>
+          <p className="muted">{t("Belum ada target dana program yang dibuat untuk masjid ini.", "No goals created yet.")}</p>
         </section>
       ) : (
         <div className="data-stack">
           {targets.map((target) => {
             const linkedFund =
               target.fundId !== null
-                ? (fundNameById.get(target.fundId) ?? 'Dana')
-                : 'Semua dana';
+                ? (fundNameById.get(target.fundId) ?? t("Dana", "Fund"))
+                : t("Semua dana", "All funds");
             const linkedCat =
               target.categoryId !== null
-                ? (categoryNameById.get(target.categoryId) ?? 'Kategori')
-                : 'Semua kategori masuk';
+                ? (categoryNameById.get(target.categoryId) ?? t("Kategori", "Category"))
+                : t("Semua kategori masuk", "All income categories");
             return (
               <section key={target.id} className="panel" aria-label={target.title}>
                 <div className="target-mini-head">
@@ -475,7 +467,7 @@ export function TargetsPage({
                       {TARGET_STATUS_LABEL[target.status]}
                     </span>
                     <span className="entry-badge entry-badge-neutral">
-                      {target.isPublic ? 'Publik' : 'Internal'}
+                      {target.isPublic ? t("Publik", "Public") : 'Internal'}
                     </span>
                   </div>
                   <span className="target-mini-percent tabular-nums">
@@ -496,18 +488,15 @@ export function TargetsPage({
                 />
 
                 <div className="target-mini-meta">
-                  <span className="tabular-nums">
-                    Terkumpul {formatRupiah(target.progress.collectedAmount)} dari{' '}
+                  <span className="tabular-nums"> {t("Terkumpul", "Raised")} {formatRupiah(target.progress.collectedAmount)} {t("dari", "of")}{' '}
                     {formatRupiah(target.targetAmount)}
                   </span>
-                  <span className="tabular-nums">
-                    Sisa {formatRupiah(target.progress.remainingAmount)}
+                  <span className="tabular-nums"> {t("Sisa", "Remaining")} {formatRupiah(target.progress.remainingAmount)}
                   </span>
                 </div>
 
-                <p className="field-hint">
-                  Sumber: {linkedFund} · {linkedCat} · Periode {formatDate(target.startDate)}
-                  {target.endDate !== null ? ` s.d. ${formatDate(target.endDate)}` : ' - selesai'}
+                <p className="field-hint"> {t("Sumber:", "Source:")} {linkedFund} · {linkedCat} {t("· Periode", "· Period")} {formatDate(target.startDate)}
+                  {target.endDate !== null ? ` ${t("s.d.", "to")} ${formatDate(target.endDate)}` : ' - selesai'}
                 </p>
 
                 {canWrite ? (
@@ -519,9 +508,7 @@ export function TargetsPage({
                       onClick={() => {
                         openEditForm(target);
                       }}
-                    >
-                      Ubah
-                    </button>
+                    > {t("Ubah", "Edit")} </button>
                     {target.status !== 'archived' ? (
                       <button
                         type="button"
@@ -530,9 +517,7 @@ export function TargetsPage({
                         onClick={() => {
                           setArchiveCandidate(target);
                         }}
-                      >
-                        Arsipkan
-                      </button>
+                      > {t("Arsipkan", "Archive")} </button>
                     ) : null}
                   </div>
                 ) : null}
@@ -544,8 +529,8 @@ export function TargetsPage({
 
       {archiveCandidate !== null ? (
         <ConfirmDialog
-          title="Arsipkan Target Dana?"
-          confirmLabel="Arsipkan"
+          title={t("Arsipkan Target Dana?", "Archive this goal?")}
+          confirmLabel={t("Arsipkan", "Archive")}
           onConfirm={() => {
             void handleConfirmArchive();
           }}
@@ -553,10 +538,7 @@ export function TargetsPage({
             setArchiveCandidate(null);
           }}
         >
-          <p>
-            Target <strong>{archiveCandidate.title}</strong> akan diarsipkan dan disembunyikan
-            dari halaman publik. Riwayat transaksi kas tetap aman.
-          </p>
+          <p> {t("Target", "Goal")} <strong>{archiveCandidate.title}</strong> {t("akan diarsipkan dan disembunyikan dari halaman publik. Riwayat transaksi kas tetap aman.", "will be archived and hidden from the public page.")} </p>
         </ConfirmDialog>
       ) : null}
     </div>

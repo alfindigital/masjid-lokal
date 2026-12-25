@@ -40,3 +40,15 @@ Tanggal mulai `2026-10-01`; dana `Operasional` dan `Pembangunan` (`is_restricted
 
 ## 3. Gerbang Rilis Lapangan (Tetap Jujur)
 Tes otomatis di komputer pengembangan membuktikan logika, isolasi tenant, keamanan API, dan tata letak browser, tetapi **tidak menggantikan**: uji HP Android nyata, uji Smart TV/browser TV fisik, cek cetak printer A4 & buka CSV di Excel/LibreOffice, serta pilot pengurus masjid nyata (Gelombang 4).
+
+## Pemeriksaan Ramadan
+
+| Perilaku | Bukti yang harus diperiksa |
+|---|---|
+| Nominal lama tetap, kode terkunci | tests/integration/currency.test.ts |
+| Hak akses dan satuan buku | tests/integration/ledger-api.test.ts dan tests/e2e/currency.spec.ts |
+| Antarmuka Inggris dan laporan Jumat | tests/e2e/english.spec.ts dan tests/unit/english-wa.test.ts |
+| Koreksi, rentang, agenda dan zakat terpisah | tests/unit/ramadan.test.ts |
+| Demo tanpa API transaksi, PDF dan laporan pengurus | tests/e2e/ramadan.spec.ts |
+
+PDF otomatis belum membuktikan hasil printer fisik.

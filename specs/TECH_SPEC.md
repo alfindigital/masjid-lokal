@@ -35,7 +35,7 @@ tests/             # unit/, integration/ (Worker+D1 Miniflare), e2e/ (Playwright
 - Semua ID entitas memakai UUID v4 acak kriptografis.
 - Semua tanggal bisnis memakai string `YYYY-MM-DD` tervalidasi kalender; timestamp audit memakai ISO-8601 UTC.
 - Zona waktu masjid: `'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura'`.
-- Semua nominal IDR disimpan sebagai `INTEGER` rupiah; bobot beras Zakat disimpan sebagai `INTEGER` gram (`rice_grams`, mis. 2.5 kg = `2500`) agar bebas galat floating-point.
+- Semua nominal disimpan sebagai `INTEGER` dalam satuan terkecil mata uang buku; bobot beras Zakat disimpan sebagai `INTEGER` gram (`rice_grams`, mis. 2.5 kg = `2500`) agar bebas galat floating-point.
 - Setiap tabel data masjid wajib memiliki `masjid_id TEXT NOT NULL` dan seluruh kueri membaca/menulis wajib memfilter `masjid_id = ?`.
 
 ### 2.2 Skema Tabel D1 (Ringkasan — detail kolom di Design Spec §4)
@@ -54,7 +54,7 @@ tests/             # unit/, integration/ (Worker+D1 Miniflare), e2e/ (Playwright
 
 ### 2.4 Invariant Modul Non-Kas
 - **Target Dana:** progres dihitung deterministik dari posting pada `fund_id` dan/atau `category_id` terkait sejak `start_date` target (atau saldo dana terkait bila mode saldo) — tidak disimpan sebagai angka manual yang bisa meleset.
-- **Zakat:** memisahkan `money_amount` (IDR) dan `rice_grams` (gram); distribusi tidak boleh melebihi penerimaan yang tercatat kecuali dengan peringatan konfirmasi; identitas `muzaki_name` dan `zakat_mustahiks.name` tidak pernah diproyeksikan ke DTO publik.
+- **Zakat:** memisahkan `money_amount` (satuan terkecil) dan `rice_grams` (gram); distribusi tidak boleh melebihi penerimaan yang tercatat kecuali dengan peringatan konfirmasi; identitas `muzaki_name` dan `zakat_mustahiks.name` tidak pernah diproyeksikan ke DTO publik.
 - **Kurban:** `qurban_participants` per hewan tidak boleh melampaui `max_shares` (`7` untuk sapi, `1` untuk kambing/domba).
 - **Jadwal Sholat TV:** dihitung murni di `src/domain/prayer/` dari `(latitude, longitude, date, time_zone)` memakai parameter sudut Kemenag RI + offset menit per waktu sholat, tanpa memanggil API eksternal.
 
@@ -78,3 +78,7 @@ export type ApiResult<T> =
 ### 3.4 Ketahanan Sinyal Lemah & Layar TV
 - Service worker men-cache aset statis build dan menyimpan respons baca terakhir (stale-while-revalidate untuk tampilan baca saja); mutasi selalu jaringan-wajib dengan pesan error eksplisit bila offline.
 - Halaman `/tv/:slug` menyimpan snapshot payload terakhir di storage lokal browser TV, melakukan refresh berkala setiap 5 menit saat online, dan tetap menjalankan jam + jadwal sholat + slide terakhir secara lokal bila koneksi terputus sementara.
+
+## Protokol nominal versi 2
+
+Migrasi 0004 menambahkan masjids.currency dengan nilai awal IDR, pembatas empat kode dan trigger penolak perubahan. Angka 1250 berarti IDR 1250 atau USD 12.50 sesuai buku. Klien mengirim X-Money-Version bernilai 2 dan X-Currency saat menulis. Server memeriksa kode buku dan membatasi klien lama ke IDR. Impor CSV asing memakai satu kolom nominal desimal tanpa pemisah ribuan dan kolom currency yang cocok. Cadangan lama hanya untuk IDR.

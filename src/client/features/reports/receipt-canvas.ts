@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { foreign } from '../../ui/book-money';
 import type { Id, LocalDate, TimeZone } from '../../../domain/model';
 import { rupiahTerbilang } from '../../../domain/terbilang';
 import type { EntryDto } from '../../../shared/contracts';
@@ -66,22 +68,22 @@ function positiveIncomeAmount(entry: BuildReceiptInput['entry']): number {
  */
 export function buildDonationReceiptData(input: BuildReceiptInput): ReceiptData {
   if (input.entry.kind !== 'income') {
-    throw new Error('Kuitansi hanya dapat dibuat untuk transaksi uang masuk.');
+    throw new Error(t("Kuitansi hanya dapat dibuat untuk transaksi uang masuk.", "Receipts are only available for income."));
   }
   const amount = positiveIncomeAmount(input.entry);
   if (amount <= 0) {
-    throw new Error('Nominal transaksi uang masuk harus lebih dari nol.');
+    throw new Error(t("Nominal transaksi uang masuk harus lebih dari nol.", "Income must be positive."));
   }
 
   const timeZone: TimeZone = input.timeZone ?? 'Asia/Jakarta';
   const rawDonor = input.donorNameOverride ?? input.entry.donorName;
   const donorClean = oneLine(rawDonor.trim());
-  const donorName = donorClean === '' ? 'Hamba Allah' : donorClean;
-  const masjidName = oneLine(input.masjidName.trim() || 'Masjid');
+  const donorName = donorClean === '' ? t("Hamba Allah", "Anonymous") : donorClean;
+  const masjidName = oneLine(input.masjidName.trim() || t("Masjid", "Mosque"));
   const masjidCity = oneLine(input.masjidCity?.trim() ?? '');
-  const categoryName = oneLine((input.categoryName ?? '').trim() || 'Uang masuk');
-  const fundName = oneLine((input.fundName ?? '').trim() || 'Kas Masjid');
-  const accountName = oneLine((input.accountName ?? '').trim() || 'Kas');
+  const categoryName = oneLine((input.categoryName ?? '').trim() || t("Uang masuk", "Income"));
+  const fundName = oneLine((input.fundName ?? '').trim() || t("Kas Masjid", "Mosque funds"));
+  const accountName = oneLine((input.accountName ?? '').trim() || t("Kas", "Cash"));
   const publicNote = oneLine(input.entry.publicNote.trim());
   const dateCompact = input.entry.date.replaceAll('-', '');
   const idToken = input.entry.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toUpperCase();
@@ -103,7 +105,7 @@ export function buildDonationReceiptData(input: BuildReceiptInput): ReceiptData 
     donorName,
     amount,
     amountText: formatRupiah(amount),
-    terbilangText: rupiahTerbilang(amount),
+    terbilangText: foreign() ? formatRupiah(amount) : rupiahTerbilang(amount),
     categoryName,
     fundName,
     accountName,
@@ -126,7 +128,7 @@ export function renderDonationReceiptPng(model: ReceiptData): Promise<Blob> {
   canvas.height = model.height;
   const ctx = canvas.getContext('2d');
   if (ctx === null) {
-    return Promise.reject(new Error('Canvas 2D tidak tersedia pada browser ini.'));
+    return Promise.reject(new Error(t("Canvas 2D tidak tersedia pada browser ini.", "Canvas unavailable.")));
   }
 
   const outerPad = 36;
@@ -207,9 +209,9 @@ export function renderDonationReceiptPng(model: ReceiptData): Promise<Blob> {
     ctx.fillRect(bodyX, y - 10, bodyWidth, 1);
   };
 
-  drawRow('Telah diterima dari', model.donorName);
-  drawRow('Kategori / Dana', `${model.categoryName} | ${model.fundName} (${model.accountName})`);
-  drawRow('Keterangan', model.publicNote !== '' ? model.publicNote : '-');
+  drawRow(t("Telah diterima dari", "Received from"), model.donorName);
+  drawRow(t("Kategori / Dana", "Category / Fund"), `${model.categoryName} | ${model.fundName} (${model.accountName})`);
+  drawRow(t("Keterangan", "Description"), model.publicNote !== '' ? model.publicNote : '-');
 
   // Amount + Terbilang highlight box
   y += 14;
@@ -241,7 +243,7 @@ export function renderDonationReceiptPng(model: ReceiptData): Promise<Blob> {
   ctx.fillStyle = CANVAS_PALETTE.mutedText;
   ctx.font = `500 18px ${CANVAS_FONT_STACK}`;
   ctx.fillText(
-    'Jazakumullahu khairan katsiran. Semoga menjadi amal jariyah yang berkah.',
+    t("Jazakumullahu khairan katsiran. Semoga menjadi amal jariyah yang berkah.", "Thank you for your donation. May Allah reward you."),
     bodyX,
     footerY,
   );
@@ -250,5 +252,5 @@ export function renderDonationReceiptPng(model: ReceiptData): Promise<Blob> {
   ctx.fillText(truncateCanvasText(ctx, model.issuedLabel, 340), bodyX + bodyWidth, footerY);
   ctx.textAlign = 'left';
 
-  return canvasToPngBlob(canvas, 'Gagal membuat file gambar PNG kuitansi.');
+  return canvasToPngBlob(canvas, t("Gagal membuat file gambar PNG kuitansi.", "Could not generate receipt PNG."));
 }

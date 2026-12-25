@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import {
   INVENTORY_CONDITIONS,
   INVENTORY_SOURCES,
@@ -50,10 +51,10 @@ export const SOURCE_OPTIONS: readonly InventorySelectOption[] = INVENTORY_SOURCE
 );
 
 const LOG_ACTION_LABELS: Record<InventoryLogAction, string> = {
-  create: 'Buat Baru',
-  adjust_qty: 'Ubah Stok',
-  condition_change: 'Ubah Kondisi',
-  update: 'Pembaruan',
+  create: t("Buat Baru", "Create"),
+  adjust_qty: t("Ubah Stok", "Adjust stock"),
+  condition_change: t("Ubah Kondisi", "Change condition"),
+  update: t("Pembaruan", "Update"),
 };
 
 const CONDITION_BADGE_CLASS: Record<InventoryCondition, string> = {
@@ -290,7 +291,7 @@ export function validateInventoryForm(form: InventoryFormState): ValidateInvento
   if (Object.keys(fieldErrors).length > 0) {
     return {
       ok: false,
-      message: 'Periksa kembali isian aset inventaris di bawah ini.',
+      message: t("Periksa kembali isian aset inventaris di bawah ini.", "Check the asset details."),
       fieldErrors,
     };
   }

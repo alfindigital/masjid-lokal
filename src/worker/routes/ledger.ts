@@ -899,7 +899,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
         fieldErrors['accountId'] = 'Akun wajib diisi dengan ID yang valid.';
       }
       if (typeof amount !== 'number' || !Number.isSafeInteger(amount)) {
-        fieldErrors['amount'] = 'Nominal saldo awal harus bilangan bulat rupiah.';
+        fieldErrors['amount'] = 'Nominal saldo awal harus bilangan bulat dalam satuan terkecil.';
       }
       if (Object.keys(fieldErrors).length > 0) {
         return errorJson(c, 400, 'VALIDATION_ERROR', 'Data saldo awal tidak valid.', {
@@ -1252,7 +1252,7 @@ export function createLedgerRoutes(): Hono<WorkerAppEnv> {
       const correctOpeningAmount = body['correctOpeningAmount'];
       if (typeof correctOpeningAmount !== 'number' || !Number.isSafeInteger(correctOpeningAmount)) {
         fieldErrors['correctOpeningAmount'] =
-          'Nilai saldo awal yang benar harus bilangan bulat rupiah.';
+          'Nilai saldo awal yang benar harus bilangan bulat dalam satuan terkecil.';
       }
 
       const reason = body['reason'];

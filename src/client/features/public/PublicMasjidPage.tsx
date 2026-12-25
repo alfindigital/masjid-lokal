@@ -1,9 +1,11 @@
+import { t, english, languageLink } from '../../ui/i18n';
+import { selectCurrency } from '../../ui/book-money';
 import { useEffect, useState } from 'react';
 import { dayOfWeekLabel } from '../../../domain/schedule';
 import { formatRiceGrams } from '../../../domain/seasonal';
 import type { PublicSummaryDto } from '../../../shared/contracts';
 import { apiClient } from '../../api/client';
-import { readReadCache, writeReadCache } from '../../api/read-cache';
+import { loadSnapshot, saveSnapshot, forgetSnapshot } from '../../api/read-cache';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { formatDate, formatDateTime, formatRupiah } from '../../ui/format';
 import { BrandMark } from '../../ui/icons';
@@ -16,7 +18,7 @@ interface PublicMasjidPageProps {
 }
 
 type PublicLoadState =
-  | { slug: string; status: 'ready'; summary: PublicSummaryDto; fromCache: boolean }
+  | { slug: string; status: 'ready'; summary: PublicSummaryDto; fromCache: boolean; cachedAt?: string }
   | { slug: string; status: 'not-found' }
   | { slug: string; status: 'error'; message: string };
 
@@ -30,20 +32,21 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
       if (!active) return;
 
       if (res.ok) {
-        writeReadCache(`public:${slug}`, res.data);
+        saveSnapshot('public', slug, res.data);
         setLoadState({ slug, status: 'ready', summary: res.data, fromCache: false });
         return;
       }
 
       if (res.error.code === 'NOT_FOUND') {
+        forgetSnapshot('public',slug);
         setLoadState({ slug, status: 'not-found' });
         return;
       }
 
       if (res.error.code === 'NETWORK_ERROR') {
-        const cached = readReadCache<PublicSummaryDto>(`public:${slug}`);
+        const cached = loadSnapshot<PublicSummaryDto>('public', slug);
         if (cached !== null) {
-          setLoadState({ slug, status: 'ready', summary: cached.data, fromCache: true });
+          setLoadState({ slug, status: 'ready', summary: cached.data, fromCache: true, cachedAt: cached.cachedAt });
           return;
         }
       }
@@ -69,13 +72,13 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
           <div className="public-head-brand">
             <BrandMark />
             <div>
-              <h1>Transparansi Masjid</h1>
-              <p className="muted">Halaman publik jamaah</p>
+              <h1>{t("Transparansi Masjid", "Mosque transparency")}</h1>
+              <p className="muted">{t("Halaman publik jamaah", "Community page")}</p>
             </div>
           </div>
         </header>
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat informasi publik masjid...</p>
+          <p className="muted">{t("Memuat informasi publik masjid...", "Loading mosque information...")}</p>
         </section>
       </main>
     );
@@ -89,13 +92,13 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
             <BrandMark />
             <div>
               <h1>Masjid Lokal</h1>
-              <p className="muted">Halaman Publik Masjid</p>
+              <p className="muted">{t("Halaman Publik Masjid", "Public mosque page")}</p>
             </div>
           </div>
         </header>
-        <section className="panel" aria-label="Halaman publik tidak tersedia">
-          <h2>Halaman Belum Tersedia</h2>
-          <p className="muted">Halaman publik masjid tidak tersedia atau belum diaktifkan.</p>
+        <section className="panel" aria-label={t("Halaman publik tidak tersedia", "Public page unavailable")}>
+          <h2>{t("Halaman Belum Tersedia", "Page unavailable")}</h2>
+          <p className="muted">{t("Halaman publik masjid tidak tersedia atau belum diaktifkan.", "The public mosque page is unavailable or has not been enabled.")}</p>
         </section>
       </main>
     );
@@ -108,12 +111,12 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
           <div className="public-head-brand">
             <BrandMark />
             <div>
-              <h1>Transparansi Masjid</h1>
-              <p className="muted">Halaman publik jamaah</p>
+              <h1>{t("Transparansi Masjid", "Mosque transparency")}</h1>
+              <p className="muted">{t("Halaman publik jamaah", "Community page")}</p>
             </div>
           </div>
         </header>
-        <section className="panel" aria-label="Gagal memuat halaman publik">
+        <section className="panel" aria-label={t("Gagal memuat halaman publik", "Could not load public page")}>
           <StatusBanner tone="danger" message={activeState.message} />
           <div className="actions">
             <button
@@ -123,9 +126,7 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                 setLoadState(null);
                 setReloadTick((c) => c + 1);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         </section>
       </main>
@@ -134,6 +135,7 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
 
   const { summary, fromCache } = activeState;
   const { masjid, cash, targets } = summary;
+  selectCurrency(masjid.currency);
   const schedules = summary.schedules ?? null;
   const seasonal = summary.seasonal ?? null;
   const fridaySchedules = schedules?.fridaySchedules ?? [];
@@ -146,7 +148,7 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
     cash === null &&
     !(targets.length === 0 && ((schedules !== null && hasScheduleItems) || hasSeasonalItems));
   const weekConventionLabel =
-    masjid.fridayWeekMode === 'fri_thu' ? 'Jumat - Kamis' : 'Sabtu - Jumat';
+    masjid.fridayWeekMode === 'fri_thu' ? t("Jumat - Kamis", "Friday to Thursday") : t("Sabtu - Jumat", "Saturday to Friday");
 
   return (
     <main className="public-shell">
@@ -159,6 +161,7 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
           )}
           <div className="public-identity">
             <h1>{masjid.name}</h1>
+            <a href={languageLink()} hrefLang={english ? "id" : "en"}>{english ? "Indonesia" : "English"}</a>
             {masjid.city !== '' ? <p className="muted">{masjid.city}</p> : null}
             {masjid.address !== '' ? <p className="public-address">{masjid.address}</p> : null}
           </div>
@@ -168,33 +171,30 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
       {fromCache ? (
         <StatusBanner
           tone="warning"
-          message="Menampilkan ringkasan publik tersimpan terakhir karena sinyal sedang terputus."
+          message={t("Data lama, belum terverifikasi", "Unverified offline snapshot")+" | "+masjid.name+" | "+(masjid.currency ?? "IDR")+" | "+(activeState.cachedAt ?? "")}
         />
       ) : null}
 
       <div className="data-stack">
         {cash === null ? (
           showCashHiddenNotice ? (
-            <section className="panel" aria-label="Informasi kas publik">
-              <h2>Transparansi Kas</h2>
-              <p className="muted">
-                Masjid tidak menampilkan ringkasan kas pada halaman publik ini.
-              </p>
+            <section className="panel" aria-label={t("Informasi kas publik", "Public finances")}>
+              <h2>{t("Transparansi Kas", "Cash transparency")}</h2>
+              <p className="muted"> {t("Masjid tidak menampilkan ringkasan kas pada halaman publik ini.", "This mosque does not publish a cash summary.")} </p>
             </section>
           ) : null
         ) : (
           <>
-            <section className="panel" aria-label="Ringkasan kas Jumat">
+            <section className="panel" aria-label={t("Ringkasan kas Jumat", "Friday cash summary")}>
               <div className="report-period-head">
-                <h2>Ringkasan Kas Jumat</h2>
-                <p className="muted">
-                  Periode {formatDate(cash.period.from)} s.d. {formatDate(cash.period.to)} (
+                <h2>{t("Ringkasan Kas Jumat", "Friday cash summary")}</h2>
+                <p className="muted"> {t("Periode", "Period")} {formatDate(cash.period.from)} {t("s.d.", "to")} {formatDate(cash.period.to)} (
                   {weekConventionLabel})
                 </p>
               </div>
 
               <div className="balance">
-                <span className="balance-label">Saldo kas masjid</span>
+                <span className="balance-label">{t("Saldo kas masjid", "Mosque balance")}</span>
                 <span className="balance-value tabular-nums" data-testid="public-closing-balance">
                   {formatRupiah(cash.summary.closingBalance)}
                 </span>
@@ -202,13 +202,13 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
 
               <div className="summary-stats">
                 <div className="stat-card">
-                  <span className="stat-label">Uang masuk</span>
+                  <span className="stat-label">{t("Uang masuk", "Income")}</span>
                   <span className="stat-value stat-income tabular-nums">
                     {formatRupiah(cash.summary.income)}
                   </span>
                 </div>
                 <div className="stat-card">
-                  <span className="stat-label">Uang keluar</span>
+                  <span className="stat-label">{t("Uang keluar", "Expenses")}</span>
                   <span className="stat-value stat-expense tabular-nums">
                     {formatRupiah(cash.summary.expense)}
                   </span>
@@ -217,26 +217,25 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
 
               <dl className="report-summary-list">
                 <div className="report-summary-row">
-                  <dt>Saldo sebelum periode</dt>
+                  <dt>{t("Saldo sebelum periode", "Previous balance")}</dt>
                   <dd className="tabular-nums">{formatRupiah(cash.summary.openingBalance)}</dd>
                 </div>
                 {cash.summary.openingMovements !== 0 ? (
                   <div className="report-summary-row">
-                    <dt>Saldo awal dicatat</dt>
+                    <dt>{t("Saldo awal dicatat", "Opening balance recorded")}</dt>
                     <dd className="tabular-nums">{formatRupiah(cash.summary.openingMovements)}</dd>
                   </div>
                 ) : null}
                 {cash.summary.adjustments !== 0 ? (
                   <div className="report-summary-row">
-                    <dt>Koreksi saldo awal</dt>
+                    <dt>{t("Koreksi saldo awal", "Opening balance adjustment")}</dt>
                     <dd className="tabular-nums">{formatRupiah(cash.summary.adjustments)}</dd>
                   </div>
                 ) : null}
                 {cash.summary.transferIn !== 0 || cash.summary.transferOut !== 0 ? (
                   <div className="report-summary-row">
                     <dt>Transfer</dt>
-                    <dd className="tabular-nums">
-                      Masuk {formatRupiah(cash.summary.transferIn)} / Keluar{' '}
+                    <dd className="tabular-nums"> {t("Masuk", "Income")} {formatRupiah(cash.summary.transferIn)} {t("/ Keluar", "/ Out")}{' '}
                       {formatRupiah(cash.summary.transferOut)}
                     </dd>
                   </div>
@@ -247,14 +246,13 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                 <p className="field-hint">{PUBLIC_TRANSFER_NOTE}</p>
               ) : null}
 
-              <p className="field-hint">
-                Diperbarui {formatDateTime(cash.issuedAt, masjid.timeZone)}
+              <p className="field-hint"> {t("Diperbarui", "Updated")} {formatDateTime(cash.issuedAt, masjid.timeZone)}
               </p>
             </section>
 
             {cash.fundBalances.length > 0 ? (
-              <section className="panel" aria-label="Saldo per dana">
-                <h2>Saldo per Dana</h2>
+              <section className="panel" aria-label={t("Saldo per dana", "Balances by fund")}>
+                <h2>{t("Saldo per Dana", "Balances by fund")}</h2>
                 <ul className="hub-list">
                   {cash.fundBalances.map((fund) => (
                     <li key={fund.fundId} className="hub-row">
@@ -266,20 +264,20 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
               </section>
             ) : null}
 
-            <section className="panel" aria-label="Grafik kas per kategori">
-              <h2>Grafik Kas Per Kategori</h2>
+            <section className="panel" aria-label={t("Grafik kas per kategori", "Cash chart by category")}>
+              <h2>{t("Grafik Kas Per Kategori", "Cash by category")}</h2>
               <CategoryChartSvg breakdown={cash.categoryBreakdown} />
             </section>
 
-            <section className="panel" aria-label="Catatan transaksi publik terbaru">
+            <section className="panel" aria-label={t("Catatan transaksi publik terbaru", "Latest public transactions")}>
               <div className="entries-header-row">
-                <h2>Catatan Transaksi Terbaru</h2>
+                <h2>{t("Catatan Transaksi Terbaru", "Recent transactions")}</h2>
                 <span className="muted tabular-nums">
-                  {String(cash.recentLines.length)} catatan
+                  {String(cash.recentLines.length)} {t("catatan", "entries")}
                 </span>
               </div>
               {cash.recentLines.length === 0 ? (
-                <p className="muted">Belum ada catatan transaksi pada periode ini.</p>
+                <p className="muted">{t("Belum ada catatan transaksi pada periode ini.", "No transactions during this period.")}</p>
               ) : (
                 <ol className="hub-list">
                   {cash.recentLines.map((line, index) => {
@@ -328,8 +326,8 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
         )}
 
         {targets.length > 0 ? (
-          <section className="panel" aria-label="Target dana program masjid">
-            <h2>Target Dana Program</h2>
+          <section className="panel" aria-label={t("Target dana program masjid", "Mosque fundraising goals")}>
+            <h2>{t("Target Dana Program", "Fundraising goals")}</h2>
             <div className="public-targets-list">
               {targets.map((target) => {
                 const clampedPercent = Math.max(0, Math.min(100, target.percent));
@@ -343,7 +341,7 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                             : 'entry-badge entry-badge-primary'
                         }
                       >
-                        {target.status === 'completed' ? 'Tercapai' : 'Aktif'}
+                        {target.status === 'completed' ? t("Tercapai", "Reached") : t("Aktif", "Active")}
                       </span>
                       <span className="target-mini-percent tabular-nums">
                         {String(target.percent)}%
@@ -360,17 +358,14 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                       aria-label={`Progres ${target.title}`}
                     />
                     <div className="target-mini-meta">
-                      <span className="tabular-nums">
-                        Terkumpul {formatRupiah(target.collectedAmount)} dari{' '}
+                      <span className="tabular-nums"> {t("Terkumpul", "Raised")} {formatRupiah(target.collectedAmount)} {t("dari", "of")}{' '}
                         {formatRupiah(target.targetAmount)}
                       </span>
-                      <span className="tabular-nums">
-                        Sisa {formatRupiah(target.remainingAmount)}
+                      <span className="tabular-nums"> {t("Sisa", "Remaining")} {formatRupiah(target.remainingAmount)}
                       </span>
                     </div>
-                    <p className="field-hint">
-                      Periode {formatDate(target.startDate)}
-                      {target.endDate !== null ? ` s.d. ${formatDate(target.endDate)}` : ''}
+                    <p className="field-hint"> {t("Periode", "Period")} {formatDate(target.startDate)}
+                      {target.endDate !== null ? ` ${t("s.d.", "to")} ${formatDate(target.endDate)}` : ''}
                     </p>
                   </article>
                 );
@@ -382,8 +377,8 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
         {schedules !== null ? (
           <>
             {fridaySchedules.length > 0 ? (
-              <section className="panel" aria-label="Jadwal khutbah Jumat">
-                <h2>Jadwal Khutbah Jumat</h2>
+              <section className="panel" aria-label={t("Jadwal khutbah Jumat", "Friday sermon schedule")}>
+                <h2>{t("Jadwal Khutbah Jumat", "Friday sermons")}</h2>
                 <div className="public-targets-list">
                   {fridaySchedules.map((item, index) => {
                     const officers = [
@@ -396,15 +391,15 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                         <div className="target-mini-head">
                           <h3>{formatDate(item.fridayDate)}</h3>
                           {index === 0 ? (
-                            <span className="entry-badge entry-badge-primary">Terdekat</span>
+                            <span className="entry-badge entry-badge-primary">{t("Terdekat", "Upcoming")}</span>
                           ) : null}
                         </div>
-                        <p className="hub-row-title">Khatib: {item.khatib}</p>
+                        <p className="hub-row-title">{t("Khatib:", "Speaker:")} {item.khatib}</p>
                         {officers.length > 0 ? (
                           <p className="hub-row-sub">{officers.join(' · ')}</p>
                         ) : null}
                         {item.topic.trim() !== '' ? (
-                          <p className="hub-row-sub">Topik: {item.topic}</p>
+                          <p className="hub-row-sub">{t("Topik:", "Topic:")} {item.topic}</p>
                         ) : null}
                       </article>
                     );
@@ -414,22 +409,22 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
             ) : null}
 
             {regularStudies.length > 0 ? (
-              <section className="panel" aria-label="Jadwal kajian rutin">
-                <h2>Kajian Rutin</h2>
+              <section className="panel" aria-label={t("Jadwal kajian rutin", "Study schedule")}>
+                <h2>{t("Kajian Rutin", "Study groups")}</h2>
                 <div className="public-targets-list">
                   {regularStudies.map((study) => {
                     const dayLabel =
                       Number.isInteger(study.dayOfWeek) &&
                       study.dayOfWeek >= 0 &&
                       study.dayOfWeek <= 6
-                        ? dayOfWeekLabel(study.dayOfWeek)
+                        ? dayOfWeekLabel(study.dayOfWeek, english)
                         : '';
                     const scheduleTime = [dayLabel, study.startTime]
                       .filter((part) => part !== '')
                       .join(' ');
                     const metaParts = [
-                      `Pemateri: ${study.speaker}`,
-                      study.location.trim() !== '' ? `Lokasi: ${study.location}` : '',
+                      `${t('Pemateri', 'Teacher')}: ${study.speaker}`,
+                      study.location.trim() !== '' ? `${t('Lokasi', 'Location')}: ${study.location}` : '',
                     ].filter((part) => part !== '');
                     return (
                       <article key={study.id} className="public-target-card">
@@ -450,18 +445,17 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
             ) : null}
 
             {announcements.length > 0 ? (
-              <section className="panel" aria-label="Pengumuman masjid">
-                <h2>Pengumuman Masjid</h2>
+              <section className="panel" aria-label={t("Pengumuman masjid", "Mosque announcements")}>
+                <h2>{t("Pengumuman Masjid", "Mosque announcements")}</h2>
                 <div className="public-targets-list">
                   {announcements.map((ann) => (
                     <article key={ann.id} className="public-target-card">
                       <h3>{ann.title}</h3>
                       <p className="schedule-ann-body">{ann.body}</p>
-                      <p className="field-hint">
-                        Berlaku {formatDate(ann.startsAt)}
+                      <p className="field-hint"> {t("Berlaku", "Valid")} {formatDate(ann.startsAt)}
                         {ann.endsAt !== null
-                          ? ` s.d. ${formatDate(ann.endsAt)}`
-                          : ' hingga selesai'}
+                          ? ` ${t("s.d.", "to")} ${formatDate(ann.endsAt)}`
+                          : t(" hingga selesai", " until further notice")}
                       </p>
                     </article>
                   ))}
@@ -472,8 +466,8 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
         ) : null}
 
         {masjid.qrisDataUrl !== null ? (
-          <section className="panel public-qris-card" aria-label="QRIS donasi masjid">
-            <h2>Infak & Donasi via QRIS</h2>
+          <section className="panel public-qris-card" aria-label={t("QRIS donasi masjid", "Mosque donation QRIS")}>
+            <h2>{t("Infak & Donasi via QRIS", "Donate via QRIS")}</h2>
             {masjid.qrisLabel.trim() !== '' ? (
               <p className="muted">{masjid.qrisLabel}</p>
             ) : null}
@@ -485,21 +479,18 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
               />
             </div>
             <p className="field-hint">
-              Pindai kode QRIS di atas menggunakan aplikasi pembayaran atau mobile banking Anda.
+              {t("Pindai kode QRIS di atas menggunakan aplikasi pembayaran atau mobile banking Anda.", "Scan the QRIS code with your payment or banking app.")}
             </p>
           </section>
         ) : null}
 
         {seasonal !== null && hasSeasonalItems ? (
-          <section className="panel" aria-label="Rekap agregat Zakat dan Kurban">
-            <h2>Rekap Zakat & Kurban</h2>
-            <p className="field-hint">
-              Hanya menampilkan angka total agregat. Identitas muzaki, mustahik, dan peserta kurban
-              dijaga privat dan terpisah dari kas operasional.
-            </p>
+          <section className="panel" aria-label={t("Rekap agregat Zakat dan Kurban", "Zakat and Qurban totals")}>
+            <h2>{t("Rekap Zakat & Kurban", "Zakat and Qurban summary")}</h2>
+            <p className="field-hint"> {t("Hanya menampilkan angka total agregat. Identitas muzaki, mustahik, dan peserta kurban dijaga privat dan terpisah dari kas operasional.", "Only aggregate totals are shown. Donor, recipient and participant identities remain private.")} </p>
             <div className="public-targets-list">
               {seasonal.zakat !== null ? (
-                <article className="public-target-card" aria-label="Rekap agregat Zakat">
+                <article className="public-target-card" aria-label={t("Rekap agregat Zakat", "Zakat totals")}>
                   <div className="target-mini-head">
                     <h3>Zakat: {seasonal.zakat.periodTitle}</h3>
                     <span
@@ -509,19 +500,19 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                           : 'entry-badge entry-badge-neutral'
                       }
                     >
-                      {seasonal.zakat.status === 'open' ? 'Aktif' : 'Ditutup'} ·{' '}
+                      {seasonal.zakat.status === 'open' ? t("Aktif", "Active") : t("Ditutup", "Closed")} ·{' '}
                       {String(seasonal.zakat.year)}
                     </span>
                   </div>
                   <div className="summary-stats">
                     <div className="stat-card">
-                      <span className="stat-label">Uang terkumpul</span>
+                      <span className="stat-label">{t("Uang terkumpul", "Funds received")}</span>
                       <span className="stat-value stat-income tabular-nums">
                         {formatRupiah(seasonal.zakat.summary.collectedMoneyAmount)}
                       </span>
                     </div>
                     <div className="stat-card">
-                      <span className="stat-label">Uang tersalurkan</span>
+                      <span className="stat-label">{t("Uang tersalurkan", "Funds distributed")}</span>
                       <span className="stat-value tabular-nums">
                         {formatRupiah(seasonal.zakat.summary.distributedMoneyAmount)}
                       </span>
@@ -529,30 +520,28 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                   </div>
                   <dl className="report-summary-list">
                     <div className="report-summary-row">
-                      <dt>Beras terkumpul</dt>
+                      <dt>{t("Beras terkumpul", "Rice received")}</dt>
                       <dd className="tabular-nums">
                         {formatRiceGrams(seasonal.zakat.summary.collectedRiceGrams)}
                       </dd>
                     </div>
                     <div className="report-summary-row">
-                      <dt>Beras tersalurkan</dt>
+                      <dt>{t("Beras tersalurkan", "Rice distributed")}</dt>
                       <dd className="tabular-nums">
                         {formatRiceGrams(seasonal.zakat.summary.distributedRiceGrams)}
                       </dd>
                     </div>
                     <div className="report-summary-row">
-                      <dt>Penerimaan</dt>
+                      <dt>{t("Penerimaan", "Receipts")}</dt>
                       <dd className="tabular-nums">
-                        {String(seasonal.zakat.summary.receiptCount)} transaksi ·{' '}
-                        {String(seasonal.zakat.summary.totalSouls)} jiwa
-                      </dd>
+                        {String(seasonal.zakat.summary.receiptCount)} {t("transaksi ·", "transactions ·")}{' '}
+                        {String(seasonal.zakat.summary.totalSouls)} {t("jiwa", "people")} </dd>
                     </div>
                     <div className="report-summary-row">
-                      <dt>Mustahik & penyaluran</dt>
+                      <dt>{t("Mustahik & penyaluran", "Recipients and distributions")}</dt>
                       <dd className="tabular-nums">
-                        {String(seasonal.zakat.summary.mustahikCount)} mustahik ·{' '}
-                        {String(seasonal.zakat.summary.distributedCount)} tersalurkan
-                        {seasonal.zakat.summary.plannedCount > 0
+                        {String(seasonal.zakat.summary.mustahikCount)} {t("mustahik ·", "recipients ·")}{' '}
+                        {String(seasonal.zakat.summary.distributedCount)} {t("tersalurkan", "distributed")} {seasonal.zakat.summary.plannedCount > 0
                           ? ` · ${String(seasonal.zakat.summary.plannedCount)} direncanakan`
                           : ''}
                       </dd>
@@ -562,9 +551,9 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
               ) : null}
 
               {seasonal.qurban !== null ? (
-                <article className="public-target-card" aria-label="Rekap agregat Kurban">
+                <article className="public-target-card" aria-label={t("Rekap agregat Kurban", "Qurban totals")}>
                   <div className="target-mini-head">
-                    <h3>Kurban: {seasonal.qurban.periodTitle}</h3>
+                    <h3>{t("Kurban:", "Qurban:")} {seasonal.qurban.periodTitle}</h3>
                     <span
                       className={
                         seasonal.qurban.status === 'open'
@@ -572,37 +561,33 @@ export function PublicMasjidPage({ slug }: PublicMasjidPageProps) {
                           : 'entry-badge entry-badge-neutral'
                       }
                     >
-                      {seasonal.qurban.status === 'open' ? 'Aktif' : 'Ditutup'} ·{' '}
+                      {seasonal.qurban.status === 'open' ? t("Aktif", "Active") : t("Ditutup", "Closed")} ·{' '}
                       {String(seasonal.qurban.year)}
                     </span>
                   </div>
                   <div className="summary-stats">
                     <div className="stat-card">
-                      <span className="stat-label">Total hewan</span>
+                      <span className="stat-label">{t("Total hewan", "Total animals")}</span>
                       <span className="stat-value stat-income tabular-nums">
-                        {String(seasonal.qurban.summary.animalCount)} ekor
-                      </span>
+                        {String(seasonal.qurban.summary.animalCount)} {t("ekor", "animals")} </span>
                     </div>
                     <div className="stat-card">
-                      <span className="stat-label">Kantong daging disalurkan</span>
+                      <span className="stat-label">{t("Kantong daging disalurkan", "Meat bags distributed")}</span>
                       <span className="stat-value tabular-nums">
-                        {String(seasonal.qurban.summary.totalPackets)} kantong
-                      </span>
+                        {String(seasonal.qurban.summary.totalPackets)} {t("kantong", "bags")} </span>
                     </div>
                   </div>
                   <dl className="report-summary-list">
                     <div className="report-summary-row">
-                      <dt>Rincian hewan</dt>
+                      <dt>{t("Rincian hewan", "Animal details")}</dt>
                       <dd className="tabular-nums">
-                        {String(seasonal.qurban.summary.cowCount)} sapi ·{' '}
-                        {String(seasonal.qurban.summary.goatSheepCount)} kambing/domba
-                      </dd>
+                        {String(seasonal.qurban.summary.cowCount)} {t("sapi ·", "cattle ·")}{' '}
+                        {String(seasonal.qurban.summary.goatSheepCount)} {t("kambing/domba", "goats/sheep")} </dd>
                     </div>
                     <div className="report-summary-row">
-                      <dt>Jumlah peserta</dt>
+                      <dt>{t("Jumlah peserta", "Participants")}</dt>
                       <dd className="tabular-nums">
-                        {String(seasonal.qurban.summary.participantCount)} peserta
-                        {seasonal.qurban.summary.totalSharesMax > 0
+                        {String(seasonal.qurban.summary.participantCount)} {t("peserta", "participants")} {seasonal.qurban.summary.totalSharesMax > 0
                           ? ` dari ${String(seasonal.qurban.summary.totalSharesMax)} slot`
                           : ''}
                       </dd>

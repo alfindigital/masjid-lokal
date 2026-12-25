@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { foreign, bookCurrency } from '../../ui/book-money';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { BankPresetId } from '../../../domain/bank-presets';
 import { utf8ByteLength } from '../../../domain/capacity';
@@ -29,15 +31,15 @@ interface ImportExportPageProps {
 }
 
 const PRESET_LABEL: Record<BankPresetId, string> = {
-  bca: 'Preset Bank BCA',
-  bsi: 'Preset Bank BSI',
-  mandiri: 'Preset Bank Mandiri',
+  bca: t("Preset Bank BCA", "BCA preset"),
+  bsi: t("Preset Bank BSI", "BSI preset"),
+  mandiri: t("Preset Bank Mandiri", "Mandiri preset"),
 };
 
 const DELIMITER_OPTIONS: readonly SelectOption[] = [
-  { value: 'auto', label: 'Deteksi otomatis' },
-  { value: ';', label: 'Titik koma (;)' },
-  { value: ',', label: 'Koma (,)' },
+  { value: 'auto', label: t("Deteksi otomatis", "Auto-detect") },
+  { value: ';', label: t("Titik koma (;)", "Semicolon (;)") },
+  { value: ',', label: t("Koma (,)", "Comma (,)") },
 ];
 
 function exportJsonFileName(slug: string, revision: number): string {
@@ -97,26 +99,26 @@ export function ImportExportPage({
   const [alertItems, setAlertItems] = useState<SummaryItem[]>([]);
 
   const fundOptions = useMemo<SelectOption[]>(
-    () => [{ value: '', label: 'Tidak dipilih (pakai kolom CSV)' }, ...activeFundOptions(ledger.funds)],
+    () => [{ value: '', label: t("Tidak dipilih (pakai kolom CSV)", "Use CSV column") }, ...activeFundOptions(ledger.funds)],
     [ledger.funds],
   );
   const accountOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Tidak dipilih (pakai kolom CSV)' },
+      { value: '', label: t("Tidak dipilih (pakai kolom CSV)", "Use CSV column") },
       ...activeAccountOptions(ledger.accounts),
     ],
     [ledger.accounts],
   );
   const incomeCatOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Tidak dipilih (pakai kolom CSV)' },
+      { value: '', label: t("Tidak dipilih (pakai kolom CSV)", "Use CSV column") },
       ...activeCategoryOptions(ledger.categories, 'income'),
     ],
     [ledger.categories],
   );
   const expenseCatOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Tidak dipilih (pakai kolom CSV)' },
+      { value: '', label: t("Tidak dipilih (pakai kolom CSV)", "Use CSV column") },
       ...activeCategoryOptions(ledger.categories, 'expense'),
     ],
     [ledger.categories],
@@ -180,13 +182,13 @@ export function ImportExportPage({
     clearCsvPreview();
 
     if (file.size > CSV_MAX_BYTES) {
-      setAlertMessage('Ukuran file CSV melebihi batas maksimal 5 MiB.');
+      setAlertMessage(t("Ukuran file CSV melebihi batas maksimal 5 MiB.", "CSV exceeds 5 MiB."));
       return;
     }
 
     const text = await file.text();
     if (utf8ByteLength(text) > CSV_MAX_BYTES) {
-      setAlertMessage('Ukuran file CSV melebihi batas maksimal 5 MiB.');
+      setAlertMessage(t("Ukuran file CSV melebihi batas maksimal 5 MiB.", "CSV exceeds 5 MiB."));
       return;
     }
 
@@ -197,7 +199,7 @@ export function ImportExportPage({
   async function handlePreviewCsv() {
     if (!canImport || csvBusy !== null) return;
     if (csvText.trim() === '') {
-      setAlertMessage('Pilih file CSV terlebih dahulu sebelum membuat pratinjau.');
+      setAlertMessage(t("Pilih file CSV terlebih dahulu sebelum membuat pratinjau.", "Choose a CSV before previewing."));
       setAlertItems([]);
       return;
     }
@@ -225,7 +227,7 @@ export function ImportExportPage({
   async function handleCommitCsv() {
     if (!canImport || csvPreview === null || csvBusy !== null) return;
     if (csvPreview.warnings.length > 0 && !warningsConfirmed) {
-      setAlertMessage('Centang konfirmasi peringatan terlebih dahulu sebelum menyimpan impor.');
+      setAlertMessage(t("Centang konfirmasi peringatan terlebih dahulu sebelum menyimpan impor.", "Confirm the warnings first."));
       setAlertItems([]);
       return;
     }
@@ -250,7 +252,7 @@ export function ImportExportPage({
           clearCsvPreview();
           await onReloadWorkspace();
           setAlertMessage(
-            'Data kas telah diubah pengurus lain. Data terbaru sudah dimuat ulang, silakan klik Pratinjau Impor CSV kembali.',
+            t("Data kas telah diubah pengurus lain. Data terbaru sudah dimuat ulang, silakan klik Pratinjau Impor CSV kembali.", "Ledger changed. Review the latest data."),
           );
           return;
         }
@@ -284,13 +286,13 @@ export function ImportExportPage({
     v1CmdRef.current = null;
 
     if (file.size > CSV_MAX_BYTES) {
-      setAlertMessage('Ukuran file cadangan v0.1.0 melebihi batas maksimal 5 MiB.');
+      setAlertMessage(t("Ukuran file cadangan v0.1.0 melebihi batas maksimal 5 MiB.", "Backup exceeds 5 MiB."));
       return;
     }
 
     const text = await file.text();
     if (utf8ByteLength(text) > CSV_MAX_BYTES) {
-      setAlertMessage('Ukuran file cadangan v0.1.0 melebihi batas maksimal 5 MiB.');
+      setAlertMessage(t("Ukuran file cadangan v0.1.0 melebihi batas maksimal 5 MiB.", "Backup exceeds 5 MiB."));
       return;
     }
 
@@ -301,7 +303,7 @@ export function ImportExportPage({
   async function handleCommitV1Json() {
     if (!canImport || v1Busy) return;
     if (v1Text.trim() === '') {
-      setAlertMessage('Pilih file JSON cadangan v0.1.0 terlebih dahulu.');
+      setAlertMessage(t("Pilih file JSON cadangan v0.1.0 terlebih dahulu.", "Choose a v0.1.0 JSON backup."));
       setAlertItems([]);
       return;
     }
@@ -309,7 +311,7 @@ export function ImportExportPage({
     try {
       JSON.parse(v1Text);
     } catch {
-      setAlertMessage('File yang dipilih bukan JSON yang valid.');
+      setAlertMessage(t("File yang dipilih bukan JSON yang valid.", "Invalid JSON file."));
       setAlertItems([]);
       return;
     }
@@ -334,7 +336,7 @@ export function ImportExportPage({
           v1CmdRef.current = null;
           await onReloadWorkspace();
           setAlertMessage(
-            'Data masjid baru saja berubah. Data terbaru sudah dimuat ulang, silakan coba impor kembali.',
+            t("Data masjid baru saja berubah. Data terbaru sudah dimuat ulang, silakan coba impor kembali.", "Mosque data changed. Review the latest version."),
           );
           return;
         }
@@ -362,18 +364,13 @@ export function ImportExportPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Impor dan ekspor data masjid">
+      <section className="panel" aria-label={t("Impor dan ekspor data masjid", "Import and export")}>
         <div className="hub-page-head">
           <div>
-            <h2>Impor & Ekspor Data</h2>
-            <p className="muted">
-              Data masjid bebas dikunci. Unduh cadangan penuh JSON kapan saja atau impor mutasi
-              CSV dan buku v0.1.0.
-            </p>
+            <h2>{t("Impor & Ekspor Data", "Import and export data")}</h2>
+            <p className="muted"> {t("Unduh cadangan penuh JSON atau impor transaksi CSV.", "Download a JSON backup or import CSV entries.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
       </section>
 
@@ -381,13 +378,9 @@ export function ImportExportPage({
       <FormAlert message={alertMessage} items={alertItems} />
 
       {canExport ? (
-        <section className="panel" aria-label="Ekspor cadangan JSON penuh">
-          <h3>Ekspor Cadangan JSON Penuh</h3>
-          <p className="muted">
-            Menyertakan profil masjid, dana, akun, kategori, seluruh catatan kas, target dana, jadwal
-            Jumat, kajian rutin, pengumuman, inventaris aset dan riwayatnya, data Zakat & Kurban,
-            pengaturan Layar TV, serta riwayat audit dalam format JSON terbuka.
-          </p>
+        <section className="panel" aria-label={t("Ekspor cadangan JSON penuh", "Full JSON export")}>
+          <h3>{t("Ekspor Cadangan JSON Penuh", "Full JSON backup")}</h3>
+          <p className="muted"> {t("Menyertakan profil masjid, dana, akun, kategori, seluruh catatan kas, target dana, jadwal Jumat, kajian rutin, pengumuman, inventaris aset dan riwayatnya, data Zakat & Kurban, pengaturan Layar TV, serta riwayat audit dalam format JSON terbuka.", "Includes profile, funds, accounts, categories and private records. Store securely.")} </p>
           <button
             type="button"
             className="button-primary"
@@ -397,23 +390,21 @@ export function ImportExportPage({
             }}
           >
             <DownloadIcon />
-            <span>{exportBusy ? 'Menyiapkan cadangan...' : 'Unduh Cadangan JSON'}</span>
+            <span>{exportBusy ? t("Menyiapkan cadangan...", "Preparing backup...") : t("Unduh Cadangan JSON", "Download JSON backup")}</span>
           </button>
         </section>
       ) : null}
 
       {canImport ? (
         <>
-          <section className="panel" aria-label="Impor CSV mutasi bank atau umum">
-            <h3>Impor CSV (Mutasi Bank BCA/BSI/Mandiri & Umum)</h3>
-            <p className="muted">
-              Pilih file CSV UTF-8 (maksimal 5 MiB). Sistem mendeteksi format preset BCA, BSI,
-              Mandiri, maupun CSV umum secara otomatis.
-            </p>
+          <section className="panel" aria-label={t("Impor CSV mutasi bank atau umum", "Bank or general CSV import")}>
+            <h3>{foreign() ? t("Impor CSV", "Import CSV") : t("Impor CSV (Mutasi Bank BCA/BSI/Mandiri & Umum)", "Import bank or general CSV")}</h3>
+            {foreign() ? <p>{t("Gunakan CSV umum UTF-8 hingga 5 MiB. Isi kolom currency dengan", "Use UTF-8 CSV up to 5 MiB. Set the currency column to")} {bookCurrency()} {t("dan satu kolom nominal, contoh 12.50. Cadangan lama hanya untuk IDR.", "and use a single amount column such as 12.50. Legacy backups require IDR.")}</p> : (
+            <p className="muted"> {t("Pilih file CSV UTF-8 (maksimal 5 MiB). Sistem mendeteksi format preset BCA, BSI, Mandiri, maupun CSV umum secara otomatis.", "Choose a UTF-8 CSV up to 5 MiB. Review the preview before importing.")} </p>)}
 
             <div className="form">
               <div className="field">
-                <label htmlFor={`${prefix}-csvFile`}>Pilih file CSV</label>
+                <label htmlFor={`${prefix}-csvFile`}>{t("Pilih file CSV", "Choose CSV")}</label>
                 <input
                   id={`${prefix}-csvFile`}
                   type="file"
@@ -424,13 +415,13 @@ export function ImportExportPage({
                   }}
                 />
                 {csvFileName !== '' ? (
-                  <p className="field-hint">File terpilih: {csvFileName}</p>
+                  <p className="field-hint">{t("File terpilih:", "Selected file:")} {csvFileName}</p>
                 ) : null}
               </div>
 
               <SelectField
                 id={`${prefix}-delimiter`}
-                label="Pemisah kolom"
+                label={t("Pemisah kolom", "Delimiter")}
                 value={delimiterChoice}
                 options={DELIMITER_OPTIONS}
                 onChange={(val) => {
@@ -443,7 +434,7 @@ export function ImportExportPage({
               <div className="field-row">
                 <SelectField
                   id={`${prefix}-fundId`}
-                  label="Dana bawaan"
+                  label={t("Dana bawaan", "Default fund")}
                   value={fundId}
                   options={fundOptions}
                   onChange={(val) => {
@@ -454,7 +445,7 @@ export function ImportExportPage({
                 />
                 <SelectField
                   id={`${prefix}-accountId`}
-                  label="Akun bawaan"
+                  label={t("Akun bawaan", "Default account")}
                   value={accountId}
                   options={accountOptions}
                   onChange={(val) => {
@@ -468,7 +459,7 @@ export function ImportExportPage({
               <div className="field-row">
                 <SelectField
                   id={`${prefix}-defaultIncomeCat`}
-                  label="Kategori pemasukan bawaan"
+                  label={t("Kategori pemasukan bawaan", "Default income category")}
                   value={defaultIncomeCatId}
                   options={incomeCatOptions}
                   onChange={(val) => {
@@ -479,7 +470,7 @@ export function ImportExportPage({
                 />
                 <SelectField
                   id={`${prefix}-defaultExpenseCat`}
-                  label="Kategori pengeluaran bawaan"
+                  label={t("Kategori pengeluaran bawaan", "Default expense category")}
                   value={defaultExpenseCatId}
                   options={expenseCatOptions}
                   onChange={(val) => {
@@ -491,60 +482,60 @@ export function ImportExportPage({
               </div>
 
               <details className="import-mapping-details">
-                <summary>Sesuaikan nama kolom CSV secara manual (opsional)</summary>
+                <summary>{t("Sesuaikan nama kolom CSV secara manual (opsional)", "Map CSV columns manually (optional)")}</summary>
                 <div className="form import-mapping-body">
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-mapDate`}
-                      label="Kolom tanggal"
+                      label={t("Kolom tanggal", "Date column")}
                       value={mapDate}
                       onChange={(val) => {
                         clearCsvPreview();
                         setMapDate(val);
                       }}
-                      placeholder="Tanggal"
+                      placeholder={t("Tanggal", "Date")}
                       disabled={busy}
                     />
                     <TextField
                       id={`${prefix}-mapKind`}
-                      label="Kolom jenis"
+                      label={t("Kolom jenis", "Type column")}
                       value={mapKind}
                       onChange={(val) => {
                         clearCsvPreview();
                         setMapKind(val);
                       }}
-                      placeholder="Jenis"
+                      placeholder={t("Jenis", "Type")}
                       disabled={busy}
                     />
                   </div>
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-mapAmount`}
-                      label="Kolom nominal tunggal"
+                      label={t("Kolom nominal tunggal", "Single amount column")}
                       value={mapAmount}
                       onChange={(val) => {
                         clearCsvPreview();
                         setMapAmount(val);
                       }}
-                      placeholder="Jumlah"
+                      placeholder={t("Jumlah", "Quantity")}
                       disabled={busy}
                     />
                     <TextField
                       id={`${prefix}-mapNote`}
-                      label="Kolom keterangan"
+                      label={t("Kolom keterangan", "Description column")}
                       value={mapNote}
                       onChange={(val) => {
                         clearCsvPreview();
                         setMapNote(val);
                       }}
-                      placeholder="Keterangan"
+                      placeholder={t("Keterangan", "Description")}
                       disabled={busy}
                     />
                   </div>
                   <div className="field-row">
                     <TextField
                       id={`${prefix}-mapDebit`}
-                      label="Kolom Debit (keluar)"
+                      label={t("Kolom Debit (keluar)", "Debit column (expense)")}
                       value={mapDebit}
                       onChange={(val) => {
                         clearCsvPreview();
@@ -555,13 +546,13 @@ export function ImportExportPage({
                     />
                     <TextField
                       id={`${prefix}-mapCredit`}
-                      label="Kolom Kredit (masuk)"
+                      label={t("Kolom Kredit (masuk)", "Credit column (income)")}
                       value={mapCredit}
                       onChange={(val) => {
                         clearCsvPreview();
                         setMapCredit(val);
                       }}
-                      placeholder="Kredit"
+                      placeholder={t("Kredit", "Credit")}
                       disabled={busy}
                     />
                   </div>
@@ -576,27 +567,20 @@ export function ImportExportPage({
                   void handlePreviewCsv();
                 }}
               >
-                {csvBusy === 'preview' ? 'Memeriksa CSV...' : 'Pratinjau Impor CSV'}
+                {csvBusy === 'preview' ? t("Memeriksa CSV...", "Checking CSV...") : t("Pratinjau Impor CSV", "Preview import")}
               </button>
 
               {csvPreview !== null ? (
-                <div className="invite-summary" role="region" aria-label="Hasil pratinjau impor CSV">
-                  <p className="hub-row-title">
-                    Siap mengimpor {String(csvPreview.addedCount)} transaksi
-                  </p>
-                  <p className="hub-row-sub">
-                    Format:{' '}
-                    {csvPreview.preset !== null ? PRESET_LABEL[csvPreview.preset] : 'CSV Umum'} |{' '}
-                    Pemisah &quot;{csvPreview.delimiter}&quot;
-                  </p>
-                  <p className="field-hint">
-                    Sidik sumber: {csvPreview.sourceSha256.slice(0, 12)}...
+                <div className="invite-summary" role="region" aria-label={t("Hasil pratinjau impor CSV", "Import preview")}>
+                  <p className="hub-row-title"> {t("Siap mengimpor", "Ready to import")} {String(csvPreview.addedCount)} {t("transaksi", "transactions")} </p>
+                  <p className="hub-row-sub"> {t("Format:", "Format:")}{' '}
+                    {csvPreview.preset !== null ? PRESET_LABEL[csvPreview.preset] : t("CSV Umum", "General CSV")} |{' '} {t("Pemisah &quot;", "Delimiter “")}{csvPreview.delimiter}{t("&quot;", "”")} </p>
+                  <p className="field-hint"> {t("Sidik sumber:", "Source fingerprint:")} {csvPreview.sourceSha256.slice(0, 12)}...
                   </p>
 
                   {csvPreview.warnings.length > 0 ? (
                     <div className="restricted-box">
-                      <p className="restricted-box-title">
-                        Peringatan kemiripan transaksi ({String(csvPreview.warnings.length)})
+                      <p className="restricted-box-title"> {t("Peringatan kemiripan transaksi (", "Possible duplicates (")}{String(csvPreview.warnings.length)})
                       </p>
                       <ul className="import-warning-list">
                         {csvPreview.warnings.slice(0, 8).map((warn) => (
@@ -613,9 +597,7 @@ export function ImportExportPage({
                             setWarningsConfirmed(e.currentTarget.checked);
                           }}
                         />
-                        <label htmlFor={`${prefix}-confirmCsvWarnings`}>
-                          Saya sudah memeriksa peringatan dan tetap ingin mengimpor
-                        </label>
+                        <label htmlFor={`${prefix}-confirmCsvWarnings`}> {t("Saya sudah memeriksa peringatan dan tetap ingin mengimpor", "I checked the warnings and want to proceed.")} </label>
                       </div>
                     </div>
                   ) : null}
@@ -631,7 +613,7 @@ export function ImportExportPage({
                     }}
                   >
                     {csvBusy === 'commit'
-                      ? 'Menyimpan impor...'
+                      ? t("Menyimpan impor...", "Saving import...")
                       : `Simpan ${String(csvPreview.addedCount)} Transaksi`}
                   </button>
                 </div>
@@ -639,12 +621,9 @@ export function ImportExportPage({
             </div>
           </section>
 
-          <section className="panel" aria-label="Migrasi cadangan v0.1.0 JSON">
-            <h3>Migrasi Buku Masjid Lokal v0.1.0 (JSON)</h3>
-            <p className="muted">
-              Khusus masjid yang masih kosong (belum punya catatan kas atau target dana). Seluruh
-              master, saldo, dan riwayat koreksi v0.1.0 akan dipindahkan sekaligus.
-            </p>
+          {!foreign() && <section className="panel" aria-label={t("Migrasi cadangan v0.1.0 JSON", "Migrate v0.1.0 JSON backup")}>
+            <h3>{t("Migrasi Buku Masjid Lokal v0.1.0 (JSON)", "Migrate Masjid Lokal v0.1.0 (JSON)")}</h3>
+            <p className="muted"> {t("Khusus masjid yang masih kosong (belum punya catatan kas atau target dana). Seluruh master, saldo, dan riwayat koreksi v0.1.0 akan dipindahkan sekaligus.", "Only available for empty ledgers. Review the backup before proceeding.")} </p>
 
             {ledger.totalEntries > 0 ? (
               <StatusBanner
@@ -655,7 +634,7 @@ export function ImportExportPage({
 
             <div className="form">
               <div className="field">
-                <label htmlFor={`${prefix}-v1File`}>Pilih file cadangan JSON v0.1.0</label>
+                <label htmlFor={`${prefix}-v1File`}>{t("Pilih file cadangan JSON v0.1.0", "Choose v0.1.0 backup")}</label>
                 <input
                   id={`${prefix}-v1File`}
                   type="file"
@@ -666,7 +645,7 @@ export function ImportExportPage({
                   }}
                 />
                 {v1FileName !== '' ? (
-                  <p className="field-hint">File terpilih: {v1FileName}</p>
+                  <p className="field-hint">{t("File terpilih:", "Selected file:")} {v1FileName}</p>
                 ) : null}
               </div>
 
@@ -678,10 +657,10 @@ export function ImportExportPage({
                   void handleCommitV1Json();
                 }}
               >
-                {v1Busy ? 'Memigrasikan data...' : 'Impor Cadangan v0.1.0'}
+                {v1Busy ? t("Memigrasikan data...", "Migrating...") : t("Impor Cadangan v0.1.0", "Import v0.1.0 backup")}
               </button>
             </div>
-          </section>
+          </section>}
         </>
       ) : null}
     </div>

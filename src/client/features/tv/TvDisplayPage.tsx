@@ -1,8 +1,10 @@
+import { t, english, languageLink } from '../../ui/i18n';
+import { selectCurrency } from '../../ui/book-money';
 import { useEffect, useState } from 'react';
 import { dayOfWeekLabel } from '../../../domain/schedule';
 import type { PublicTvDto } from '../../../shared/contracts';
 import { apiClient } from '../../api/client';
-import { readTvSnapshot, writeTvSnapshot } from '../../api/read-cache';
+import { readTvSnapshot, writeTvSnapshot, forgetSnapshot } from '../../api/read-cache';
 import { StatusBanner } from '../../ui/StatusBanner';
 import { formatDate, formatDateTime, formatRupiah } from '../../ui/format';
 import { BrandMark } from '../../ui/icons';
@@ -22,7 +24,7 @@ interface TvDisplayPageProps {
 }
 
 type TvDisplayState =
-  | { slug: string; status: 'ready'; data: PublicTvDto; waitingSignal: boolean }
+  | { slug: string; status: 'ready'; data: PublicTvDto; waitingSignal: boolean; savedAt: string }
   | { slug: string; status: 'not-found' }
   | { slug: string; status: 'error'; message: string };
 
@@ -75,11 +77,12 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
 
       if (res.ok) {
         writeTvSnapshot(slug, res.data);
-        setDisplayState({ slug, status: 'ready', data: res.data, waitingSignal: false });
+        setDisplayState({ slug, status: 'ready', data: res.data, waitingSignal: false, savedAt: new Date().toISOString() });
         return;
       }
 
       if (res.error.code === 'NOT_FOUND') {
+        forgetSnapshot('tv',slug);
         setDisplayState({ slug, status: 'not-found' });
         return;
       }
@@ -90,7 +93,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
         }
         const cached = readTvSnapshot(slug);
         if (cached !== null) {
-          return { slug, status: 'ready', data: cached.data, waitingSignal: true };
+          return { slug, status: 'ready', data: cached.data, waitingSignal: true, savedAt: cached.cachedAt };
         }
         return { slug, status: 'error', message: res.error.message };
       });
@@ -160,12 +163,12 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
       <main
         className="tv-screen tv-screen-state"
         data-tv-theme="dark_emerald"
-        aria-label="Memuat Layar TV Masjid"
+        aria-label={t("Memuat Layar TV Masjid", "Loading display")}
       >
         <section className="tv-state-card" aria-live="polite">
           <BrandMark className="tv-brand-mark" />
-          <h1>Layar TV Masjid</h1>
-          <p className="tv-state-text">Menyiapkan jadwal sholat dan informasi masjid...</p>
+          <h1>{t("Layar TV Masjid", "Mosque display")}</h1>
+          <p className="tv-state-text">{t("Menyiapkan jadwal sholat dan informasi masjid...", "Preparing prayer times and mosque updates...")}</p>
         </section>
       </main>
     );
@@ -176,15 +179,12 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
       <main
         className="tv-screen tv-screen-state"
         data-tv-theme="dark_emerald"
-        aria-label="Layar TV tidak tersedia"
+        aria-label={t("Layar TV tidak tersedia", "Display unavailable")}
       >
         <section className="tv-state-card">
           <BrandMark className="tv-brand-mark" />
-          <h1>Layar TV Belum Tersedia</h1>
-          <p className="tv-state-text">
-            Layar TV masjid ini tidak ditemukan atau halaman publik masjid belum diaktifkan oleh
-            pengurus.
-          </p>
+          <h1>{t("Layar TV Belum Tersedia", "Display unavailable")}</h1>
+          <p className="tv-state-text"> {t("Layar TV masjid ini tidak ditemukan atau halaman publik masjid belum diaktifkan oleh pengurus.", "This display was not found or is not public.")} </p>
         </section>
       </main>
     );
@@ -195,11 +195,11 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
       <main
         className="tv-screen tv-screen-state"
         data-tv-theme="dark_emerald"
-        aria-label="Gagal memuat Layar TV"
+        aria-label={t("Gagal memuat Layar TV", "Cannot load display")}
       >
         <section className="tv-state-card">
           <BrandMark className="tv-brand-mark" />
-          <h1>Layar TV Masjid</h1>
+          <h1>{t("Layar TV Masjid", "Mosque display")}</h1>
           <StatusBanner tone="danger" message={activeState.message} />
           <div className="actions">
             <button
@@ -209,9 +209,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                 setDisplayState(null);
                 setRetryTick((c) => c + 1);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         </section>
       </main>
@@ -220,17 +218,18 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
 
   const tv = activeState.data;
   const { masjid, settings, cash, targets, fridaySchedules, regularStudies, announcements } = tv;
+  selectCurrency(masjid.currency);
   const clock = extractLocalClock(now, masjid.timeZone);
   const prayerDisplay = computeTvPrayerDisplay(tv, clock);
   const currentSlideIndex = resolveSlideIndex(slideIndex, slidesCount);
   const currentSlide: TvSlide = slides[currentSlideIndex] ?? {
     id: 'welcome',
     kind: 'welcome',
-    label: 'Informasi Masjid',
+    label: t("Informasi Masjid", "Mosque information"),
   };
   const showQrisPanel = settings.showQris && masjid.qrisDataUrl !== null;
   const weekConventionLabel =
-    masjid.fridayWeekMode === 'fri_thu' ? 'Jumat - Kamis' : 'Sabtu - Jumat';
+    masjid.fridayWeekMode === 'fri_thu' ? t("Jumat - Kamis", "Friday to Thursday") : t("Sabtu - Jumat", "Saturday to Friday");
 
   return (
     <main
@@ -252,11 +251,10 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
         </div>
 
         <div className="tv-header-right">
+            <a href={languageLink()} hrefLang={english ? "id" : "en"}>{english ? "Indonesia" : "English"}</a>
           <div className="tv-header-status">
             {activeState.waitingSignal ? (
-              <span className="tv-signal-pill" role="status" data-testid="tv-signal-status">
-                Menunggu sinyal
-              </span>
+              <span className="tv-signal-pill" role="status" data-testid="tv-signal-status"> {t("Menunggu sinyal", "Waiting for connection")} | {t("Data lama, belum terverifikasi", "Unverified snapshot")} | {masjid.name} | {masjid.currency} | {activeState.savedAt}</span>
             ) : null}
             <button
               type="button"
@@ -266,7 +264,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                 void handleToggleFullscreen();
               }}
             >
-              {isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+              {isFullscreen ? t("Keluar Layar Penuh", "Exit full screen") : t("Layar Penuh", "Full screen")}
             </button>
           </div>
 
@@ -284,17 +282,15 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
         </div>
       </header>
 
-      <section className="tv-prayer-strip" aria-label="Jadwal waktu sholat lokal">
+      <section className="tv-prayer-strip" aria-label={t("Jadwal waktu sholat lokal", "Local prayer times")}>
         <div className="tv-next-prayer" data-testid="tv-next-prayer">
-          <span className="tv-next-label">
-            Menuju {prayerDisplay.nextPrayer.label}
+          <span className="tv-next-label"> {t("Menuju", "Until")} {prayerDisplay.nextPrayer.label}
             {prayerDisplay.nextPrayer.isTomorrow ? ' (Besok)' : ''}
           </span>
           <span className="tv-countdown tabular-nums" data-testid="tv-countdown">
             {formatCountdown(prayerDisplay.nextPrayer.remainingSeconds)}
           </span>
-          <span className="tv-next-meta tabular-nums">
-            Pukul {prayerDisplay.nextPrayer.time} {clock.zoneShortLabel} · Terbit{' '}
+          <span className="tv-next-meta tabular-nums"> {t("Pukul", "At")} {prayerDisplay.nextPrayer.time} {clock.zoneShortLabel} {t("· Terbit", "· Sunrise")}{' '}
             {prayerDisplay.terbitTime}
           </span>
         </div>
@@ -322,12 +318,12 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
         >
           <div className="tv-slide-head">
             <div className="tv-slide-title-group">
-              <span className="tv-slide-eyebrow">Informasi Masjid</span>
+              <span className="tv-slide-eyebrow">{t("Informasi Masjid", "Mosque information")}</span>
               <h2>{currentSlide.label}</h2>
             </div>
 
             {slidesCount > 1 ? (
-              <div className="tv-slide-controls" role="group" aria-label="Kontrol slide layar TV">
+              <div className="tv-slide-controls" role="group" aria-label={t("Kontrol slide layar TV", "Slide controls")}>
                 <span className="tv-slide-counter tabular-nums" data-testid="tv-slide-counter">
                   {String(currentSlideIndex + 1)} / {String(slidesCount)}
                 </span>
@@ -337,9 +333,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                   onClick={() => {
                     setSlideIndex((prev) => resolveSlideIndex(prev - 1, slidesCount));
                   }}
-                >
-                  Sebelumnya
-                </button>
+                > {t("Sebelumnya", "Previous")} </button>
                 <button
                   type="button"
                   className="tv-control-btn"
@@ -348,7 +342,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                     setIsPaused((prev) => !prev);
                   }}
                 >
-                  {isPaused ? 'Lanjutkan' : 'Jeda'}
+                  {isPaused ? t("Lanjutkan", "Resume") : t("Jeda", "Pause")}
                 </button>
                 <button
                   type="button"
@@ -356,9 +350,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                   onClick={() => {
                     setSlideIndex((prev) => resolveSlideIndex(prev + 1, slidesCount));
                   }}
-                >
-                  Berikutnya
-                </button>
+                > {t("Berikutnya", "Next")} </button>
               </div>
             ) : null}
           </div>
@@ -367,25 +359,24 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
             {currentSlide.kind === 'cash' && cash !== null ? (
               <div className="tv-cash-layout">
                 <div className="tv-cash-hero">
-                  <span className="tv-cash-label">Saldo Kas Masjid</span>
+                  <span className="tv-cash-label">{t("Saldo Kas Masjid", "Mosque balance")}</span>
                   <span className="tv-cash-balance tabular-nums" data-testid="tv-cash-balance">
                     {formatRupiah(cash.summary.closingBalance)}
                   </span>
-                  <p className="tv-cash-period">
-                    Periode {formatDate(cash.period.from)} s.d. {formatDate(cash.period.to)} (
+                  <p className="tv-cash-period"> {t("Periode", "Period")} {formatDate(cash.period.from)} {t("s.d.", "to")} {formatDate(cash.period.to)} (
                     {weekConventionLabel})
                   </p>
                 </div>
 
                 <div className="tv-cash-stats">
                   <div className="tv-stat-box">
-                    <span className="tv-stat-label">Uang Masuk</span>
+                    <span className="tv-stat-label">{t("Uang Masuk", "Income")}</span>
                     <span className="tv-stat-value tv-stat-income tabular-nums">
                       {formatRupiah(cash.summary.income)}
                     </span>
                   </div>
                   <div className="tv-stat-box">
-                    <span className="tv-stat-label">Uang Keluar</span>
+                    <span className="tv-stat-label">{t("Uang Keluar", "Expenses")}</span>
                     <span className="tv-stat-value tv-stat-expense tabular-nums">
                       {formatRupiah(cash.summary.expense)}
                     </span>
@@ -393,7 +384,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                 </div>
 
                 {cash.fundBalances.length > 0 ? (
-                  <ul className="tv-fund-grid" aria-label="Saldo per dana masjid">
+                  <ul className="tv-fund-grid" aria-label={t("Saldo per dana masjid", "Balances by fund")}>
                     {cash.fundBalances.slice(0, MAX_TV_FUNDS).map((fund) => (
                       <li key={fund.fundId} className="tv-fund-item">
                         <span className="tv-fund-name">{fund.fundName}</span>
@@ -405,8 +396,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                   </ul>
                 ) : null}
 
-                <p className="tv-slide-footnote">
-                  Diperbarui {formatDateTime(cash.issuedAt, masjid.timeZone)}
+                <p className="tv-slide-footnote"> {t("Diperbarui", "Updated")} {formatDateTime(cash.issuedAt, masjid.timeZone)}
                 </p>
               </div>
             ) : null}
@@ -415,7 +405,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
               <div className="tv-schedules-grid">
                 {fridaySchedules.length > 0 ? (
                   <div className="tv-schedule-col">
-                    <h3 className="tv-col-heading">Jadwal Khutbah Jumat</h3>
+                    <h3 className="tv-col-heading">{t("Jadwal Khutbah Jumat", "Friday sermons")}</h3>
                     <div className="tv-card-stack">
                       {fridaySchedules.slice(0, MAX_TV_FRIDAYS).map((item, idx) => {
                         const officers = [
@@ -427,14 +417,14 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                           <article key={item.id} className="tv-info-card">
                             <div className="tv-info-head">
                               <span className="tv-info-date">{formatDate(item.fridayDate)}</span>
-                              {idx === 0 ? <span className="tv-badge">Terdekat</span> : null}
+                              {idx === 0 ? <span className="tv-badge">{t("Terdekat", "Upcoming")}</span> : null}
                             </div>
-                            <p className="tv-info-primary">Khatib: {item.khatib}</p>
+                            <p className="tv-info-primary">{t("Khatib:", "Speaker:")} {item.khatib}</p>
                             {officers.length > 0 ? (
                               <p className="tv-info-sub">{officers.join(' · ')}</p>
                             ) : null}
                             {item.topic.trim() !== '' ? (
-                              <p className="tv-info-sub">Topik: {item.topic}</p>
+                              <p className="tv-info-sub">{t("Topik:", "Topic:")} {item.topic}</p>
                             ) : null}
                           </article>
                         );
@@ -445,21 +435,21 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
 
                 {regularStudies.length > 0 ? (
                   <div className="tv-schedule-col">
-                    <h3 className="tv-col-heading">Kajian Rutin</h3>
+                    <h3 className="tv-col-heading">{t("Kajian Rutin", "Study groups")}</h3>
                     <div className="tv-card-stack">
                       {regularStudies.slice(0, MAX_TV_STUDIES).map((study) => {
                         const dayLabel =
                           Number.isInteger(study.dayOfWeek) &&
                           study.dayOfWeek >= 0 &&
                           study.dayOfWeek <= 6
-                            ? dayOfWeekLabel(study.dayOfWeek)
+                            ? dayOfWeekLabel(study.dayOfWeek, english)
                             : '';
                         const timeMeta = [dayLabel, study.startTime]
                           .filter((part) => part !== '')
                           .join(' ');
                         const detailParts = [
-                          `Pemateri: ${study.speaker}`,
-                          study.location.trim() !== '' ? `Lokasi: ${study.location}` : '',
+                          `${t('Pemateri', 'Teacher')}: ${study.speaker}`,
+                          study.location.trim() !== '' ? `${t('Lokasi', 'Location')}: ${study.location}` : '',
                         ].filter((part) => part !== '');
                         return (
                           <article key={study.id} className="tv-info-card">
@@ -501,11 +491,10 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                         aria-label={`Progres ${target.title}`}
                       />
                       <div className="tv-target-meta tabular-nums">
-                        <span>
-                          Terkumpul {formatRupiah(target.collectedAmount)} dari{' '}
+                        <span> {t("Terkumpul", "Raised")} {formatRupiah(target.collectedAmount)} {t("dari", "of")}{' '}
                           {formatRupiah(target.targetAmount)}
                         </span>
-                        <span>Sisa {formatRupiah(target.remainingAmount)}</span>
+                        <span>{t("Sisa", "Remaining")} {formatRupiah(target.remainingAmount)}</span>
                       </div>
                     </article>
                   );
@@ -519,9 +508,8 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
                   <article key={ann.id} className="tv-info-card tv-announcement-card">
                     <h3 className="tv-announcement-title">{ann.title}</h3>
                     <p className="tv-announcement-body">{ann.body}</p>
-                    <p className="tv-info-sub">
-                      Berlaku {formatDate(ann.startsAt)}
-                      {ann.endsAt !== null ? ` s.d. ${formatDate(ann.endsAt)}` : ' hingga selesai'}
+                    <p className="tv-info-sub"> {t("Berlaku", "Valid")} {formatDate(ann.startsAt)}
+                      {ann.endsAt !== null ? ` ${t("s.d.", "to")} ${formatDate(ann.endsAt)}` : t(" hingga selesai", " until further notice")}
                     </p>
                   </article>
                 ))}
@@ -530,18 +518,15 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
 
             {currentSlide.kind === 'welcome' ? (
               <div className="tv-welcome-card">
-                <h3>Selamat Datang di {masjid.name}</h3>
+                <h3>{t("Selamat Datang di", "Welcome to")} {masjid.name}</h3>
                 {masjid.address !== '' ? <p className="tv-welcome-address">{masjid.address}</p> : null}
-                <p className="tv-welcome-note">
-                  Luruskan dan rapatkan shaf, nonaktifkan nada dering ponsel selama ibadah
-                  berlangsung.
-                </p>
+                <p className="tv-welcome-note"> {t("Luruskan dan rapatkan shaf, nonaktifkan nada dering ponsel selama ibadah berlangsung.", "Straighten the rows and silence your phone.")} </p>
               </div>
             ) : null}
           </div>
 
           {slidesCount > 1 ? (
-            <div className="tv-slide-dots" role="group" aria-label="Pilih slide layar TV">
+            <div className="tv-slide-dots" role="group" aria-label={t("Pilih slide layar TV", "Select slide")}>
               {slides.map((slide, idx) => (
                 <button
                   key={slide.id}
@@ -562,8 +547,8 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
         </section>
 
         {showQrisPanel && masjid.qrisDataUrl !== null ? (
-          <aside className="tv-qris-panel" aria-label="QRIS donasi masjid">
-            <h2>Infak via QRIS</h2>
+          <aside className="tv-qris-panel" aria-label={t("QRIS donasi masjid", "Mosque donation QRIS")}>
+            <h2>{t("Infak via QRIS", "Donate via QRIS")}</h2>
             <div className="tv-qris-plate">
               <img
                 className="tv-qris-img"
@@ -574,9 +559,7 @@ export function TvDisplayPage({ slug }: TvDisplayPageProps) {
             {masjid.qrisLabel.trim() !== '' ? (
               <p className="tv-qris-label">{masjid.qrisLabel}</p>
             ) : null}
-            <p className="tv-qris-hint">
-              Pindai kode QRIS dengan aplikasi pembayaran atau mobile banking Anda.
-            </p>
+            <p className="tv-qris-hint"> {t("Pindai kode QRIS dengan aplikasi pembayaran atau mobile banking Anda.", "Scan QRIS with your payment or banking app.")} </p>
           </aside>
         ) : null}
       </div>

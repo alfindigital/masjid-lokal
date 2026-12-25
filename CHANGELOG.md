@@ -1,5 +1,12 @@
 # Changelog
 
+## Ramadan dan bahasa Inggris
+
+- Demo tanpa akun dengan data fiktif dan cetak A4.
+- Laporan Ramadan memisahkan zakat dari kas dan menyertakan jadwal Jumat serta kajian.
+- Migrasi 0004 mempertahankan buku lama dalam IDR. Buku baru mendukung USD, MYR dan SAR jika diaktifkan.
+- Versi protokol uang, isolasi cache dan pemeriksaan impor mencegah salah satuan.
+
 ## 2026-12-22 — Build Astro 7 statis: halaman `/` terbaca mesin pencari dan AI (`2.0.0-alpha.1`)
 
 - **Build:** `astro build` (Astro 7, `@astrojs/react`) menggantikan `vite build` + `@cloudflare/vite-plugin`; output `dist/client`, Worker dibundel `wrangler deploy --dry-run --outdir dist/worker`, E2E menguji artefak yang sama. `cloudflare.config.ts`, `vite.config.ts`, dan `index.html` dihapus; `wrangler.jsonc` memakai `not_found_handling: "404-page"`.

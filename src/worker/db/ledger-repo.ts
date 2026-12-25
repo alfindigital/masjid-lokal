@@ -42,6 +42,7 @@ const NON_ENTRY_DOMAIN_AUDIT_ACTIONS: ReadonlySet<string> = new Set<AuditAction>
 ]);
 
 interface MasjidRow {
+  currency: Dataset['book']['currency'];
   id: string;
   slug: string;
   name: string;
@@ -166,6 +167,7 @@ function mapMasjidRow(row: MasjidRow): MasjidDto {
     name: row.name,
     city: row.city,
     address: row.address,
+    currency: row.currency,
     timeZone: row.time_zone,
     fridayWeekMode: row.friday_week_mode,
     startDate: row.start_date,
@@ -210,7 +212,7 @@ export async function loadMasjidDataset(
   const results = await db.batch([
     db
       .prepare(
-        `SELECT id, slug, name, city, address, time_zone, friday_week_mode, start_date,
+        `SELECT id, slug, name, currency, city, address, time_zone, friday_week_mode, start_date,
                 ledger_revision, logo_data_url, qris_data_url, qris_label,
                 public_enabled, public_show_cash, public_show_targets,
                 public_show_schedules, public_show_seasonal, created_at
@@ -416,7 +418,7 @@ export async function loadMasjidDataset(
       name: toBookName(masjid.name),
       startDate: masjid.startDate,
       timeZone: masjid.timeZone,
-      currency: 'IDR',
+      currency: masjidRow.currency,
       createdAt: masjid.createdAt,
     },
     revision: masjid.ledgerRevision,

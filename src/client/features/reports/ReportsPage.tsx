@@ -1,3 +1,5 @@
+import { RamadanPanel } from './RamadanPanel';
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { isLocalDate } from '../../../domain/primitives';
 import type { CategorySubtotal } from '../../../domain/report-modes';
@@ -57,24 +59,24 @@ type ReportLoadState =
     };
 
 const MONTH_NAMES = [
-  'Januari',
-  'Februari',
-  'Maret',
+  t("Januari", "January"),
+  t("Februari", "February"),
+  t("Maret", "March"),
   'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
+  t("Mei", "May"),
+  t("Juni", "June"),
+  t("Juli", "July"),
+  t("Agustus", "August"),
   'September',
-  'Oktober',
+  t("Oktober", "October"),
   'November',
-  'Desember',
+  t("Desember", "December"),
 ] as const;
 
 const MODE_OPTIONS: { id: ReportMode; label: string }[] = [
-  { id: 'friday', label: 'Pekan Jumat' },
-  { id: 'category', label: 'Per Kategori' },
-  { id: 'monthly', label: 'Bulanan' },
+  { id: 'friday', label: t("Pekan Jumat", "Friday week") },
+  { id: 'category', label: t("Per Kategori", "By category") },
+  { id: 'monthly', label: t("Bulanan", "Monthly") },
 ];
 
 function previousYearMonth(year: number, month: number): { year: number; month: number } {
@@ -129,7 +131,7 @@ function CategorySubtotalTable({
         <span className="tabular-nums report-cat-total">{formatRupiah(total)}</span>
       </div>
       {items.length === 0 ? (
-        <p className="muted">Tidak ada transaksi pada periode ini.</p>
+        <p className="muted">{t("Tidak ada transaksi pada periode ini.", "No transactions during this period.")}</p>
       ) : (
         <ul className="hub-list">
           {items.map((item) => (
@@ -137,7 +139,7 @@ function CategorySubtotalTable({
               <div className="hub-row-main">
                 <span className="hub-row-title">{item.categoryName}</span>
                 <span className="hub-row-sub tabular-nums">
-                  {String(item.count)} transaksi ({String(item.percent)}%)
+                  {String(item.count)} {t("transaksi (", "transactions (")}{String(item.percent)}%)
                 </span>
               </div>
               <span className="entry-amount tabular-nums">{formatRupiah(item.total)}</span>
@@ -189,10 +191,10 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
   const rangeValidationError = useMemo(() => {
     if (mode === 'monthly' || rangeOverride === null) return null;
     if (!isLocalDate(rangeOverride.from) || !isLocalDate(rangeOverride.to)) {
-      return 'Tanggal awal dan akhir harus berformat YYYY-MM-DD yang valid.';
+      return t("Tanggal awal dan akhir harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for both dates.");
     }
     if (rangeOverride.from > rangeOverride.to) {
-      return 'Tanggal awal harus sebelum atau sama dengan tanggal akhir.';
+      return t("Tanggal awal harus sebelum atau sama dengan tanggal akhir.", "Start date must be on or before end date.");
     }
     return null;
   }, [mode, rangeOverride]);
@@ -251,10 +253,11 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     }
 
     let active = true;
+    const currency = ledger.masjid.currency ?? 'IDR';
     void apiClient.getReport(ledger.masjid.id, query).then((res) => {
       if (!active) return;
       if (res.ok) {
-        writeReadCache(cacheKey, res.data);
+        writeReadCache(cacheKey, res.data, currency);
         setLoadState({
           key: queryKey,
           status: 'ready',
@@ -266,14 +269,14 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
       }
 
       if (res.error.code === 'NETWORK_ERROR') {
-        const cached = readReadCache<ReportResponseDto>(cacheKey);
+        const cached = readReadCache<ReportResponseDto>(cacheKey, currency);
         if (cached !== null) {
           setLoadState({
             key: queryKey,
             status: 'ready',
             data: cached.data,
             fromCache: true,
-            warningMessage: 'Sinyal terputus. Menampilkan laporan tersimpan terakhir.',
+            warningMessage: t("Sinyal terputus. Menampilkan laporan tersimpan terakhir.", "Offline. Showing the last saved report."),
           });
           return;
         }
@@ -289,7 +292,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     return () => {
       active = false;
     };
-  }, [ledger.masjid.id, query, queryKey, cacheKey, rangeValidationError]);
+  }, [ledger.masjid.id, ledger.masjid.currency, query, queryKey, cacheKey, rangeValidationError]);
 
   const activeState = loadState?.key === queryKey ? loadState : null;
   const report = activeState?.status === 'ready' ? activeState.data : null;
@@ -299,7 +302,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
   const fundOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Semua dana' },
+      { value: '', label: t("Semua dana", "All funds") },
       ...ledger.funds.map((item) => ({
         value: item.id,
         label: item.archived ? `${item.name} (diarsipkan)` : item.name,
@@ -310,7 +313,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
   const accountOptions = useMemo<SelectOption[]>(
     () => [
-      { value: '', label: 'Semua akun' },
+      { value: '', label: t("Semua akun", "All accounts") },
       ...ledger.accounts.map((item) => ({
         value: item.id,
         label: item.archived ? `${item.name} (diarsipkan)` : item.name,
@@ -343,7 +346,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     () =>
       report !== null
         ? resolveReportFilterLabels(report, ledger.funds, ledger.accounts)
-        : { fundLabel: 'Semua dana', accountLabel: 'Semua akun' },
+        : { fundLabel: t("Semua dana", "All funds"), accountLabel: t("Semua akun", "All accounts") },
     [report, ledger.funds, ledger.accounts],
   );
 
@@ -354,8 +357,8 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
   const weekConventionText =
     ledger.masjid.fridayWeekMode === 'fri_thu'
-      ? 'Konvensi pekan masjid: Jumat - Kamis'
-      : 'Konvensi pekan masjid: Sabtu - Jumat';
+      ? t("Konvensi pekan masjid: Jumat - Kamis", "Reporting week: Friday to Thursday")
+      : t("Konvensi pekan masjid: Sabtu - Jumat", "Reporting week: Saturday to Friday");
 
   const prevMonth = previousYearMonth(currentYear, currentMonth);
   const isCurrentMonthSelected = selectedYear === currentYear && selectedMonth === currentMonth;
@@ -391,7 +394,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     } catch (err) {
       setActionBanner({
         tone: 'danger',
-        text: err instanceof Error ? err.message : 'Gagal membuat Poster WA (PNG).',
+        text: err instanceof Error ? err.message : t("Gagal membuat Poster WA (PNG).", "Could not create the poster."),
       });
     } finally {
       setPosterBusy(false);
@@ -409,7 +412,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
     });
     const copied = await writeClipboard(text);
     if (copied) {
-      setActionBanner({ tone: 'success', text: 'Teks laporan disalin ke papan klip.' });
+      setActionBanner({ tone: 'success', text: t("Teks laporan disalin ke papan klip.", "Report copied.") });
       return;
     }
     setCopyFallback({ kind: 'report', text });
@@ -455,7 +458,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
       if (copied) {
         setActionBanner({
           tone: 'success',
-          text: 'Pengumuman Jumat gabungan disalin ke papan klip.',
+          text: t("Pengumuman Jumat gabungan disalin ke papan klip.", "Friday announcement copied."),
         });
         return;
       }
@@ -497,15 +500,16 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
 
   return (
     <div className="home-section">
-      <section className="panel" aria-label="Pilih mode laporan kas">
+      <RamadanPanel key={ledger.masjid.id} ledger={ledger}/>
+      <section className="panel" aria-label={t("Pilih mode laporan kas", "Choose a report")}>
         <div className="report-header-row">
-          <h2>Laporan Kas</h2>
+          <h2>{t("Laporan Kas", "Cash report")}</h2>
           {report !== null ? (
             <span className="role-pill">{REPORT_MODE_LABELS[report.mode]}</span>
           ) : null}
         </div>
 
-        <div className="choice-track" role="group" aria-label="Sudut pandang laporan">
+        <div className="choice-track" role="group" aria-label={t("Sudut pandang laporan", "Report type")}>
           {MODE_OPTIONS.map((item) => (
             <button
               key={item.id}
@@ -539,9 +543,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                   setSelectedYear(currentYear);
                   setSelectedMonth(currentMonth);
                 }}
-              >
-                Bulan Ini
-              </button>
+              > {t("Bulan Ini", "This month")} </button>
               <button
                 type="button"
                 className={isPrevMonthSelected ? 'opening-mode-btn opening-mode-btn-active' : 'opening-mode-btn'}
@@ -550,14 +552,12 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                   setSelectedYear(prevMonth.year);
                   setSelectedMonth(prevMonth.month);
                 }}
-              >
-                Bulan Lalu
-              </button>
+              > {t("Bulan Lalu", "Last month")} </button>
             </div>
             <div className="field-row">
               <SelectField
                 id={`${prefix}-month`}
-                label="Bulan"
+                label={t("Bulan", "Month")}
                 value={String(selectedMonth)}
                 options={monthOptions}
                 onChange={(val) => {
@@ -567,7 +567,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
               />
               <SelectField
                 id={`${prefix}-year`}
-                label="Tahun"
+                label={t("Tahun", "Year")}
                 value={String(selectedYear)}
                 options={yearOptions}
                 onChange={(val) => {
@@ -582,7 +582,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
             <div className="field-row">
               <TextField
                 id={`${prefix}-from`}
-                label="Dari tanggal"
+                label={t("Dari tanggal", "From")}
                 type="date"
                 value={fromValue}
                 onChange={(val) => {
@@ -591,7 +591,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
               />
               <TextField
                 id={`${prefix}-to`}
-                label="Sampai tanggal"
+                label={t("Sampai tanggal", "To")}
                 type="date"
                 value={toValue}
                 onChange={(val) => {
@@ -608,9 +608,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                     setActionBanner(null);
                     setRangeOverride(null);
                   }}
-                >
-                  Gunakan usulan pekan ini
-                </button>
+                > {t("Gunakan usulan pekan ini", "Use this week")} </button>
               </div>
             ) : null}
           </div>
@@ -619,7 +617,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
         <div className="field-row report-filters">
           <SelectField
             id={`${prefix}-fund`}
-            label="Filter Dana"
+            label={t("Filter Dana", "Filter funds")}
             value={effectiveFundId}
             options={fundOptions}
             onChange={(val) => {
@@ -629,7 +627,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
           />
           <SelectField
             id={`${prefix}-account`}
-            label="Filter Akun"
+            label={t("Filter Akun", "Filter accounts")}
             value={effectiveAccountId}
             options={accountOptions}
             onChange={(val) => {
@@ -663,28 +661,25 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 setLoadState(null);
                 setReloadTick((c) => c + 1);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         </section>
       ) : null}
 
       {activeState === null && rangeValidationError === null ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Menyusun laporan kas masjid...</p>
+          <p className="muted">{t("Menyusun laporan kas masjid...", "Preparing report...")}</p>
         </section>
       ) : null}
 
       {report !== null ? (
         <>
-          <section className="panel" aria-label="Ringkasan periode laporan">
+          <section className="panel" aria-label={t("Ringkasan periode laporan", "Reporting period")}>
             <div className="report-period-head">
               <h2>
-                {formatDate(report.period.from)} s.d. {formatDate(report.period.to)}
+                {formatDate(report.period.from)} {t("s.d.", "to")} {formatDate(report.period.to)}
               </h2>
-              <p className="muted">
-                Dana: {filterLabels.fundLabel} | Akun: {filterLabels.accountLabel}
+              <p className="muted"> {t("Dana:", "Fund:")} {filterLabels.fundLabel} {t("| Akun:", "Account:")} {filterLabels.accountLabel}
               </p>
             </div>
 
@@ -705,15 +700,14 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
             </dl>
 
             <p className="field-hint">{PUBLIC_TRANSFER_NOTE}</p>
-            <p className="field-hint">
-              Versi buku {String(report.revision)} | Diterbitkan{' '}
+            <p className="field-hint"> {t("Versi buku", "Ledger version")} {String(report.revision)} {t("| Diterbitkan", "Issued")}{' '}
               {formatDateTime(report.issuedAt, ledger.masjid.timeZone)}
             </p>
           </section>
 
           {report.mode === 'category' && report.categoryBreakdown !== undefined ? (
-            <section className="panel" aria-label="Grafik dan rincian per kategori">
-              <h2>Rincian Per Kategori</h2>
+            <section className="panel" aria-label={t("Grafik dan rincian per kategori", "Chart and breakdown")}>
+              <h2>{t("Rincian Per Kategori", "By category")}</h2>
               <CategoryChartSvg breakdown={report.categoryBreakdown} />
               <CategorySubtotalTable
                 heading="Kategori Uang Masuk"
@@ -728,14 +722,14 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
             </section>
           ) : null}
 
-          <section className="panel" aria-label="Daftar transaksi laporan publik">
+          <section className="panel" aria-label={t("Daftar transaksi laporan publik", "Public report transactions")}>
             <div className="entries-header-row">
-              <h2>Rincian Transaksi Publik</h2>
-              <span className="muted tabular-nums">{String(report.lines.length)} baris</span>
+              <h2>{t("Rincian Transaksi Publik", "Public transactions")}</h2>
+              <span className="muted tabular-nums">{String(report.lines.length)} {t("baris", "rows")}</span>
             </div>
 
             {report.lines.length === 0 ? (
-              <p className="muted">Tidak ada catatan transaksi pada periode dan filter ini.</p>
+              <p className="muted">{t("Tidak ada catatan transaksi pada periode dan filter ini.", "No transactions match this period and filter.")}</p>
             ) : (
               <ol className="hub-list">
                 {report.lines.map((line, index) => {
@@ -782,9 +776,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                             onClick={() => {
                               handleOpenLineReceipt(line);
                             }}
-                          >
-                            Kuitansi
-                          </button>
+                          > {t("Kuitansi", "Receipt")} </button>
                         </div>
                       ) : null}
                     </li>
@@ -794,7 +786,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
             )}
           </section>
 
-          <div className="bottom-dock report-dock" aria-label="Ekspor dan bagikan laporan">
+          <div className="bottom-dock report-dock" aria-label={t("Ekspor dan bagikan laporan", "Export and share")}>
             <div className="report-dock-primary">
               <button
                 type="button"
@@ -805,7 +797,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 }}
               >
                 <DownloadIcon />
-                <span>{posterBusy ? 'Menyiapkan...' : 'Poster WA (PNG)'}</span>
+                <span>{posterBusy ? t("Menyiapkan...", "Preparing...") : t("Poster WA (PNG)", "WhatsApp poster (PNG)")}</span>
               </button>
               <button
                 type="button"
@@ -815,7 +807,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 }}
               >
                 <CopyIcon />
-                <span>Salin Teks</span>
+                <span>{t("Salin Teks", "Copy text")}</span>
               </button>
             </div>
             {report.mode === 'friday' ? (
@@ -830,8 +822,8 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 <CopyIcon />
                 <span>
                   {combinedCopyBusy
-                    ? 'Menyiapkan pengumuman...'
-                    : 'Salin Pengumuman Jumat Gabungan'}
+                    ? t("Menyiapkan pengumuman...", "Preparing announcement...")
+                    : t("Salin Pengumuman Jumat Gabungan", "Copy combined Friday announcement")}
                 </span>
               </button>
             ) : null}
@@ -842,7 +834,7 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
                 onClick={handlePrintA4}
               >
                 <PrinterIcon />
-                <span>Cetak A4</span>
+                <span>{t("Cetak A4", "Print A4")}</span>
               </button>
               <button
                 type="button"
@@ -871,19 +863,19 @@ export function ReportsPage({ ledger, onOpenReceipt }: ReportsPageProps) {
         <CopyFallbackModal
           title={
             copyFallback.kind === 'combined'
-              ? 'Salin Pengumuman Jumat Gabungan'
-              : 'Salin Teks Laporan'
+              ? t("Salin Pengumuman Jumat Gabungan", "Copy combined Friday announcement")
+              : t("Salin Teks Laporan", "Copy report")
           }
           description={
             copyFallback.kind === 'combined'
-              ? 'Akses papan klip dibatasi browser. Salin seluruh teks pengumuman dari kotak di bawah ini.'
-              : 'Akses papan klip dibatasi browser. Salin seluruh teks laporan dari kotak di bawah ini.'
+              ? t("Akses papan klip dibatasi browser. Salin seluruh teks pengumuman dari kotak di bawah ini.", "Clipboard blocked. Copy the full text below.")
+              : t("Akses papan klip dibatasi browser. Salin seluruh teks laporan dari kotak di bawah ini.", "Clipboard blocked. Copy the full announcement below.")
           }
           value={copyFallback.text}
           fieldLabel={
             copyFallback.kind === 'combined'
-              ? 'Teks pengumuman Jumat gabungan'
-              : 'Teks laporan publik'
+              ? t("Teks pengumuman Jumat gabungan", "Combined Friday announcement")
+              : t("Teks laporan publik", "Public report")
           }
           multiline
           onClose={() => {

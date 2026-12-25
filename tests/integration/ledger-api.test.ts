@@ -1,3 +1,4 @@
+import { moneyClient } from './support/money-client';
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { Summary } from '../../src/domain/model';
@@ -227,12 +228,12 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
     dispose = null;
   });
 
-  test(
-    'enforces Golden Fixture, commandId idempotency, 409 STALE_REVISION, restricted fund confirm, opening adjust, and cross-tenant RBAC',
-    async () => {
+  test.each(['IDR', 'USD'] as const)(
+    '%s enforces Golden Fixture, commandId idempotency, 409 STALE_REVISION, restricted fund confirm, opening adjust, and cross-tenant RBAC',
+    async (currency) => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
-    const app = createWorkerApp();
+    const app = moneyClient(currency);
     const env = { DB: ctx.db };
 
     // 1. Seed Masjid A (admin + treasurer + secretary + auditor) & Masjid B (admin)
@@ -2324,4 +2325,52 @@ describe('Worker Ledger API (FR-03, FR-04, Review Focus #1 & #4)', () => {
       expect(await countMasjidRows(ctx.db, masjidB.id)).toEqual(countsB);
     }
   }, 15_000);
+});
+test('foreign books require version, immutable units and compatible public readers', async () => {
+  const app = createWorkerApp();
+  const {db,dispose} = await createTestDb();
+  try {
+    const env = {DB:db, ENABLE_FOREIGN_CURRENCY:'true'};
+    const {cookie} = await registerUser(app,env,{name:'Treasurer',email:'test@example.org',password:'example-password-123'});
+    const headers = {cookie,'content-type':'application/json','X-Money-Version':'2','X-Currency':'USD'};
+    const url='http://localhost/api/masjids';
+    const make=()=>new Request(url,{method:'POST',headers,body:JSON.stringify({currency:'USD',name:'New Mosque',slug:'new-mosque',startDate:'2026-01-01'})});
+    expect((await app.fetch(make(),{DB:db})).status).toBe(400);
+    const created=await app.fetch(make(),env);
+    expect(created.status).toBe(201);
+    const {data}=await created.json() as {data:MasjidDto};
+    expect(data.currency).toBe('USD');
+    for (const endpoint of [url, 'http://localhost/api/auth/me']) {
+      const legacy = await app.fetch(new Request(endpoint, {headers: {cookie}}),env);
+      expect(legacy.status).toBe(200);
+      expect(await legacy.text()).not.toContain('new-mosque');
+      const current = await app.fetch(new Request(endpoint, {headers}),env);
+      expect(await current.text()).toContain('new-mosque');
+    }
+    const base=url+'/'+data.id;
+    for (const path of [base+'/ledger',base+'/export/json','http://localhost/api/public/new-mosque/summary','http://localhost/api/public/new-mosque/tv']) {
+      expect((await app.fetch(new Request(path,{headers:{cookie}}),env)).status).toBe(400);
+      const read=await app.fetch(new Request(path,{headers}),env);
+      expect(read.status).toBe(200);
+      expect(read.headers.get('X-Currency')).toBe('USD');
+    }
+    const read = await app.fetch(new Request(base+'/ledger',{headers}),env);
+    const ledger = (await read.json() as {data:LedgerResponseData}).data;
+    const csv = async (code:string, unit:string) => app.fetch(new Request(base+'/import/csv',{
+      method:'POST', headers:{...headers,'X-Currency':unit},
+      body:JSON.stringify({mode:'commit',expectedRevision:ledger.revision,fundId:ledger.funds[0]?.id,accountId:ledger.accounts[0]?.id,
+        defaultIncomeCategoryId:ledger.categories.find(c=>c.kind==='income')?.id,
+        csvText:'Tanggal;Jenis;Keterangan;Jumlah;currency\n24/10/2026;Masuk;Infak;12.50;'+code})
+    }),env);
+    expect((await csv('MYR','USD')).status).toBe(400);
+    expect((await csv('USD','MYR')).status).toBe(400);
+    const valid=await csv('USD','USD');
+    expect(valid.status).toBe(201);
+    const saved = await loadMasjidDataset(db,data.id);
+    expect(saved?.entries.flatMap(entry => entry.postings.map(posting => posting.amount))).toEqual([1250]);
+    for (const code of ['MYR','USD']) {
+      const res=await app.fetch(new Request(base,{method:'PATCH',headers:{...headers,'X-Currency':code},body:JSON.stringify({name:'Overwrite',currency:'MYR'})}),env);
+      expect(res.status).toBe(400);
+    }
+  } finally {await dispose();}
 });

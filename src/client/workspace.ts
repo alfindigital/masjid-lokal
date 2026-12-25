@@ -1,3 +1,4 @@
+import { bookCurrency } from './ui/book-money';
 import type { ApiResult, TargetDto } from '../shared/contracts';
 import { apiClient, type LedgerResponseDto } from './api/client';
 import { readReadCache, writeReadCache } from './api/read-cache';
@@ -41,6 +42,7 @@ export async function loadMasjidWorkspace(
   ledgerState: LedgerLoadResult;
   targetsState: TargetsLoadResult;
 }> {
+  const currency = bookCurrency();
   const allowCacheFallback = options?.allowCacheFallback ?? true;
   const client = options?.client ?? apiClient;
 
@@ -51,7 +53,7 @@ export async function loadMasjidWorkspace(
 
   let ledgerState: LedgerLoadResult;
   if (ledgerRes.ok) {
-    writeReadCache(`ledger:${masjidId}`, ledgerRes.data);
+    writeReadCache(`ledger:${masjidId}`, ledgerRes.data, currency);
     ledgerState = {
       masjidId,
       status: 'ready',
@@ -60,7 +62,7 @@ export async function loadMasjidWorkspace(
       errorMessage: null,
     };
   } else if (ledgerRes.error.code === 'NETWORK_ERROR' && allowCacheFallback) {
-    const cached = readReadCache<LedgerResponseDto>(`ledger:${masjidId}`);
+    const cached = readReadCache<LedgerResponseDto>(`ledger:${masjidId}`, currency);
     if (cached !== null) {
       ledgerState = {
         masjidId,
@@ -91,11 +93,11 @@ export async function loadMasjidWorkspace(
   let targets: TargetDto[] = [];
   let fromServer = false;
   if (targetsRes.ok) {
-    writeReadCache(`targets:${masjidId}`, targetsRes.data);
+    writeReadCache(`targets:${masjidId}`, targetsRes.data, currency);
     targets = targetsRes.data;
     fromServer = true;
   } else if (targetsRes.error.code === 'NETWORK_ERROR' && allowCacheFallback) {
-    const cachedTargets = readReadCache<TargetDto[]>(`targets:${masjidId}`);
+    const cachedTargets = readReadCache<TargetDto[]>(`targets:${masjidId}`, currency);
     if (cachedTargets !== null) {
       targets = cachedTargets.data;
     }

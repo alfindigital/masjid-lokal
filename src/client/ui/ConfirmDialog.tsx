@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useId, type ReactNode } from 'react';
 import { Modal } from './Modal';
 
@@ -23,9 +24,7 @@ export function ConfirmDialog({
     <Modal title={title} onClose={onCancel} initialFocusId={cancelId}>
       <div className="modal-body">{children}</div>
       <div className="actions">
-        <button id={cancelId} type="button" className="button-secondary" onClick={onCancel}>
-          Batal
-        </button>
+        <button id={cancelId} type="button" className="button-secondary" onClick={onCancel}> {t("Batal", "Cancel")} </button>
         <button
           type="button"
           className={destructive ? 'button-danger' : 'button-primary'}

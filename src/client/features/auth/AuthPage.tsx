@@ -1,3 +1,4 @@
+import { t, english, languageLink } from '../../ui/i18n';
 import { useState, type SubmitEvent } from 'react';
 import { textLength } from '../../../domain/primitives';
 import type { MeDto } from '../../../shared/contracts';
@@ -22,8 +23,8 @@ interface AuthFormProps {
 
 export function AuthForm({
   initialMode = 'login',
-  submitLabelLogin = 'Masuk',
-  submitLabelRegister = 'Daftar akun',
+  submitLabelLogin = t("Masuk", "Sign in"),
+  submitLabelRegister = t("Daftar akun", "Create account"),
   onAuthenticated,
 }: AuthFormProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
@@ -52,27 +53,27 @@ export function AuthForm({
     if (mode === 'register') {
       const nameLen = textLength(trimmedName);
       if (nameLen < 1 || nameLen > MAX_NAME_LENGTH) {
-        localErrors['name'] = 'Nama harus diisi antara 1 hingga 100 karakter.';
+        localErrors['name'] = t("Nama harus diisi antara 1 hingga 100 karakter.", "Enter a name between 1 and 100 characters.");
       }
     }
 
     if (normalizedEmail.length === 0 || !EMAIL_PATTERN.test(normalizedEmail)) {
-      localErrors['email'] = 'Format alamat email tidak valid.';
+      localErrors['email'] = t("Format alamat email tidak valid.", "Enter a valid email address.");
     }
 
     if (mode === 'register') {
       if (password.length < MIN_PASSWORD_LENGTH) {
-        localErrors['password'] = 'Kata sandi minimal 10 karakter.';
+        localErrors['password'] = t("Kata sandi minimal 10 karakter.", "Use at least 10 characters.");
       } else if (password.length > MAX_PASSWORD_LENGTH) {
-        localErrors['password'] = 'Kata sandi maksimal 256 karakter.';
+        localErrors['password'] = t("Kata sandi maksimal 256 karakter.", "Use up to 256 characters.");
       }
     } else if (password.length === 0) {
-      localErrors['password'] = 'Kata sandi wajib diisi.';
+      localErrors['password'] = t("Kata sandi wajib diisi.", "Enter your password.");
     }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali isian formulir di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian formulir di bawah ini.", "Check the fields below."));
       return;
     }
 
@@ -105,7 +106,7 @@ export function AuthForm({
 
   return (
     <div className="form">
-      <div className="auth-tabs" role="tablist" aria-label="Pilihan akun">
+      <div className="auth-tabs" role="tablist" aria-label={t("Pilihan akun", "Account options")}>
         <button
           type="button"
           role="tab"
@@ -115,9 +116,7 @@ export function AuthForm({
           onClick={() => {
             switchMode('login');
           }}
-        >
-          Masuk
-        </button>
+        > {t("Masuk", "Sign in")} </button>
         <button
           type="button"
           role="tab"
@@ -127,9 +126,7 @@ export function AuthForm({
           onClick={() => {
             switchMode('register');
           }}
-        >
-          Daftar
-        </button>
+        > {t("Daftar", "Register")} </button>
       </div>
 
       <FormAlert message={alertMessage} items={summaryItems} />
@@ -138,11 +135,11 @@ export function AuthForm({
         {mode === 'register' ? (
           <TextField
             id="auth-name"
-            label="Nama lengkap"
+            label={t("Nama lengkap", "Full name")}
             value={name}
             onChange={setName}
             autoComplete="name"
-            placeholder="Contoh: Ahmad Fauzi"
+            placeholder={t("Contoh: Ahmad Fauzi", "Example: Ahmad Fauzi")}
             required
             disabled={busy}
             error={fieldErrors['name']}
@@ -165,20 +162,20 @@ export function AuthForm({
 
         <TextField
           id="auth-password"
-          label="Kata sandi"
+          label={t("Kata sandi", "Password")}
           type="password"
           value={password}
           onChange={setPassword}
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           required
           disabled={busy}
-          hint={mode === 'register' ? 'Minimal 10 karakter.' : undefined}
+          hint={mode === 'register' ? t("Minimal 10 karakter.", "At least 10 characters.") : undefined}
           error={fieldErrors['password']}
         />
 
         <button type="submit" className="button-primary" disabled={busy}>
           {busy
-            ? 'Memproses...'
+            ? t("Memproses...", "Please wait...")
             : mode === 'login'
               ? submitLabelLogin
               : submitLabelRegister}
@@ -196,16 +193,24 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
   return (
     <main className="shell">
       <header className="shell-head">
+        <a href={languageLink()} hrefLang={english ? "id" : "en"}>{english ? "Bahasa Indonesia" : "English"}</a>
         <BrandMark />
         <h1>Masjid Lokal</h1>
-        <p className="shell-subtitle">
-          Platform kas, laporan Jumat, dan transparansi masjid yang rapi dan gratis.
-        </p>
+        <p className="shell-subtitle"> {t("Platform kas, laporan Jumat, dan transparansi masjid yang rapi dan gratis.", "Manage mosque funds, prepare Friday reports and share updates with your community for free.")} </p>
+        <a className="button-primary" href={english ? '/demo?lang=en' : '/demo'}>{t('Coba demo tanpa akun','Try the demo without signing in')}</a>
       </header>
-      <section className="panel" aria-label="Autentikasi pengurus">
+      <section className="panel" aria-label={t("Autentikasi pengurus", "Staff sign-in")}>
         <AuthForm onAuthenticated={onAuthenticated} />
       </section>
-      <IntroSection />
+      {english ? <section className="panel intro-block">
+        <h2>One ledger for your mosque team</h2>
+        <p>Record donations and expenses, track fundraising goals and prepare a Friday report. Keep donor identities and internal notes out of public summaries.</p>
+        <h2>Start with your mosque</h2>
+        <p>Create an account, choose IDR, USD, MYR or SAR and invite your team. Each ledger keeps its original currency. Only Indonesian time zones are available.</p>
+        <h2>What can the community see?</h2>
+        <p>Choose what to publish on your public page or mosque display. Manage zakat separately from operating funds. Download your records for your own archive.</p>
+        <p>Masjid Lokal is open source. An internet connection is required to save changes. It records payments and does not transfer money.</p>
+      </section> : <IntroSection />}
     </main>
   );
 }

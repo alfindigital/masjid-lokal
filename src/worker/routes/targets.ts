@@ -102,7 +102,7 @@ function parseTargetAmount(
   fieldErrors: Record<string, string>,
 ): number | null {
   if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1 || raw > MAX_RUPIAH) {
-    fieldErrors['targetAmount'] = 'Nominal target harus bilangan bulat rupiah antara 1 hingga 1.000.000.000.000.';
+    fieldErrors['targetAmount'] = 'Nominal target harus bilangan bulat dalam satuan terkecil antara 1 hingga 1.000.000.000.000.';
     return null;
   }
   return raw;

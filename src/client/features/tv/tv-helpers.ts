@@ -1,3 +1,5 @@
+import { locale } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import type { LocalDate, TimeZone } from '../../../domain/model';
 import {
   calculatePrayerTimes,
@@ -39,8 +41,8 @@ const ZONE_SHORT_LABEL: Record<TimeZone, 'WIB' | 'WITA' | 'WIT'> = {
 const VALID_TV_THEMES = new Set<string>(['dark_emerald', 'high_contrast_light']);
 
 export const TV_THEME_OPTIONS: readonly { value: TvTheme; label: string }[] = [
-  { value: 'dark_emerald', label: 'Hijau Gelap (Dark Emerald)' },
-  { value: 'high_contrast_light', label: 'Terang Kontras Tinggi' },
+  { value: 'dark_emerald', label: t("Hijau Gelap (Dark Emerald)", "Dark emerald") },
+  { value: 'high_contrast_light', label: t("Terang Kontras Tinggi", "High contrast light") },
 ];
 
 export interface LocalClockSnapshot {
@@ -157,7 +159,7 @@ export function extractLocalClock(now: Date, timeZone: TimeZone): LocalClockSnap
   const mm = String(minutes).padStart(2, '0');
   const ss = String(seconds).padStart(2, '0');
 
-  const dateLabel = new Intl.DateTimeFormat('id-ID', {
+  const dateLabel = new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: 'long',
     day: 'numeric',
@@ -283,23 +285,23 @@ export function buildTvSlides(
   const slides: TvSlide[] = [];
 
   if (tv.settings.showCash && tv.cash !== null) {
-    slides.push({ id: 'cash', kind: 'cash', label: 'Ringkasan Kas Jumat' });
+    slides.push({ id: 'cash', kind: 'cash', label: t("Ringkasan Kas Jumat", "Friday cash summary") });
   }
   if (
     tv.settings.showSchedules &&
     (tv.fridaySchedules.length > 0 || tv.regularStudies.length > 0)
   ) {
-    slides.push({ id: 'schedules', kind: 'schedules', label: 'Jadwal Khatib & Kajian' });
+    slides.push({ id: 'schedules', kind: 'schedules', label: t("Jadwal Khatib & Kajian", "Speakers and study groups") });
   }
   if (tv.settings.showTargets && tv.targets.length > 0) {
-    slides.push({ id: 'targets', kind: 'targets', label: 'Progres Target Dana' });
+    slides.push({ id: 'targets', kind: 'targets', label: t("Progres Target Dana", "Fundraising progress") });
   }
   if (tv.settings.showAnnouncements && tv.announcements.length > 0) {
-    slides.push({ id: 'announcements', kind: 'announcements', label: 'Pengumuman Masjid' });
+    slides.push({ id: 'announcements', kind: 'announcements', label: t("Pengumuman Masjid", "Mosque announcements") });
   }
 
   if (slides.length === 0) {
-    slides.push({ id: 'welcome', kind: 'welcome', label: 'Informasi Masjid' });
+    slides.push({ id: 'welcome', kind: 'welcome', label: t("Informasi Masjid", "Mosque information") });
   }
 
   return slides;
@@ -400,35 +402,35 @@ export function validateTvSettingsForm(form: TvSettingsFormState): TvSettingsVal
 
   const latitude = parseStrictDecimal(form.latitude);
   if (latitude === null || latitude < -90 || latitude > 90) {
-    fieldErrors['latitude'] = 'Lintang (latitude) harus berupa angka antara -90 hingga 90.';
+    fieldErrors['latitude'] = t("Lintang (latitude) harus berupa angka antara -90 hingga 90.", "Latitude must be between -90 and 90.");
   }
 
   const longitude = parseStrictDecimal(form.longitude);
   if (longitude === null || longitude < -180 || longitude > 180) {
-    fieldErrors['longitude'] = 'Bujur (longitude) harus berupa angka antara -180 hingga 180.';
+    fieldErrors['longitude'] = t("Bujur (longitude) harus berupa angka antara -180 hingga 180.", "Longitude must be between -180 and 180.");
   }
 
-  const offsetSubuh = parseOffsetField(form.offsetSubuh, 'offsetSubuh', 'Koreksi Subuh', fieldErrors);
+  const offsetSubuh = parseOffsetField(form.offsetSubuh, 'offsetSubuh', t("Koreksi Subuh", "Fajr adjustment"), fieldErrors);
   const offsetDzuhur = parseOffsetField(
     form.offsetDzuhur,
     'offsetDzuhur',
-    'Koreksi Dzuhur',
+    t("Koreksi Dzuhur", "Dhuhr adjustment"),
     fieldErrors,
   );
-  const offsetAshar = parseOffsetField(form.offsetAshar, 'offsetAshar', 'Koreksi Ashar', fieldErrors);
+  const offsetAshar = parseOffsetField(form.offsetAshar, 'offsetAshar', t("Koreksi Ashar", "Asr adjustment"), fieldErrors);
   const offsetMaghrib = parseOffsetField(
     form.offsetMaghrib,
     'offsetMaghrib',
-    'Koreksi Maghrib',
+    t("Koreksi Maghrib", "Maghrib adjustment"),
     fieldErrors,
   );
-  const offsetIsya = parseOffsetField(form.offsetIsya, 'offsetIsya', 'Koreksi Isya', fieldErrors);
+  const offsetIsya = parseOffsetField(form.offsetIsya, 'offsetIsya', t("Koreksi Isya", "Isha adjustment"), fieldErrors);
 
   const slideRaw = form.slideSeconds.trim();
   let slideSeconds: number | null = null;
   if (!UNSIGNED_INT_PATTERN.test(slideRaw)) {
     fieldErrors['slideSeconds'] =
-      'Durasi slide harus bilangan bulat antara 5 hingga 120 detik.';
+      t("Durasi slide harus bilangan bulat antara 5 hingga 120 detik.", "Choose 5 to 120 whole seconds.");
   } else {
     const parsedSlide = Number(slideRaw);
     if (
@@ -437,14 +439,14 @@ export function validateTvSettingsForm(form: TvSettingsFormState): TvSettingsVal
       parsedSlide > TV_SLIDE_MAX_SECONDS
     ) {
       fieldErrors['slideSeconds'] =
-        'Durasi slide harus bilangan bulat antara 5 hingga 120 detik.';
+        t("Durasi slide harus bilangan bulat antara 5 hingga 120 detik.", "Choose 5 to 120 whole seconds.");
     } else {
       slideSeconds = parsedSlide;
     }
   }
 
   if (!VALID_TV_THEMES.has(form.theme)) {
-    fieldErrors['theme'] = 'Pilih tema layar TV yang tersedia.';
+    fieldErrors['theme'] = t("Pilih tema layar TV yang tersedia.", "Choose a valid theme.");
   }
 
   if (
@@ -502,16 +504,16 @@ export function previewPrayerTimesFromForm(
   }
 
   const offsetErrors: Record<string, string> = {};
-  const subuh = parseOffsetField(form.offsetSubuh, 'offsetSubuh', 'Koreksi Subuh', offsetErrors);
-  const dzuhur = parseOffsetField(form.offsetDzuhur, 'offsetDzuhur', 'Koreksi Dzuhur', offsetErrors);
-  const ashar = parseOffsetField(form.offsetAshar, 'offsetAshar', 'Koreksi Ashar', offsetErrors);
+  const subuh = parseOffsetField(form.offsetSubuh, 'offsetSubuh', t("Koreksi Subuh", "Fajr adjustment"), offsetErrors);
+  const dzuhur = parseOffsetField(form.offsetDzuhur, 'offsetDzuhur', t("Koreksi Dzuhur", "Dhuhr adjustment"), offsetErrors);
+  const ashar = parseOffsetField(form.offsetAshar, 'offsetAshar', t("Koreksi Ashar", "Asr adjustment"), offsetErrors);
   const maghrib = parseOffsetField(
     form.offsetMaghrib,
     'offsetMaghrib',
-    'Koreksi Maghrib',
+    t("Koreksi Maghrib", "Maghrib adjustment"),
     offsetErrors,
   );
-  const isya = parseOffsetField(form.offsetIsya, 'offsetIsya', 'Koreksi Isya', offsetErrors);
+  const isya = parseOffsetField(form.offsetIsya, 'offsetIsya', t("Koreksi Isya", "Isha adjustment"), offsetErrors);
 
   if (
     subuh === null ||

@@ -1,3 +1,5 @@
+import type { Currency } from './money';
+
 // Canonical data model, copied from TECH_SPEC §2.2 and §3.2 (v0.3).
 // Pure types: no React, browser or storage imports (TECH_SPEC §1.3).
 
@@ -8,7 +10,7 @@ export type EntryKind = 'opening' | 'income' | 'expense' | 'transfer' | 'reversa
 
 export interface Book {
   id: Id; name: string; startDate: LocalDate; timeZone: TimeZone;
-  currency: 'IDR'; createdAt: string;
+  currency: Currency; createdAt: string;
 }
 export interface Master { id: Id; name: string; archived: boolean; }
 export interface Category extends Master { kind: 'income' | 'expense'; }
@@ -74,7 +76,7 @@ export interface Period { from: LocalDate; to: LocalDate; fundId?: Id; accountId
 // command). Ids and timestamps are injected by the caller, like every command.
 export interface CreateBookInput {
   commandId: Id;
-  book: Omit<Book, 'currency'>;
+  book: Omit<Book, 'currency'> & { currency?: Currency };
   funds: Master[]; accounts: Master[]; categories: Category[];
 }
 export interface OpeningInput {

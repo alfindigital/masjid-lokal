@@ -1,5 +1,7 @@
+import { t } from '../../ui/i18n';
+import { unit, foreign } from '../../ui/book-money';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
-import { formatRupiahInput } from '../../../domain/calculator';
+import { formatRupiahInput } from '../../ui/book-money';
 import { isLocalDate, isMeaningfulReason } from '../../../domain/primitives';
 import type { EntryDto } from '../../../shared/contracts';
 import { apiClient, type CorrectEntryRequest, type LedgerResponseDto } from '../../api/client';
@@ -181,10 +183,10 @@ export function CorrectionDialog({
     const localErrors: Record<string, string> = {};
 
     if (!isMeaningfulReason(trimmedReason)) {
-      localErrors['reason'] = 'Alasan koreksi wajib diisi.';
+      localErrors['reason'] = t("Alasan koreksi wajib diisi.", "Enter a reason for the correction.");
     }
     if (!isLocalDate(trimmedDate)) {
-      localErrors['date'] = 'Tanggal transaksi harus valid (YYYY-MM-DD).';
+      localErrors['date'] = t("Tanggal transaksi harus valid (YYYY-MM-DD).", "Use a valid date (YYYY-MM-DD).");
     } else if (trimmedDate < ledger.masjid.startDate) {
       localErrors['date'] = `Tanggal tidak boleh sebelum mulai pembukuan (${formatDate(ledger.masjid.startDate)}).`;
     }
@@ -196,19 +198,19 @@ export function CorrectionDialog({
 
     if (kind === 'transfer') {
       if (fundId === toFundId && accountId === toAccountId) {
-        localErrors['toAccountId'] = 'Dana atau akun tujuan harus berbeda dengan sumber.';
+        localErrors['toAccountId'] = t("Dana atau akun tujuan harus berbeda dengan sumber.", "Choose a different destination account or fund.");
       }
       if (!isMeaningfulReason(transferReason.trim())) {
-        localErrors['transferReason'] = 'Alasan pemindahan dana wajib diisi.';
+        localErrors['transferReason'] = t("Alasan pemindahan dana wajib diisi.", "Enter a transfer reason.");
       }
     } else if (categoryId === '') {
-      localErrors['categoryId'] = 'Kategori wajib dipilih.';
+      localErrors['categoryId'] = t("Kategori wajib dipilih.", "Select a category.");
     }
 
     if (Object.keys(localErrors).length > 0 || !parsedAmount.ok) {
       setFieldErrors(localErrors);
       setGeneralErrors([]);
-      setAlertMessage('Periksa kembali isian koreksi di bawah ini.');
+      setAlertMessage(t("Periksa kembali isian koreksi di bawah ini.", "Check the correction details."));
       setErrorCode('VALIDATION_ERROR');
       return;
     }
@@ -303,7 +305,7 @@ export function CorrectionDialog({
       }
 
       pendingIdsRef.current = null;
-      await onSaved('Koreksi tersimpan. Catatan asal tetap terlihat dengan penanda Dikoreksi.');
+      await onSaved(t("Koreksi tersimpan. Catatan asal tetap terlihat dengan penanda Dikoreksi.", "Correction saved. The original remains visible."));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -317,7 +319,7 @@ export function CorrectionDialog({
     try {
       const fresh = await onReloadLedger();
       if (fresh === null) {
-        setAlertMessage('Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.');
+        setAlertMessage(t("Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.", "Unable to reload. Check your connection."));
         return;
       }
       const deepReversals = fresh.hasMore
@@ -335,10 +337,10 @@ export function CorrectionDialog({
       setGeneralErrors([]);
       setReloadNotice(
         targetStatus === 'active'
-          ? 'Data kas terbaru dimuat. Periksa isian Anda lalu klik Simpan koreksi.'
+          ? t("Data kas terbaru dimuat. Periksa isian Anda lalu klik Simpan koreksi.", "Ledger updated. Check and save again.")
           : targetStatus === 'corrected'
-            ? 'Data kas terbaru dimuat, namun transaksi ini sudah dikoreksi oleh pengurus lain.'
-            : 'Data kas terbaru dimuat, namun transaksi ini tidak ditemukan lagi.',
+            ? t("Data kas terbaru dimuat, namun transaksi ini sudah dikoreksi oleh pengurus lain.", "This transaction was already corrected.")
+            : t("Data kas terbaru dimuat, namun transaksi ini tidak ditemukan lagi.", "This transaction is unavailable."),
       );
     } finally {
       setReloading(false);
@@ -354,12 +356,9 @@ export function CorrectionDialog({
   const summaryItems = buildAlertItems(prefix, fieldErrors, generalErrors);
 
   return (
-    <Modal title="Koreksi catatan kas" onClose={onClose} initialFocusId={`${prefix}-reason`}>
-      <p className="muted">
-        Asal: {ENTRY_KIND_LABEL[target.kind]} {formatDate(target.date)} ({formatRupiah(origAmount)}){' '}
-        {entryCellsLabel(target, ledger.funds, ledger.accounts)}. Catatan asal tidak dihapus; sistem
-        membuat pembalik dan pengganti sekaligus.
-      </p>
+    <Modal title={t("Koreksi catatan kas", "Correct transaction")} onClose={onClose} initialFocusId={`${prefix}-reason`}>
+      <p className="muted"> {t("Asal:", "Original:")} {ENTRY_KIND_LABEL[target.kind]} {formatDate(target.date)} ({formatRupiah(origAmount)}){' '}
+        {entryCellsLabel(target, ledger.funds, ledger.accounts)}{t(". Catatan asal tidak dihapus; sistem membuat pembalik dan pengganti sekaligus.", ". Corrections reverse and replace the original.")} </p>
 
       <StatusBanner message={reloadNotice} tone="info" />
 
@@ -373,9 +372,7 @@ export function CorrectionDialog({
               onClick={() => {
                 void executeSubmit(false);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         ) : null}
         {errorCode === 'STALE_REVISION' ? (
@@ -388,7 +385,7 @@ export function CorrectionDialog({
                 void handleReload();
               }}
             >
-              {reloading ? 'Memuat ulang...' : 'Muat ulang data terbaru'}
+              {reloading ? t("Memuat ulang...", "Reloading...") : t("Muat ulang data terbaru", "Reload latest data")}
             </button>
           </div>
         ) : null}
@@ -397,7 +394,7 @@ export function CorrectionDialog({
       <form className="form" noValidate onSubmit={handleFormSubmit}>
         <TextField
           id={`${prefix}-reason`}
-          label="Alasan koreksi"
+          label={t("Alasan koreksi", "Reason for correction")}
           value={reason}
           onChange={(value) => {
             setReason(value);
@@ -406,13 +403,13 @@ export function CorrectionDialog({
           multiline
           required
           disabled={busy}
-          placeholder="Contoh: Salah nominal kotak Jumat atau salah akun"
-          hint="Wajib diisi. Disimpan sebagai catatan internal."
+          placeholder={t("Contoh: Salah nominal kotak Jumat atau salah akun", "Example: Wrong amount or account")}
+          hint={t("Wajib diisi. Disimpan sebagai catatan internal.", "Required. Kept private.")}
           error={fieldErrors['reason']}
         />
 
         <fieldset className="choice">
-          <legend>Jenis catatan pengganti</legend>
+          <legend>{t("Jenis catatan pengganti", "Replacement type")}</legend>
           <div className="choice-track">
             <div className="choice-item choice-income">
               <input
@@ -428,7 +425,7 @@ export function CorrectionDialog({
               />
               <label htmlFor={`${prefix}-rep-income`}>
                 <ArrowDownLeftIcon />
-                <span>Masuk</span>
+                <span>{t("Masuk", "Income")}</span>
               </label>
             </div>
             <div className="choice-item choice-expense">
@@ -445,7 +442,7 @@ export function CorrectionDialog({
               />
               <label htmlFor={`${prefix}-rep-expense`}>
                 <ArrowUpRightIcon />
-                <span>Keluar</span>
+                <span>{t("Keluar", "Expenses")}</span>
               </label>
             </div>
             <div className="choice-item choice-transfer">
@@ -462,7 +459,7 @@ export function CorrectionDialog({
               />
               <label htmlFor={`${prefix}-rep-transfer`}>
                 <ArrowLeftRightIcon />
-                <span>Pindah</span>
+                <span>{t("Pindah", "Transfer")}</span>
               </label>
             </div>
           </div>
@@ -471,19 +468,19 @@ export function CorrectionDialog({
         <div className="field-amount">
           <TextField
             id={`${prefix}-amount`}
-            label="Nominal pengganti (Rp)"
+            label={`Nominal pengganti (${unit()})`}
             value={amountText}
             onChange={(next) => {
               setAmountText(formatLiveAmountText(next));
               if (errorCode !== 'NETWORK_ERROR') resetNonNetworkIds();
             }}
-            inputMode={isExpression ? 'text' : 'numeric'}
+            inputMode={foreign() ? 'decimal' : isExpression ? 'text' : 'numeric'}
             required
             disabled={busy}
             placeholder="0"
             error={fieldErrors['amount']}
           />
-          <div className="amount-toolbar">
+          {!foreign() && <div className="amount-toolbar">
             <button
               type="button"
               className="button-secondary button-compact"
@@ -494,7 +491,7 @@ export function CorrectionDialog({
             >
               +000
             </button>
-          </div>
+          </div>}
           {evalPreview !== null ? (
             <p
               className={
@@ -509,7 +506,7 @@ export function CorrectionDialog({
         <div className="field-row">
           <SelectField
             id={`${prefix}-fundId`}
-            label={kind === 'transfer' ? 'Dana asal' : 'Dana'}
+            label={kind === 'transfer' ? t("Dana asal", "Source fund") : t("Dana", "Fund")}
             value={fundId}
             options={fundOptions}
             onChange={(value) => {
@@ -521,7 +518,7 @@ export function CorrectionDialog({
           />
           <SelectField
             id={`${prefix}-accountId`}
-            label={kind === 'transfer' ? 'Akun asal' : 'Akun'}
+            label={kind === 'transfer' ? t("Akun asal", "Source account") : t("Akun", "Account")}
             value={accountId}
             options={accountOptions}
             onChange={setAccountId}
@@ -535,7 +532,7 @@ export function CorrectionDialog({
             <div className="field-row">
               <SelectField
                 id={`${prefix}-toFundId`}
-                label="Dana tujuan"
+                label={t("Dana tujuan", "Destination fund")}
                 value={toFundId}
                 options={fundOptions}
                 onChange={setToFundId}
@@ -544,7 +541,7 @@ export function CorrectionDialog({
               />
               <SelectField
                 id={`${prefix}-toAccountId`}
-                label="Akun tujuan"
+                label={t("Akun tujuan", "Destination account")}
                 value={toAccountId}
                 options={accountOptions}
                 onChange={setToAccountId}
@@ -554,10 +551,8 @@ export function CorrectionDialog({
             </div>
             {sourceIsRestricted ? (
               <div className="restricted-box" role="note">
-                <p className="restricted-box-title">Peringatan Dana Terikat</p>
-                <p className="muted">
-                  Dana asal ({selectedSourceFund.name}) ditandai sebagai Dana Terikat.
-                </p>
+                <p className="restricted-box-title">{t("Peringatan Dana Terikat", "Restricted fund warning")}</p>
+                <p className="muted"> {t("Dana asal (", "Source fund (")}{selectedSourceFund.name}{t(") ditandai sebagai Dana Terikat.", ") is restricted.")} </p>
                 <div className="field-check">
                   <input
                     id={`${prefix}-confirm-restricted`}
@@ -568,27 +563,25 @@ export function CorrectionDialog({
                       setConfirmRestricted(event.currentTarget.checked);
                     }}
                   />
-                  <label htmlFor={`${prefix}-confirm-restricted`}>
-                    Konfirmasi transfer dari Dana Terikat
-                  </label>
+                  <label htmlFor={`${prefix}-confirm-restricted`}> {t("Konfirmasi transfer dari Dana Terikat", "Confirm transfer from restricted fund")} </label>
                 </div>
               </div>
             ) : null}
             <TextField
               id={`${prefix}-transferReason`}
-              label="Alasan pemindahan dana"
+              label={t("Alasan pemindahan dana", "Reason for transfer")}
               value={transferReason}
               onChange={setTransferReason}
               required
               disabled={busy}
-              placeholder="Contoh: Setor tunai ke rekening bank"
+              placeholder={t("Contoh: Setor tunai ke rekening bank", "Example: Cash deposit")}
               error={fieldErrors['transferReason']}
             />
           </>
         ) : (
           <SelectField
             id={`${prefix}-categoryId`}
-            label="Kategori"
+            label={t("Kategori", "Category")}
             value={categoryId}
             options={categoryOptions}
             onChange={setCategoryId}
@@ -599,7 +592,7 @@ export function CorrectionDialog({
 
         <TextField
           id={`${prefix}-date`}
-          label="Tanggal transaksi"
+          label={t("Tanggal transaksi", "Transaction date")}
           type="date"
           value={date}
           onChange={setDate}
@@ -610,7 +603,7 @@ export function CorrectionDialog({
 
         <TextField
           id={`${prefix}-publicNote`}
-          label="Keterangan publik (opsional)"
+          label={t("Keterangan publik (opsional)", "Public description (optional)")}
           value={publicNote}
           onChange={setPublicNote}
           disabled={busy}
@@ -620,7 +613,7 @@ export function CorrectionDialog({
         {kind === 'income' ? (
           <TextField
             id={`${prefix}-donorName`}
-            label="Nama donatur (opsional)"
+            label={t("Nama donatur (opsional)", "Donor name (optional)")}
             value={donorName}
             onChange={setDonorName}
             disabled={busy}
@@ -630,7 +623,7 @@ export function CorrectionDialog({
 
         <TextField
           id={`${prefix}-privateNote`}
-          label="Catatan internal (tidak tampil di laporan publik)"
+          label={t("Catatan internal (tidak tampil di laporan publik)", "Internal notes (excluded from public reports)")}
           value={privateNote}
           onChange={setPrivateNote}
           multiline
@@ -639,19 +632,17 @@ export function CorrectionDialog({
         />
 
         <div className="actions">
-          <button type="button" className="button-secondary" disabled={busy} onClick={onClose}>
-            Batal
-          </button>
+          <button type="button" className="button-secondary" disabled={busy} onClick={onClose}> {t("Batal", "Cancel")} </button>
           <button type="submit" className="button-primary" disabled={busy}>
-            {busy ? 'Menyimpan...' : 'Simpan koreksi'}
+            {busy ? t("Menyimpan...", "Saving...") : t("Simpan koreksi", "Save correction")}
           </button>
         </div>
       </form>
 
       {confirmRestrictedDialog ? (
         <ConfirmDialog
-          title="Konfirmasi Transfer Dana Terikat"
-          confirmLabel="Ya, lanjutkan transfer"
+          title={t("Konfirmasi Transfer Dana Terikat", "Confirm restricted transfer")}
+          confirmLabel={t("Ya, lanjutkan transfer", "Yes, transfer")}
           onCancel={() => {
             setConfirmRestrictedDialog(false);
           }}
@@ -661,10 +652,7 @@ export function CorrectionDialog({
             void executeSubmit(true);
           }}
         >
-          <p>
-            Dana asal <strong>{selectedSourceFund?.name ?? 'Dana Terikat'}</strong> ditandai sebagai
-            Dana Terikat. Pastikan pemindahan ini sesuai peruntukannya.
-          </p>
+          <p> {t("Dana asal", "Source fund")} <strong>{selectedSourceFund?.name ?? t("Dana Terikat", "Restricted fund")}</strong> {t("ditandai sebagai Dana Terikat. Pastikan pemindahan ini sesuai peruntukannya.", "is restricted. Verify permitted use.")} </p>
         </ConfirmDialog>
       ) : null}
     </Modal>

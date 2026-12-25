@@ -31,3 +31,11 @@ Setiap gelombang memiliki rencana implementasi (`writing-plans`), gerbang penguj
 - Jika ditemukan kebocoran data lintas masjid atau kebocoran PII pada endpoint publik: hentikan deploy segera, blokir endpoint terdampak, tambahkan tes regresi integrasi sebelum deploy ulang.
 - Migrasi D1 wajib bersifat *forward-safe* (ekspor backup D1 sebelum migrasi produksi); setiap masjid tetap memiliki tombol ekspor JSON penuh agar data tidak pernah terkunci.
 - Fitur yang tetap dikecualikan: payment gateway, WA bot tidak resmi, AI berbayar, billing/paywall, dan iklan.
+
+## Urutan rilis Ramadan
+
+1. Jalankan lima pemeriksaan di AGENTS.md. Cocokkan akun, Worker dan ID D1 dengan wrangler.jsonc. Verifikasi titik pemulihan lewat `npx wrangler d1 time-travel info masjid-lokal-db`. Uji pemulihan terisolasi dan migrasi salinan. Hentikan jika ada selisih nominal.
+2. Pastikan hanya 0004_currency.sql yang tertunda pada produksi versi 0003. Setelah izin rilis, jalankan `npx wrangler d1 migrations apply masjid-lokal-db --remote`. Periksa kembali jumlah buku, transaksi dan saldo tanpa mencetak data privat.
+3. Jalankan `npx wrangler deploy --var ENABLE_FOREIGN_CURRENCY:false`. Uji pembaca kompatibel, halaman publik dan demo dua bahasa.
+4. Jalankan `npx wrangler deploy --var ENABLE_FOREIGN_CURRENCY:true` untuk mengaktifkan pembuatan buku asing. Pertahankan opsi ini pada rilis berikutnya selama fitur aktif. Periksa versi Worker dan demo tanpa menulis transaksi produksi.
+5. Jika bermasalah, gunakan pembaca kompatibel terakhir dengan sakelar false. Jangan menghapus kolom atau mengembalikan pembaca khusus IDR setelah ada buku asing. Pemulihan D1 ke waktu lampau berisiko membuang transaksi berikutnya dan memerlukan keputusan tersendiri.

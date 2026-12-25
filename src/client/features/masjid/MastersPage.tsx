@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { NAME_MAX } from '../../../domain/limits';
 import { textLength } from '../../../domain/primitives';
@@ -22,31 +23,31 @@ interface MastersPageProps {
 }
 
 const ICON_OPTIONS: readonly SelectOption[] = [
-  { value: 'inbox', label: 'Kotak masuk' },
-  { value: 'heart', label: 'Donasi / Hati' },
-  { value: 'zap', label: 'Listrik & Air' },
-  { value: 'building', label: 'Bangunan Masjid' },
-  { value: 'users', label: 'Petugas / Jamaah' },
-  { value: 'gift', label: 'Sosial / Kegiatan' },
-  { value: 'wallet', label: 'Dompet / Kas' },
-  { value: 'layers', label: 'Program / Dana' },
-  { value: 'tag', label: 'Label Umum' },
+  { value: 'inbox', label: t("Kotak masuk", "Inbox") },
+  { value: 'heart', label: t("Donasi / Hati", "Donations / Heart") },
+  { value: 'zap', label: t("Listrik & Air", "Utilities") },
+  { value: 'building', label: t("Bangunan Masjid", "Mosque") },
+  { value: 'users', label: t("Petugas / Jamaah", "Staff / Community") },
+  { value: 'gift', label: t("Sosial / Kegiatan", "Community activities") },
+  { value: 'wallet', label: t("Dompet / Kas", "Wallet / Cash") },
+  { value: 'layers', label: t("Program / Dana", "Program / Fund") },
+  { value: 'tag', label: t("Label Umum", "General") },
 ];
 
 const COLOR_OPTIONS: readonly SelectOption[] = [
-  { value: 'emerald', label: 'Hijau Zamrud' },
-  { value: 'teal', label: 'Hijau Toska' },
-  { value: 'blue', label: 'Biru' },
-  { value: 'amber', label: 'Kuning Emas' },
-  { value: 'violet', label: 'Ungu' },
-  { value: 'rose', label: 'Merah Mawar' },
-  { value: 'slate', label: 'Abu-abu' },
-  { value: 'indigo', label: 'Biru Indigo' },
+  { value: 'emerald', label: t("Hijau Zamrud", "Emerald") },
+  { value: 'teal', label: t("Hijau Toska", "Teal") },
+  { value: 'blue', label: t("Biru", "Blue") },
+  { value: 'amber', label: t("Kuning Emas", "Gold") },
+  { value: 'violet', label: t("Ungu", "Purple") },
+  { value: 'rose', label: t("Merah Mawar", "Rose") },
+  { value: 'slate', label: t("Abu-abu", "Grey") },
+  { value: 'indigo', label: t("Biru Indigo", "Indigo") },
 ];
 
 const CATEGORY_KIND_OPTIONS: readonly SelectOption[] = [
-  { value: 'income', label: 'Uang masuk' },
-  { value: 'expense', label: 'Uang keluar' },
+  { value: 'income', label: t("Uang masuk", "Income") },
+  { value: 'expense', label: t("Uang keluar", "Expenses") },
 ];
 
 interface CreateCommandRef {
@@ -160,7 +161,7 @@ export function MastersPage({
     const len = textLength(trimmed);
     if (len < 1 || len > NAME_MAX) {
       setFieldErrors({ name: `Nama wajib diisi antara 1 hingga ${String(NAME_MAX)} karakter.` });
-      setAlertMessage('Periksa kembali nama master yang akan ditambahkan.');
+      setAlertMessage(t("Periksa kembali nama master yang akan ditambahkan.", "Check the name."));
       return;
     }
 
@@ -213,7 +214,7 @@ export function MastersPage({
           resetCreateCommand();
           await onReloadWorkspace();
           setAlertMessage(
-            'Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan klik Tambah lagi.',
+            t("Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan klik Tambah lagi.", "Another administrator changed the ledger. Review before saving."),
           );
           return;
         }
@@ -285,7 +286,7 @@ export function MastersPage({
     const len = textLength(trimmed);
     if (len < 1 || len > NAME_MAX) {
       setFieldErrors({ editName: `Nama wajib diisi antara 1 hingga ${String(NAME_MAX)} karakter.` });
-      setAlertMessage('Periksa kembali nama master yang diubah.');
+      setAlertMessage(t("Periksa kembali nama master yang diubah.", "Check your changes."));
       return;
     }
 
@@ -319,7 +320,7 @@ export function MastersPage({
           resetEditCommand();
           await onReloadWorkspace();
           setAlertMessage(
-            'Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan simpan perubahan lagi.',
+            t("Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan simpan perubahan lagi.", "The ledger changed. Review before editing."),
           );
           return;
         }
@@ -364,7 +365,7 @@ export function MastersPage({
         if (res.error.code === 'STALE_REVISION') {
           await onReloadWorkspace();
           setAlertMessage(
-            'Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan coba lagi.',
+            t("Data kas telah diubah oleh pengurus lain. Revisi terbaru sudah dimuat ulang, silakan coba lagi.", "The ledger changed. Review before archiving."),
           );
           return;
         }
@@ -386,21 +387,16 @@ export function MastersPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Master kas masjid">
+      <section className="panel" aria-label={t("Master kas masjid", "Ledger settings")}>
         <div className="hub-page-head">
           <div>
-            <h2>Master Kas (Dana, Akun & Kategori)</h2>
-            <p className="muted">
-              Kelola pos dana, akun kas/bank, dan kategori. Master lama diarsipkan agar riwayat
-              tetap utuh.
-            </p>
+            <h2>{t("Master Kas (Dana, Akun & Kategori)", "Funds, accounts and categories")}</h2>
+            <p className="muted"> {t("Kelola pos dana, akun kas/bank, dan kategori. Master lama diarsipkan agar riwayat tetap utuh.", "Manage funds, accounts and categories. Archived items remain in historical entries.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
-        <div className="choice-track" role="group" aria-label="Jenis master kas">
+        <div className="choice-track" role="group" aria-label={t("Jenis master kas", "Item type")}>
           <button
             type="button"
             className={
@@ -410,8 +406,7 @@ export function MastersPage({
             onClick={() => {
               switchMasterTab('funds');
             }}
-          >
-            Dana ({String(ledger.funds.length)})
+          > {t("Dana (", "Funds (")}{String(ledger.funds.length)})
           </button>
           <button
             type="button"
@@ -424,8 +419,7 @@ export function MastersPage({
             onClick={() => {
               switchMasterTab('accounts');
             }}
-          >
-            Akun ({String(ledger.accounts.length)})
+          > {t("Akun (", "Accounts (")}{String(ledger.accounts.length)})
           </button>
           <button
             type="button"
@@ -438,8 +432,7 @@ export function MastersPage({
             onClick={() => {
               switchMasterTab('categories');
             }}
-          >
-            Kategori ({String(ledger.categories.length)})
+          > {t("Kategori (", "Categories (")}{String(ledger.categories.length)})
           </button>
         </div>
       </section>
@@ -448,23 +441,23 @@ export function MastersPage({
       <FormAlert message={alertMessage} items={alertItems} />
 
       {canWrite ? (
-        <section className="panel" aria-label="Tambah master kas baru">
+        <section className="panel" aria-label={t("Tambah master kas baru", "Add item")}>
           <h3>
             {activeType === 'funds'
-              ? 'Tambah Pos Dana Baru'
+              ? t("Tambah Pos Dana Baru", "Add fund")
               : activeType === 'accounts'
-                ? 'Tambah Akun Kas / Bank Baru'
-                : 'Tambah Kategori Transaksi Baru'}
+                ? t("Tambah Akun Kas / Bank Baru", "Add cash or bank account")
+                : t("Tambah Kategori Transaksi Baru", "Add category")}
           </h3>
           <form className="form" noValidate onSubmit={(e) => void handleCreateSubmit(e)}>
             <TextField
               id={`${prefix}-name`}
               label={
                 activeType === 'funds'
-                  ? 'Nama dana'
+                  ? t("Nama dana", "Fund name")
                   : activeType === 'accounts'
-                    ? 'Nama akun'
-                    : 'Nama kategori'
+                    ? t("Nama akun", "Account name")
+                    : t("Nama kategori", "Category name")
               }
               value={newName}
               onChange={(val) => {
@@ -473,10 +466,10 @@ export function MastersPage({
               }}
               placeholder={
                 activeType === 'funds'
-                  ? 'Contoh: Dana Yatim & Dhuafa'
+                  ? t("Contoh: Dana Yatim & Dhuafa", "Example: Orphan relief")
                   : activeType === 'accounts'
-                    ? 'Contoh: Rekening BSI'
-                    : 'Contoh: Wakaf Tunai'
+                    ? t("Contoh: Rekening BSI", "Example: BSI account")
+                    : t("Contoh: Wakaf Tunai", "Example: Endowment")
               }
               required
               disabled={busy}
@@ -495,13 +488,8 @@ export function MastersPage({
                     setNewRestricted(e.currentTarget.checked);
                   }}
                 />
-                <label htmlFor={`${prefix}-isRestricted`}>
-                  Tandai sebagai Dana Terikat
-                </label>
-                <p className="field-hint">
-                  Pindah dana keluar dari Dana Terikat akan menampilkan peringatan konfirmasi
-                  kepada pengurus.
-                </p>
+                <label htmlFor={`${prefix}-isRestricted`}> {t("Tandai sebagai Dana Terikat", "Mark as restricted")} </label>
+                <p className="field-hint"> {t("Pindah dana keluar dari Dana Terikat akan menampilkan peringatan konfirmasi kepada pengurus.", "Transfers from this fund require confirmation.")} </p>
               </div>
             ) : null}
 
@@ -509,7 +497,7 @@ export function MastersPage({
               <>
                 <SelectField
                   id={`${prefix}-kind`}
-                  label="Jenis transaksi"
+                  label={t("Jenis transaksi", "Transaction type")}
                   value={newCatKind}
                   options={CATEGORY_KIND_OPTIONS}
                   onChange={(val) => {
@@ -521,7 +509,7 @@ export function MastersPage({
                 <div className="field-row">
                   <SelectField
                     id={`${prefix}-icon`}
-                    label="Ikon"
+                    label={t("Ikon", "Icon")}
                     value={newCatIcon}
                     options={ICON_OPTIONS}
                     onChange={(val) => {
@@ -532,7 +520,7 @@ export function MastersPage({
                   />
                   <SelectField
                     id={`${prefix}-color`}
-                    label="Warna lingkaran"
+                    label={t("Warna lingkaran", "Circle color")}
                     value={newCatColor}
                     options={COLOR_OPTIONS}
                     onChange={(val) => {
@@ -546,25 +534,25 @@ export function MastersPage({
                   <span className={`cat-circle ${categoryCircleClass(newCatColor)}`}>
                     <CategoryIcon name={newCatIcon} />
                   </span>
-                  <span className="muted">Pratinjau ikon kategori</span>
+                  <span className="muted">{t("Pratinjau ikon kategori", "Category icon preview")}</span>
                 </div>
               </>
             ) : null}
 
             <button type="submit" className="button-primary" disabled={busy}>
-              {busy ? 'Menyimpan...' : '+ Tambah'}
+              {busy ? t("Menyimpan...", "Saving...") : '+ Tambah'}
             </button>
           </form>
         </section>
       ) : null}
 
       {editing?.type === activeType && canWrite ? (
-        <section className="panel" aria-label="Ubah master kas">
-          <h3>Ubah Item Terpilih</h3>
+        <section className="panel" aria-label={t("Ubah master kas", "Edit item")}>
+          <h3>{t("Ubah Item Terpilih", "Edit selection")}</h3>
           <form className="form" noValidate onSubmit={(e) => void handleSaveEdit(e)}>
             <TextField
               id={`${prefix}-editName`}
-              label="Nama baru"
+              label={t("Nama baru", "New name")}
               value={editing.name}
               onChange={(val) => {
                 resetEditCommand();
@@ -590,9 +578,7 @@ export function MastersPage({
                     );
                   }}
                 />
-                <label htmlFor={`${prefix}-editRestricted`}>
-                  Tandai sebagai Dana Terikat
-                </label>
+                <label htmlFor={`${prefix}-editRestricted`}> {t("Tandai sebagai Dana Terikat", "Mark as restricted")} </label>
               </div>
             ) : null}
 
@@ -600,7 +586,7 @@ export function MastersPage({
               <div className="field-row">
                 <SelectField
                   id={`${prefix}-editIcon`}
-                  label="Ikon"
+                  label={t("Ikon", "Icon")}
                   value={editing.icon}
                   options={ICON_OPTIONS}
                   onChange={(val) => {
@@ -611,7 +597,7 @@ export function MastersPage({
                 />
                 <SelectField
                   id={`${prefix}-editColor`}
-                  label="Warna"
+                  label={t("Warna", "Color")}
                   value={editing.color}
                   options={COLOR_OPTIONS}
                   onChange={(val) => {
@@ -625,7 +611,7 @@ export function MastersPage({
 
             <div className="actions">
               <button type="submit" className="button-primary" disabled={busy}>
-                {busy ? 'Menyimpan...' : 'Simpan Perubahan'}
+                {busy ? t("Menyimpan...", "Saving...") : t("Simpan Perubahan", "Save changes")}
               </button>
               <button
                 type="button"
@@ -636,17 +622,15 @@ export function MastersPage({
                   setEditing(null);
                   setFieldErrors({});
                 }}
-              >
-                Batal
-              </button>
+              > {t("Batal", "Cancel")} </button>
             </div>
           </form>
         </section>
       ) : null}
 
       {activeType === 'funds' ? (
-        <section className="panel" aria-label="Daftar pos dana">
-          <h3>Daftar Pos Dana</h3>
+        <section className="panel" aria-label={t("Daftar pos dana", "Fund list")}>
+          <h3>{t("Daftar Pos Dana", "Funds")}</h3>
           <ul className="hub-list">
             {ledger.funds.map((fund) => {
               const cannotArchive = !fund.archived && activeFundsCount <= 1;
@@ -656,12 +640,12 @@ export function MastersPage({
                     <span className="hub-row-title">{fund.name}</span>
                     <div className="entry-badges">
                       {fund.isRestricted ? (
-                        <span className="restricted-tag">Dana Terikat</span>
+                        <span className="restricted-tag">{t("Dana Terikat", "Restricted fund")}</span>
                       ) : (
-                        <span className="entry-badge entry-badge-neutral">Dana Umum</span>
+                        <span className="entry-badge entry-badge-neutral">{t("Dana Umum", "General fund")}</span>
                       )}
                       {fund.archived ? (
-                        <span className="entry-badge entry-badge-warning">Diarsipkan</span>
+                        <span className="entry-badge entry-badge-warning">{t("Diarsipkan", "Archived")}</span>
                       ) : null}
                     </div>
                   </div>
@@ -674,9 +658,7 @@ export function MastersPage({
                         onClick={() => {
                           startEditingFund(fund);
                         }}
-                      >
-                        Ubah
-                      </button>
+                      > {t("Ubah", "Edit")} </button>
                       <button
                         type="button"
                         className="button-secondary button-compact"
@@ -690,7 +672,7 @@ export function MastersPage({
                           });
                         }}
                       >
-                        {fund.archived ? 'Aktifkan' : 'Arsipkan'}
+                        {fund.archived ? t("Aktifkan", "Activate") : t("Arsipkan", "Archive")}
                       </button>
                     </div>
                   ) : null}
@@ -702,8 +684,8 @@ export function MastersPage({
       ) : null}
 
       {activeType === 'accounts' ? (
-        <section className="panel" aria-label="Daftar akun kas dan bank">
-          <h3>Daftar Akun Kas / Bank</h3>
+        <section className="panel" aria-label={t("Daftar akun kas dan bank", "Cash and bank accounts")}>
+          <h3>{t("Daftar Akun Kas / Bank", "Accounts")}</h3>
           <ul className="hub-list">
             {ledger.accounts.map((account) => {
               const cannotArchive = !account.archived && activeAccountsCount <= 1;
@@ -713,7 +695,7 @@ export function MastersPage({
                     <span className="hub-row-title">{account.name}</span>
                     {account.archived ? (
                       <div className="entry-badges">
-                        <span className="entry-badge entry-badge-warning">Diarsipkan</span>
+                        <span className="entry-badge entry-badge-warning">{t("Diarsipkan", "Archived")}</span>
                       </div>
                     ) : null}
                   </div>
@@ -726,9 +708,7 @@ export function MastersPage({
                         onClick={() => {
                           startEditingAccount(account);
                         }}
-                      >
-                        Ubah
-                      </button>
+                      > {t("Ubah", "Edit")} </button>
                       <button
                         type="button"
                         className="button-secondary button-compact"
@@ -742,7 +722,7 @@ export function MastersPage({
                           });
                         }}
                       >
-                        {account.archived ? 'Aktifkan' : 'Arsipkan'}
+                        {account.archived ? t("Aktifkan", "Activate") : t("Arsipkan", "Archive")}
                       </button>
                     </div>
                   ) : null}
@@ -754,8 +734,8 @@ export function MastersPage({
       ) : null}
 
       {activeType === 'categories' ? (
-        <section className="panel" aria-label="Daftar kategori transaksi">
-          <h3>Daftar Kategori</h3>
+        <section className="panel" aria-label={t("Daftar kategori transaksi", "Transaction categories")}>
+          <h3>{t("Daftar Kategori", "Categories")}</h3>
           <ul className="hub-list">
             {ledger.categories.map((cat) => {
               const activePeerCount =
@@ -777,10 +757,10 @@ export function MastersPage({
                               : 'entry-badge entry-badge-danger'
                           }
                         >
-                          {cat.kind === 'income' ? 'Uang masuk' : 'Uang keluar'}
+                          {cat.kind === 'income' ? t("Uang masuk", "Income") : t("Uang keluar", "Expenses")}
                         </span>
                         {cat.archived ? (
-                          <span className="entry-badge entry-badge-warning">Diarsipkan</span>
+                          <span className="entry-badge entry-badge-warning">{t("Diarsipkan", "Archived")}</span>
                         ) : null}
                       </div>
                     </div>
@@ -794,9 +774,7 @@ export function MastersPage({
                         onClick={() => {
                           startEditingCategory(cat);
                         }}
-                      >
-                        Ubah
-                      </button>
+                      > {t("Ubah", "Edit")} </button>
                       <button
                         type="button"
                         className="button-secondary button-compact"
@@ -810,7 +788,7 @@ export function MastersPage({
                           });
                         }}
                       >
-                        {cat.archived ? 'Aktifkan' : 'Arsipkan'}
+                        {cat.archived ? t("Aktifkan", "Activate") : t("Arsipkan", "Archive")}
                       </button>
                     </div>
                   ) : null}
@@ -828,7 +806,7 @@ export function MastersPage({
               ? `Arsipkan "${archiveConfirm.name}"?`
               : `Aktifkan kembali "${archiveConfirm.name}"?`
           }
-          confirmLabel={archiveConfirm.nextArchived ? 'Arsipkan' : 'Aktifkan'}
+          confirmLabel={archiveConfirm.nextArchived ? t("Arsipkan", "Archive") : t("Aktifkan", "Activate")}
           onConfirm={() => {
             void handleConfirmArchive();
           }}
@@ -838,8 +816,8 @@ export function MastersPage({
         >
           <p>
             {archiveConfirm.nextArchived
-              ? 'Item yang diarsipkan tidak muncul pada formulir pencatatan baru, tetapi riwayat transaksi lama tetap aman.'
-              : 'Item akan muncul kembali di pilihan pencatatan transaksi baru.'}
+              ? t("Item yang diarsipkan tidak muncul pada formulir pencatatan baru, tetapi riwayat transaksi lama tetap aman.", "Archived items are hidden from new entry forms.")
+              : t("Item akan muncul kembali di pilihan pencatatan transaksi baru.", "The item will be available again.")}
           </p>
         </ConfirmDialog>
       ) : null}

@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Id } from '../../../domain/model';
 import type { EntryDto, FridayScheduleDto, TargetDto } from '../../../shared/contracts';
@@ -458,7 +459,7 @@ export function SummaryPage({
 
   const filterFundOptions = useMemo(
     () => [
-      { value: '', label: 'Semua dana' },
+      { value: '', label: t("Semua dana", "All funds") },
       ...ledger.funds.map((f) => ({
         value: f.id,
         label: f.archived ? `${f.name} (diarsipkan)` : f.name,
@@ -469,7 +470,7 @@ export function SummaryPage({
 
   const filterAccountOptions = useMemo(
     () => [
-      { value: '', label: 'Semua akun' },
+      { value: '', label: t("Semua akun", "All accounts") },
       ...ledger.accounts.map((a) => ({
         value: a.id,
         label: a.archived ? `${a.name} (diarsipkan)` : a.name,
@@ -480,7 +481,7 @@ export function SummaryPage({
 
   const filterCategoryOptions = useMemo(
     () => [
-      { value: '', label: 'Semua kategori' },
+      { value: '', label: t("Semua kategori", "All categories") },
       ...ledger.categories.map((c) => ({
         value: c.id,
         label: c.archived ? `${c.name} (diarsipkan)` : c.name,
@@ -558,20 +559,20 @@ export function SummaryPage({
 
       <div className="summary-stats">
         <div className="stat-card">
-          <span className="stat-label">Uang masuk</span>
+          <span className="stat-label">{t("Uang masuk", "Income")}</span>
           <span className="stat-value stat-income">{formatRupiah(ledger.summary.income)}</span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">Uang keluar</span>
+          <span className="stat-label">{t("Uang keluar", "Expenses")}</span>
           <span className="stat-value stat-expense">{formatRupiah(ledger.summary.expense)}</span>
         </div>
       </div>
 
-      <section className="balance-card" aria-label="Saldo per akun dan dana">
+      <section className="balance-card" aria-label={t("Saldo per akun dan dana", "Balances by account and fund")}>
         <div className="balance-group">
           <div className="balance-group-title">
             <WalletIcon />
-            <span>Akun</span>
+            <span>{t("Akun", "Account")}</span>
           </div>
           <ul>
             {visibleAccounts.map((account) => (
@@ -590,7 +591,7 @@ export function SummaryPage({
         <div className="balance-group">
           <div className="balance-group-title">
             <LayersIcon />
-            <span>Dana</span>
+            <span>{t("Dana", "Fund")}</span>
           </div>
           <ul>
             {visibleFunds.map((fund) => (
@@ -599,7 +600,7 @@ export function SummaryPage({
                   <span className="balance-item-name">
                     {masterDisplayName(ledger.funds, fund.id)}
                   </span>
-                  {fund.isRestricted ? <span className="restricted-tag">Dana Terikat</span> : null}
+                  {fund.isRestricted ? <span className="restricted-tag">{t("Dana Terikat", "Restricted fund")}</span> : null}
                 </span>
                 <span className="balance-item-amount">
                   {formatRupiah(ledger.balances.byFund[fund.id] ?? 0)}
@@ -611,9 +612,9 @@ export function SummaryPage({
       </section>
 
       {primaryTarget !== null ? (
-        <section className="target-mini-card" aria-label="Target dana aktif">
+        <section className="target-mini-card" aria-label={t("Target dana aktif", "Active goals")}>
           <div className="target-mini-head">
-            <span className="target-mini-eyebrow">Target Dana Aktif</span>
+            <span className="target-mini-eyebrow">{t("Target Dana Aktif", "Active fund goals")}</span>
             <span className="target-mini-percent tabular-nums">
               {String(primaryTarget.progress.percent)}%
             </span>
@@ -626,44 +627,43 @@ export function SummaryPage({
             aria-label={`Progres ${primaryTarget.title}`}
           />
           <div className="target-mini-meta">
-            <span className="tabular-nums">
-              Terkumpul {formatRupiah(primaryTarget.progress.collectedAmount)} dari{' '}
+            <span className="tabular-nums"> {t("Terkumpul", "Raised")} {formatRupiah(primaryTarget.progress.collectedAmount)} {t("dari", "of")}{' '}
               {formatRupiah(primaryTarget.targetAmount)}
             </span>
             {activeTargets.length > 1 ? (
-              <span>+{String(activeTargets.length - 1)} target lainnya</span>
+              <span>+{String(activeTargets.length - 1)} {t("target lainnya", "more goals")}</span>
             ) : null}
           </div>
         </section>
       ) : null}
 
       {upcomingFriday !== null ? (
-        <section className="target-mini-card" aria-label="Jadwal Jumat mendatang">
+        <section className="target-mini-card" aria-label={t("Jadwal Jumat mendatang", "Upcoming Friday services")}>
           <div className="target-mini-head">
-            <span className="target-mini-eyebrow">Jadwal Jumat Mendatang</span>
+            <span className="target-mini-eyebrow">{t("Jadwal Jumat Mendatang", "Upcoming Friday services")}</span>
             <span className="schedule-mini-date">{formatDate(upcomingFriday.fridayDate)}</span>
           </div>
-          <p className="target-mini-title">Khatib: {upcomingFriday.khatib}</p>
+          <p className="target-mini-title">{t("Khatib:", "Speaker:")} {upcomingFriday.khatib}</p>
           {upcomingFriday.imam.trim() !== '' || upcomingFriday.topic.trim() !== '' ? (
             <div className="target-mini-meta">
               {upcomingFriday.imam.trim() !== '' ? <span>Imam: {upcomingFriday.imam}</span> : null}
               {upcomingFriday.topic.trim() !== '' ? (
-                <span>Topik: {upcomingFriday.topic}</span>
+                <span>{t("Topik:", "Topic:")} {upcomingFriday.topic}</span>
               ) : null}
             </div>
           ) : null}
         </section>
       ) : null}
 
-      <section className="panel ledger-filter-panel" aria-label="Pencarian dan filter transaksi">
+      <section className="panel ledger-filter-panel" aria-label={t("Pencarian dan filter transaksi", "Search and filter transactions")}>
         <div className="search-row">
           <div className="field search-field">
-            <label htmlFor={`${prefix}-search`}>Cari catatan</label>
+            <label htmlFor={`${prefix}-search`}>{t("Cari catatan", "Search entries")}</label>
             <input
               id={`${prefix}-search`}
               type="text"
               value={filter.q}
-              placeholder="Cari keterangan, donatur, kategori..."
+              placeholder={t("Cari keterangan, donatur, kategori...", "Search notes, donors, categories...")}
               onChange={(event) => {
                 updateFilter({ q: event.currentTarget.value });
               }}
@@ -682,7 +682,7 @@ export function SummaryPage({
 
         <div className="ledger-filters-grid">
           <div className="field">
-            <label htmlFor={`${prefix}-filter-fund`}>Dana</label>
+            <label htmlFor={`${prefix}-filter-fund`}>{t("Dana", "Fund")}</label>
             <select
               id={`${prefix}-filter-fund`}
               value={filter.fundId}
@@ -699,7 +699,7 @@ export function SummaryPage({
           </div>
 
           <div className="field">
-            <label htmlFor={`${prefix}-filter-account`}>Akun</label>
+            <label htmlFor={`${prefix}-filter-account`}>{t("Akun", "Account")}</label>
             <select
               id={`${prefix}-filter-account`}
               value={filter.accountId}
@@ -716,7 +716,7 @@ export function SummaryPage({
           </div>
 
           <div className="field ledger-filter-wide">
-            <label htmlFor={`${prefix}-filter-category`}>Kategori</label>
+            <label htmlFor={`${prefix}-filter-category`}>{t("Kategori", "Category")}</label>
             <select
               id={`${prefix}-filter-category`}
               value={filter.categoryId}
@@ -745,12 +745,12 @@ export function SummaryPage({
         <StatusBanner tone="danger" message={activeServerQuery.errorMessage} />
       ) : null}
 
-      <section className="home-section" aria-label="Daftar transaksi kas">
+      <section className="home-section" aria-label={t("Daftar transaksi kas", "Ledger entries")}>
         <div className="entries-header-row">
-          <h2 className="section-label">Riwayat Transaksi</h2>
+          <h2 className="section-label">{t("Riwayat Transaksi", "Transaction history")}</h2>
           <span className="muted tabular-nums">
             {isSearchingRemote
-              ? 'Mencari...'
+              ? t("Mencari...", "Searching...")
               : `${String(effectiveTotalEntries)} catatan`}
           </span>
         </div>
@@ -759,21 +759,19 @@ export function SummaryPage({
           <div className="panel">
             {hasAnyFilter ? (
               <>
-                <p className="muted">Tidak ada catatan kas yang cocok dengan pencarian ini.</p>
+                <p className="muted">{t("Tidak ada catatan kas yang cocok dengan pencarian ini.", "No entries match your search.")}</p>
                 <div className="actions">
                   <button
                     type="button"
                     className="button-secondary button-compact"
                     onClick={resetFilters}
-                  >
-                    Reset filter
-                  </button>
+                  > {t("Reset filter", "Reset filters")} </button>
                 </div>
               </>
             ) : (
               <>
                 <p className="muted">
-                  Belum ada catatan kas tersimpan pada masjid ini.
+                  {t("Belum ada catatan kas tersimpan pada masjid ini.", "This mosque has no entries yet.")}
                 </p>
                 {canWrite ? (
                   <div className="actions">
@@ -783,18 +781,14 @@ export function SummaryPage({
                       onClick={() => {
                         onQuickCreate('opening');
                       }}
-                    >
-                      Catat Saldo Awal
-                    </button>
+                    > {t("Catat Saldo Awal", "Record opening balance")} </button>
                     <button
                       type="button"
                       className="button-secondary"
                       onClick={() => {
                         onQuickCreate('income');
                       }}
-                    >
-                      + Masuk
-                    </button>
+                    > {t("+ Masuk", "+ Income")} </button>
                   </div>
                 ) : null}
               </>
@@ -840,10 +834,10 @@ export function SummaryPage({
                     const pairLabel =
                       markerEntry !== undefined
                         ? markerEntry.kind === 'reversal'
-                          ? 'Lihat pembalik'
-                          : 'Lihat pengganti'
+                          ? t("Lihat pembalik", "View reversal")
+                          : t("Lihat pengganti", "View replacement")
                         : entry.reversalOf !== null || entry.replacesId !== null
-                          ? 'Lihat asal'
+                          ? t("Lihat asal", "View original")
                           : null;
                     const pairLink =
                       pairId !== null &&
@@ -880,22 +874,22 @@ export function SummaryPage({
                               <span className="entry-row-title">{primaryTitle}</span>
                               <div className="entry-badges">
                                 {entry.kind === 'opening' ? (
-                                  <span className="entry-badge entry-badge-neutral">Saldo awal</span>
+                                  <span className="entry-badge entry-badge-neutral">{t("Saldo awal", "Opening balance")}</span>
                                 ) : null}
                                 {entry.kind === 'transfer' ? (
-                                  <span className="entry-badge entry-badge-neutral">Pindah dana</span>
+                                  <span className="entry-badge entry-badge-neutral">{t("Pindah dana", "Transfer")}</span>
                                 ) : null}
                                 {entry.kind === 'adjustment' ? (
-                                  <span className="entry-badge entry-badge-warning">Penyesuaian awal</span>
+                                  <span className="entry-badge entry-badge-warning">{t("Penyesuaian awal", "Opening adjustment")}</span>
                                 ) : null}
                                 {entry.kind === 'reversal' ? (
-                                  <span className="entry-badge entry-badge-danger">Pembalik</span>
+                                  <span className="entry-badge entry-badge-danger">{t("Pembalik", "Reversal")}</span>
                                 ) : null}
                                 {isReversed ? (
-                                  <span className="entry-badge entry-badge-danger">Dikoreksi</span>
+                                  <span className="entry-badge entry-badge-danger">{t("Dikoreksi", "Corrected")}</span>
                                 ) : null}
                                 {entry.replacesId !== null ? (
-                                  <span className="entry-badge entry-badge-primary">Pengganti</span>
+                                  <span className="entry-badge entry-badge-primary">{t("Pengganti", "Replacement")}</span>
                                 ) : null}
                               </div>
                             </div>
@@ -913,13 +907,12 @@ export function SummaryPage({
                           </p>
 
                           {entry.privateNote !== '' ? (
-                            <p className="entry-row-internal">
-                              Catatan internal: {entry.privateNote}
+                            <p className="entry-row-internal"> {t("Catatan internal:", "Private note:")} {entry.privateNote}
                             </p>
                           ) : null}
 
                           {entry.reason !== null && entry.reason !== '' ? (
-                            <p className="entry-row-internal">Alasan: {entry.reason}</p>
+                            <p className="entry-row-internal">{t("Alasan:", "Reason:")} {entry.reason}</p>
                           ) : null}
 
                           {isCorrectable || isOpeningAdjustable || canShowReceipt || pairLink !== null ? (
@@ -931,9 +924,7 @@ export function SummaryPage({
                                   onClick={() => {
                                     setDialog({ type: 'correct', entry });
                                   }}
-                                >
-                                  Koreksi
-                                </button>
+                                > {t("Koreksi", "Correct")} </button>
                               ) : null}
                               {isOpeningAdjustable ? (
                                 <button
@@ -942,9 +933,7 @@ export function SummaryPage({
                                   onClick={() => {
                                     setDialog({ type: 'opening', entry });
                                   }}
-                                >
-                                  Sesuaikan
-                                </button>
+                                > {t("Sesuaikan", "Adjust")} </button>
                               ) : null}
                               {canShowReceipt ? (
                                 <button
@@ -953,9 +942,7 @@ export function SummaryPage({
                                   onClick={() => {
                                     onOpenReceipt(entry);
                                   }}
-                                >
-                                  Kuitansi
-                                </button>
+                                > {t("Kuitansi", "Receipt")} </button>
                               ) : null}
                               {pairLink !== null ? (
                                 <button
@@ -984,8 +971,7 @@ export function SummaryPage({
 
         {showLoadMoreButton ? (
           <div className="ledger-window">
-            <p className="muted tabular-nums">
-              Menampilkan {String(shownEntries.length)} dari {String(effectiveTotalEntries)} catatan.
+            <p className="muted tabular-nums"> {t("Menampilkan", "Showing")} {String(shownEntries.length)} {t("dari", "of")} {String(effectiveTotalEntries)} {t("catatan.", "entries.")}
             </p>
             <button
               type="button"
@@ -995,14 +981,14 @@ export function SummaryPage({
                 void handleLoadMore();
               }}
             >
-              {loadingMore ? 'Memuat...' : 'Tampilkan lebih banyak'}
+              {loadingMore ? t("Memuat...", "Loading...") : t("Tampilkan lebih banyak", "Show more")}
             </button>
           </div>
         ) : null}
       </section>
 
       {canWrite ? (
-        <div className="bottom-dock" aria-label="Aksi cepat catat kas">
+        <div className="bottom-dock" aria-label={t("Aksi cepat catat kas", "Quick entry")}>
           <div className="quick-actions">
             <button
               type="button"
@@ -1012,7 +998,7 @@ export function SummaryPage({
               }}
             >
               <ArrowDownLeftIcon />
-              <span>+ Masuk</span>
+              <span>{t("+ Masuk", "+ Income")}</span>
             </button>
             <button
               type="button"
@@ -1022,7 +1008,7 @@ export function SummaryPage({
               }}
             >
               <ArrowUpRightIcon />
-              <span>{'\u2212'} Keluar</span>
+              <span>{'\u2212'} {t("Keluar", "Expenses")}</span>
             </button>
             <button
               type="button"
@@ -1032,7 +1018,7 @@ export function SummaryPage({
               }}
             >
               <ArrowLeftRightIcon />
-              <span>{'\u21C4'} Pindah</span>
+              <span>{'\u21C4'} {t("Pindah", "Transfer")}</span>
             </button>
           </div>
         </div>

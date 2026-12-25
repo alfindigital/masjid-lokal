@@ -1,3 +1,4 @@
+import { formatMoney } from '../../domain/money';
 import { Hono, type Context } from 'hono';
 import { MAX_RUPIAH } from '../../domain/limits';
 import type { LocalDate } from '../../domain/model';
@@ -824,7 +825,7 @@ function overDistributionError(
 ): Response {
   const parts: string[] = [];
   if (moneyExcess > 0) {
-    parts.push(`uang melebihi penerimaan sebesar ${formatIdr(moneyExcess)}`);
+    parts.push(`uang melebihi penerimaan sebesar ${c.get('currency') === 'IDR' ? formatIdr(moneyExcess) : formatMoney(moneyExcess, c.get('currency'))}`);
   }
   if (riceExcess > 0) {
     parts.push(`beras melebihi penerimaan sebesar ${formatRiceGrams(riceExcess)}`);

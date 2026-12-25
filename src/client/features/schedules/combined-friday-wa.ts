@@ -1,3 +1,5 @@
+import { english } from '../../ui/i18n';
+import { bookCurrency } from '../../ui/book-money';
 import type { LocalDate, Period, Summary, TimeZone } from '../../../domain/model';
 import { isLocalDate } from '../../../domain/primitives';
 import { addDays, weekday } from '../../../domain/report-modes';
@@ -129,10 +131,11 @@ export function buildCombinedFridayWaText(input: BuildCombinedFridayWaInput): st
     input.origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   const publicUrl =
     input.masjid.publicEnabled && origin !== ''
-      ? `${origin}/m/${encodeURIComponent(input.masjid.slug)}`
+      ? `${origin}/m/${encodeURIComponent(input.masjid.slug)}${english ? '?lang=en' : ''}`
       : undefined;
 
   return formatCombinedFridayWaText({
+    english, currency: bookCurrency(),
     masjidName: input.masjid.name,
     masjidCity: input.masjid.city,
     period: input.report.period,

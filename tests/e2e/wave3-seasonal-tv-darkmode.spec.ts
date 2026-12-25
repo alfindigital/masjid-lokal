@@ -598,13 +598,13 @@ test('Wave 3 Zakat, Kurban, RBAC, Zero-PII Public /m/:slug, 16:9 Offline-Resilie
 
     // Confirm TV snapshot was persisted in localStorage via read-cache.ts
     const hasTvCache = await tvPage.evaluate(
-      () => window.localStorage.getItem('masjid-lokal:v2:cache:tv:masjid-al-hikmah') !== null,
+      () => window.localStorage.getItem('masjid-lokal:v2:cache:money2:last:tv:masjid-al-hikmah') !== null,
     );
     expect(hasTvCache).toBe(true);
 
     // 5a. Live offline event: setOffline(true) -> "Menunggu sinyal" appears, clock still ticks, prayers & slide remain alive
     await tvCtx.context.setOffline(true);
-    await expect(tvPage.getByTestId('tv-signal-status')).toHaveText('Menunggu sinyal');
+    await expect(tvPage.getByTestId('tv-signal-status')).toContainText('Menunggu sinyal');
     const clockBeforeTick = (await tvPage.getByTestId('tv-clock').textContent()) ?? '';
     await expect
       .poll(async () => (await tvPage.getByTestId('tv-clock').textContent()) ?? '', {
@@ -625,7 +625,7 @@ test('Wave 3 Zakat, Kurban, RBAC, Zero-PII Public /m/:slug, 16:9 Offline-Resilie
     // 5b. Reload while /api/public/*/tv is blocked -> cold-start fallback loads cached snapshot cleanly
     await tvPage.route('**/api/public/*/tv', (route) => route.abort());
     await tvPage.reload();
-    await expect(tvPage.getByTestId('tv-signal-status')).toHaveText('Menunggu sinyal');
+    await expect(tvPage.getByTestId('tv-signal-status')).toContainText('Menunggu sinyal');
     await expect(tvPage.getByRole('heading', { level: 1, name: 'Masjid Al-Hikmah' })).toBeVisible();
     await expect(tvPage.getByTestId('tv-clock')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
     await expect(tvPage.getByTestId('tv-countdown')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);

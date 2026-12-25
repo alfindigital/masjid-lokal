@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useState } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import { canPerform, type Role } from '../../../shared/rbac';
@@ -19,31 +20,21 @@ export function SeasonalPage({ masjidId, timeZone, role, onBack }: SeasonalPageP
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Pengelolaan Zakat dan Kurban">
+      <section className="panel" aria-label={t("Pengelolaan Zakat dan Kurban", "Zakat and Qurban management")}>
         <div className="hub-page-head">
           <div>
-            <h2>Zakat & Kurban</h2>
-            <p className="muted">
-              Pencatatan musiman terpisah dari saldo kas operasional masjid.
-            </p>
+            <h2>{t("Zakat & Kurban", "Zakat and Qurban")}</h2>
+            <p className="muted"> {t("Pencatatan musiman terpisah dari saldo kas operasional masjid.", "Seasonal records are separate from operating funds.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
-        <div className="seasonal-privacy-note" role="note" aria-label="Catatan privasi musiman">
-          <span className="entry-badge entry-badge-primary">
-            Privasi Nol PII & Terpisah dari Kas Operasional
-          </span>
-          <p className="hub-row-sub">
-            Nama muzaki, daftar mustahik (8 asnaf), peserta kurban, dan kelompok penerima tetap
-            privat dan tidak pernah tampil di Halaman Publik maupun Layar TV. Jika publikasi
-            musiman diaktifkan, hanya angka total agregat yang ditampilkan.
-          </p>
+        <div className="seasonal-privacy-note" role="note" aria-label={t("Catatan privasi musiman", "Seasonal privacy")}>
+          <span className="entry-badge entry-badge-primary"> {t("Privasi Nol PII & Terpisah dari Kas Operasional", "Private records, separate from operating funds")} </span>
+          <p className="hub-row-sub"> {t("Nama muzaki, daftar mustahik (8 asnaf), peserta kurban, dan kelompok penerima tetap privat dan tidak pernah tampil di Halaman Publik maupun Layar TV. Jika publikasi musiman diaktifkan, hanya angka total agregat yang ditampilkan.", "Donor names, recipient lists and Qurban participant details are excluded from public totals.")} </p>
         </div>
 
-        <div className="seasonal-tabs" role="group" aria-label="Pilih modul Zakat atau Kurban">
+        <div className="seasonal-tabs" role="group" aria-label={t("Pilih modul Zakat atau Kurban", "Choose zakat or Qurban")}>
           {SEASONAL_TABS.map((tab) => (
             <button
               key={tab.id}

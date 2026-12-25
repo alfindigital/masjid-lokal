@@ -1,3 +1,5 @@
+import { t, locale } from '../../ui/i18n';
+import { CURRENCIES, type Currency, formatMoney } from '../../../domain/money';
 import { useState, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import { isLocalDate, textLength } from '../../../domain/primitives';
@@ -40,6 +42,8 @@ export function CreateMasjidPage({
   const [slugEdited, setSlugEdited] = useState(false);
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
+  const [currency, setCurrency] = useState<Currency>('IDR');
+  const [confirmed, setConfirmed] = useState(false);
   const [timeZone, setTimeZone] = useState<TimeZone>('Asia/Jakarta');
   const [startDate, setStartDate] = useState(() => todayIn('Asia/Jakarta'));
   const [startDateEdited, setStartDateEdited] = useState(false);
@@ -83,37 +87,39 @@ export function CreateMasjidPage({
     const localErrors: Record<string, string> = {};
 
     if (textLength(trimmedName) < 2 || textLength(trimmedName) > 120) {
-      localErrors['name'] = 'Nama masjid harus diisi antara 2 hingga 120 karakter.';
+      localErrors['name'] = t("Nama masjid harus diisi antara 2 hingga 120 karakter.", "Enter a mosque name between 2 and 120 characters.");
     }
     if (trimmedSlug.length < 3 || trimmedSlug.length > 64) {
-      localErrors['slug'] = 'Slug masjid harus terdiri dari 3 hingga 64 karakter.';
+      localErrors['slug'] = t("Slug masjid harus terdiri dari 3 hingga 64 karakter.", "Use 3 to 64 characters in the public link.");
     } else if (!SLUG_PATTERN.test(trimmedSlug)) {
-      localErrors['slug'] = 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung tunggal.';
+      localErrors['slug'] = t("Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung tunggal.", "Use lowercase letters, digits and single hyphens.");
     } else if (RESERVED_SLUGS.has(trimmedSlug)) {
-      localErrors['slug'] = 'Slug tersebut dicadangkan oleh sistem. Pilih slug lain.';
+      localErrors['slug'] = t("Slug tersebut dicadangkan oleh sistem. Pilih slug lain.", "This public link is reserved. Choose another.");
     }
     if (textLength(trimmedCity) > 100) {
-      localErrors['city'] = 'Nama kota maksimal 100 karakter.';
+      localErrors['city'] = t("Nama kota maksimal 100 karakter.", "Use up to 100 characters for the city.");
     }
     if (textLength(trimmedAddress) > 300) {
-      localErrors['address'] = 'Alamat masjid maksimal 300 karakter.';
+      localErrors['address'] = t("Alamat masjid maksimal 300 karakter.", "Use up to 300 characters for the address.");
     }
     if (!isLocalDate(startDate.trim())) {
-      localErrors['startDate'] = 'Tanggal mulai pembukuan harus berformat YYYY-MM-DD yang valid.';
+      localErrors['startDate'] = t("Tanggal mulai pembukuan harus berformat YYYY-MM-DD yang valid.", "Enter a valid start date in YYYY-MM-DD format.");
     }
 
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
-      setAlertMessage('Periksa kembali data masjid di bawah ini.');
+      setAlertMessage(t("Periksa kembali data masjid di bawah ini.", "Check your mosque details below."));
       return;
     }
 
+    if (currency !== 'IDR' && !confirmed) { setAlertMessage(t("Konfirmasi mata uang terlebih dahulu.", "Confirm the currency first.")); return; }
     setBusy(true);
     setAlertMessage(null);
     setFieldErrors({});
 
     try {
       const result = await apiClient.createMasjid({
+        currency,
         name: trimmedName,
         slug: trimmedSlug,
         city: trimmedCity,
@@ -147,16 +153,16 @@ export function CreateMasjidPage({
     <main className="shell">
       <header className="shell-head">
         <BrandMark />
-        <h1>Buat Masjid Baru</h1>
+        <h1>{t("Buat Masjid Baru", "Create a mosque")}</h1>
         <p className="shell-subtitle">
-          Siapkan ruang kas, laporan Jumat, dan halaman transparansi untuk masjid Anda.
+          {t("Siapkan ruang kas, laporan Jumat, dan halaman transparansi untuk masjid Anda.", "Set up your ledger, Friday reports and public page.")}
         </p>
       </header>
 
-      <section className="panel" aria-label="Formulir buat masjid">
+      <section className="panel" aria-label={t("Formulir buat masjid", "Create mosque form")}>
         <div className="account-strip">
           <span>
-            Masuk sebagai <strong>{userName}</strong>
+            {t("Masuk sebagai", "Signed in as")} <strong>{userName}</strong>
           </span>
           {canCancel && onCancel !== undefined ? (
             <button
@@ -164,9 +170,7 @@ export function CreateMasjidPage({
               className="button-secondary button-compact"
               disabled={busy}
               onClick={onCancel}
-            >
-              Batal
-            </button>
+            > {t("Batal", "Cancel")} </button>
           ) : (
             <button
               type="button"
@@ -175,9 +179,7 @@ export function CreateMasjidPage({
               onClick={() => {
                 void onLogout();
               }}
-            >
-              Keluar
-            </button>
+            > {t("Keluar", "Sign out")} </button>
           )}
         </div>
 
@@ -186,10 +188,10 @@ export function CreateMasjidPage({
         <form className="form" noValidate onSubmit={(e) => void handleSubmit(e)}>
           <TextField
             id="masjid-name"
-            label="Nama masjid"
+            label={t("Nama masjid", "Mosque name")}
             value={name}
             onChange={handleNameChange}
-            placeholder="Contoh: Masjid Al-Ikhlas"
+            placeholder={t("Contoh: Masjid Al-Ikhlas", "Example: Al-Ikhlas Mosque")}
             required
             disabled={busy}
             error={fieldErrors['name']}
@@ -197,32 +199,32 @@ export function CreateMasjidPage({
 
           <TextField
             id="masjid-slug"
-            label="Tautan publik (slug)"
+            label={t("Tautan publik (slug)", "Public link (slug)")}
             value={slug}
             onChange={handleSlugChange}
             placeholder="masjid-al-ikhlas"
             required
             disabled={busy}
-            hint={`Alamat halaman jamaah: /m/${slug.trim() || 'nama-masjid'}`}
+            hint={`${t("Alamat halaman jamaah","Community page")}: /m/${slug.trim() || 'nama-masjid'}`}
             error={fieldErrors['slug']}
           />
 
           <TextField
             id="masjid-city"
-            label="Kota / Kabupaten (opsional)"
+            label={t("Kota / Kabupaten (opsional)", "City or district (optional)")}
             value={city}
             onChange={setCity}
-            placeholder="Contoh: Bekasi"
+            placeholder={t("Contoh: Bekasi", "Example: Bekasi")}
             disabled={busy}
             error={fieldErrors['city']}
           />
 
           <TextField
             id="masjid-address"
-            label="Alamat lengkap (opsional)"
+            label={t("Alamat lengkap (opsional)", "Street address (optional)")}
             value={address}
             onChange={setAddress}
-            placeholder="Jl. Masjid No. 1, Kelurahan..."
+            placeholder={t("Jl. Masjid No. 1, Kelurahan...", "Street address and district")}
             multiline
             disabled={busy}
             error={fieldErrors['address']}
@@ -230,8 +232,19 @@ export function CreateMasjidPage({
 
           <div className="field-row">
             <SelectField
+              id="masjid-currency"
+              label={t("Mata uang", "Currency")}
+              value={currency}
+              options={CURRENCIES.map(value => ({ value, label: value }))}
+              onChange={value => { setCurrency(value as Currency); setConfirmed(false); }}
+              disabled={busy}
+            />
+            <p>{t("Mata uang tidak bisa diubah setelah disimpan. Contoh", "Currency is permanent. Example")} {formatMoney(1250, currency, locale)}{t(". Zona waktu tersedia untuk Indonesia.", ". Only Indonesian time zones are available.")}</p>
+            {currency !== 'IDR' && <label><input type="checkbox" checked={confirmed}
+              onChange={event => { setConfirmed(event.target.checked); }} /> {t("Saya memilih", "I choose")} {currency} {t("untuk seluruh buku ini", "for this entire ledger")}</label>}
+            <SelectField
               id="masjid-timeZone"
-              label="Zona waktu"
+              label={t("Zona waktu", "Time zone")}
               value={timeZone}
               options={TIME_ZONE_OPTIONS}
               onChange={handleTimeZoneChange}
@@ -241,7 +254,7 @@ export function CreateMasjidPage({
 
             <TextField
               id="masjid-startDate"
-              label="Mulai pembukuan"
+              label={t("Mulai pembukuan", "Start date")}
               type="date"
               value={startDate}
               onChange={handleStartDateChange}
@@ -252,7 +265,7 @@ export function CreateMasjidPage({
           </div>
 
           <button type="submit" className="button-primary" disabled={busy}>
-            {busy ? 'Menyimpan masjid...' : 'Buat masjid & mulai'}
+            {busy ? t("Menyimpan masjid...", "Saving mosque...") : t("Buat masjid & mulai", "Create mosque")}
           </button>
         </form>
       </section>

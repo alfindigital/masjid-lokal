@@ -1,3 +1,5 @@
+import { english } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import { useState } from 'react';
 import type {
   FridayScheduleDto,
@@ -36,9 +38,9 @@ type HubSubView =
   | 'import-export';
 
 const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: 'Terang' },
-  { value: 'dark', label: 'Gelap' },
-  { value: 'system', label: 'Sistem' },
+  { value: 'light', label: t("Terang", "Light") },
+  { value: 'dark', label: t("Gelap", "Dark") },
+  { value: 'system', label: t("Sistem", "System") },
 ];
 
 interface MasjidHubPageProps {
@@ -100,10 +102,10 @@ export function MasjidHubPage({
 
   const masjid = ledger?.masjid ?? null;
   const activeSlug = masjid?.slug ?? activeMembership.slug;
-  const publicPath = `/m/${encodeURIComponent(activeSlug)}`;
+  const publicPath = `/m/${encodeURIComponent(activeSlug)}${english ? '?lang=en' : ''}`;
   const publicFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${publicPath}` : publicPath;
-  const tvPath = `/tv/${encodeURIComponent(activeSlug)}`;
+  const tvPath = `/tv/${encodeURIComponent(activeSlug)}${english ? '?lang=en' : ''}`;
   const tvFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${tvPath}` : tvPath;
   const isPublicEnabled = masjid?.publicEnabled ?? false;
@@ -111,13 +113,13 @@ export function MasjidHubPage({
   async function handleCopyPublicLink() {
     const copied = await writeClipboard(publicFullUrl);
     if (copied) {
-      setStatusBanner('Link halaman publik disalin ke papan klip.');
+      setStatusBanner(t("Link halaman publik disalin ke papan klip.", "Public page link copied."));
       return;
     }
     setCopyFallback({
-      title: 'Salin Link Halaman Publik',
-      description: 'Salin alamat halaman publik masjid di bawah ini:',
-      fieldLabel: 'Tautan halaman publik',
+      title: t("Salin Link Halaman Publik", "Copy public link"),
+      description: t("Salin alamat halaman publik masjid di bawah ini:", "Copy the public address below:"),
+      fieldLabel: t("Tautan halaman publik", "Public link"),
       url: publicFullUrl,
     });
   }
@@ -125,13 +127,13 @@ export function MasjidHubPage({
   async function handleCopyTvLink() {
     const copied = await writeClipboard(tvFullUrl);
     if (copied) {
-      setStatusBanner('Link Layar TV disalin ke papan klip.');
+      setStatusBanner(t("Link Layar TV disalin ke papan klip.", "Display link copied."));
       return;
     }
     setCopyFallback({
-      title: 'Salin Link Layar TV',
-      description: 'Salin alamat Layar TV masjid di bawah ini:',
-      fieldLabel: 'Tautan layar TV masjid',
+      title: t("Salin Link Layar TV", "Copy display link"),
+      description: t("Salin alamat Layar TV masjid di bawah ini:", "Copy the display address below:"),
+      fieldLabel: t("Tautan layar TV masjid", "Display link"),
       url: tvFullUrl,
     });
   }
@@ -144,7 +146,7 @@ export function MasjidHubPage({
   async function handleSelfMembershipChanged(notice?: string) {
     await onSelfMembershipChanged(notice);
     setSubView('hub');
-    setStatusBanner(notice ?? 'Peran keanggotaan Anda pada masjid ini telah diperbarui.');
+    setStatusBanner(notice ?? t("Peran keanggotaan Anda pada masjid ini telah diperbarui.", "Your role changed."));
     window.scrollTo(0, 0);
   }
 
@@ -211,10 +213,8 @@ export function MasjidHubPage({
     if (ledger === null) {
       return (
         <section className="panel">
-          <p className="muted">Memuat data target dana...</p>
-          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}>
-            Kembali
-          </button>
+          <p className="muted">{t("Memuat data target dana...", "Loading goals...")}</p>
+          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}> {t("Kembali", "Back")} </button>
         </section>
       );
     }
@@ -236,10 +236,8 @@ export function MasjidHubPage({
     if (masjid === null) {
       return (
         <section className="panel">
-          <p className="muted">Memuat pengaturan masjid...</p>
-          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}>
-            Kembali
-          </button>
+          <p className="muted">{t("Memuat pengaturan masjid...", "Loading settings...")}</p>
+          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}> {t("Kembali", "Back")} </button>
         </section>
       );
     }
@@ -270,10 +268,8 @@ export function MasjidHubPage({
     if (ledger === null) {
       return (
         <section className="panel">
-          <p className="muted">Memuat master kas masjid...</p>
-          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}>
-            Kembali
-          </button>
+          <p className="muted">{t("Memuat master kas masjid...", "Loading categories...")}</p>
+          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}> {t("Kembali", "Back")} </button>
         </section>
       );
     }
@@ -291,10 +287,8 @@ export function MasjidHubPage({
     if (ledger === null) {
       return (
         <section className="panel">
-          <p className="muted">Memuat data impor & ekspor...</p>
-          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}>
-            Kembali
-          </button>
+          <p className="muted">{t("Memuat data impor & ekspor...", "Loading data...")}</p>
+          <button type="button" className="button-secondary button-compact" onClick={goBackToHub}> {t("Kembali", "Back")} </button>
         </section>
       );
     }
@@ -316,10 +310,10 @@ export function MasjidHubPage({
       <StatusBanner tone="success" message={statusBanner} />
 
       {isPublicEnabled ? (
-        <section className="panel" aria-label="Link cepat halaman publik jamaah">
+        <section className="panel" aria-label={t("Link cepat halaman publik jamaah", "Public page shortcut")}>
           <div className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Halaman Publik Jamaah</span>
+              <span className="hub-row-title">{t("Halaman Publik Jamaah", "Public community page")}</span>
               <span className="hub-row-sub">{publicPath}</span>
             </div>
             <div className="actions">
@@ -331,7 +325,7 @@ export function MasjidHubPage({
                 }}
               >
                 <CopyIcon />
-                <span>Salin Link</span>
+                <span>{t("Salin Link", "Copy link")}</span>
               </button>
               <button
                 type="button"
@@ -339,26 +333,24 @@ export function MasjidHubPage({
                 onClick={() => {
                   onOpenPublicPage(activeSlug);
                 }}
-              >
-                Buka
-              </button>
+              > {t("Buka", "Open")} </button>
             </div>
           </div>
         </section>
       ) : null}
 
-      <section className="panel" aria-label="Operasional dan program masjid">
-        <h2>Operasional & Program</h2>
+      <section className="panel" aria-label={t("Operasional dan program masjid", "Mosque activities")}>
+        <h2>{t("Operasional & Program", "Activities and programs")}</h2>
         <ul className="hub-list">
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Jadwal Khatib, Kajian & Pengumuman</span>
+              <span className="hub-row-title">{t("Jadwal Khatib, Kajian & Pengumuman", "Speakers, study groups and announcements")}</span>
               <span className="hub-row-sub">
                 {upcomingFriday !== null
                   ? `Jumat terdekat: ${formatDate(upcomingFriday.fridayDate)} (${upcomingFriday.khatib})`
                   : canWriteSchedules
-                    ? 'Atur jadwal khatib Jumat, kajian rutin, dan pengumuman jamaah'
-                    : 'Lihat jadwal Jumat, kajian rutin, dan salin pengumuman gabungan'}
+                    ? t("Atur jadwal khatib Jumat, kajian rutin, dan pengumuman jamaah", "Manage Friday speakers, study groups and announcements")
+                    : t("Lihat jadwal Jumat, kajian rutin, dan salin pengumuman gabungan", "View schedules and copy announcements")}
               </span>
             </div>
             <button
@@ -367,18 +359,16 @@ export function MasjidHubPage({
               onClick={() => {
                 setSubView('schedules');
               }}
-            >
-              Buka
-            </button>
+            > {t("Buka", "Open")} </button>
           </li>
 
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Inventaris Aset & Wakaf</span>
+              <span className="hub-row-title">{t("Inventaris Aset & Wakaf", "Assets and endowments")}</span>
               <span className="hub-row-sub">
                 {canWriteInventory
-                  ? 'Catat aset, wakaf, log perubahan, dan daftar serah terima'
-                  : 'Lihat daftar aset, riwayat perubahan, dan ekspor serah terima'}
+                  ? t("Catat aset, wakaf, log perubahan, dan daftar serah terima", "Track assets, endowments, changes and handovers")
+                  : t("Lihat daftar aset, riwayat perubahan, dan ekspor serah terima", "View inventory, changes and exports")}
               </span>
             </div>
             <button
@@ -387,18 +377,16 @@ export function MasjidHubPage({
               onClick={() => {
                 setSubView('inventory');
               }}
-            >
-              Buka
-            </button>
+            > {t("Buka", "Open")} </button>
           </li>
 
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Zakat & Kurban</span>
+              <span className="hub-row-title">{t("Zakat & Kurban", "Zakat and Qurban")}</span>
               <span className="hub-row-sub">
                 {canWriteSeasonal
-                  ? 'Kelola periode zakat, mustahik 8 asnaf, dan hewan kurban · Terpisah dari kas operasional'
-                  : 'Lihat rekap zakat, mustahik 8 asnaf, dan kurban · Terpisah dari kas operasional'}
+                  ? t("Kelola periode zakat, mustahik 8 asnaf, dan hewan kurban · Terpisah dari kas operasional", "Manage zakat periods, recipients and Qurban animals")
+                  : t("Lihat rekap zakat, mustahik 8 asnaf, dan kurban · Terpisah dari kas operasional", "View zakat and Qurban records")}
               </span>
             </div>
             <button
@@ -407,26 +395,22 @@ export function MasjidHubPage({
               onClick={() => {
                 setSubView('seasonal');
               }}
-            >
-              Buka
-            </button>
+            > {t("Buka", "Open")} </button>
           </li>
         </ul>
       </section>
 
-      <section className="panel" aria-label="Layar TV Masjid">
+      <section className="panel" aria-label={t("Layar TV Masjid", "Mosque display")}>
         <div className="hub-row">
           <div className="hub-row-main">
-            <h2>Layar TV Masjid ({tvPath})</h2>
+            <h2>{t("Layar TV Masjid (", "Mosque display (")}{tvPath})</h2>
             <p className="hub-row-sub">
               {canWriteTv
-                ? 'Atur jadwal sholat lokal (Kemenag RI), rotasi slide kas/jadwal/target, tema TV, dan panel QRIS.'
-                : 'Lihat pengaturan jadwal sholat lokal dan tautan tampilan TV 16:9 masjid.'}
+                ? t("Atur jadwal sholat lokal (Kemenag RI), rotasi slide kas/jadwal/target, tema TV, dan panel QRIS.", "Set local prayer times, slides and theme")
+                : t("Lihat pengaturan jadwal sholat lokal dan tautan tampilan TV 16:9 masjid.", "View prayer times and display link")}
             </p>
             {!isPublicEnabled ? (
-              <p className="field-hint">
-                Aktifkan Halaman Publik masjid agar tautan Layar TV dapat dibuka jamaah.
-              </p>
+              <p className="field-hint"> {t("Aktifkan Halaman Publik masjid agar tautan Layar TV dapat dibuka jamaah.", "Enable the public page to share the display.")} </p>
             ) : null}
           </div>
         </div>
@@ -438,7 +422,7 @@ export function MasjidHubPage({
               setSubView('tv-settings');
             }}
           >
-            Pengaturan TV
+            {t("Pengaturan TV", "Display settings")}
           </button>
           <button
             type="button"
@@ -448,7 +432,7 @@ export function MasjidHubPage({
             }}
           >
             <CopyIcon />
-            <span>Salin Link TV</span>
+            <span>{t("Salin Link TV", "Copy display link")}</span>
           </button>
           <button
             type="button"
@@ -457,21 +441,21 @@ export function MasjidHubPage({
               onOpenTvDisplay(activeSlug);
             }}
           >
-            Buka Layar TV
+            {t("Buka Layar TV", "Open display")}
           </button>
         </div>
       </section>
 
-      <section className="panel" aria-label="Program dan tata kelola kas">
-        <h2>Program & Kas Masjid</h2>
+      <section className="panel" aria-label={t("Program dan tata kelola kas", "Programs and funds")}>
+        <h2>{t("Program & Kas Masjid", "Programs and funds")}</h2>
         <ul className="hub-list">
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Target Dana Program</span>
+              <span className="hub-row-title">{t("Target Dana Program", "Fundraising goals")}</span>
               <span className="hub-row-sub">
                 {activeTargetCount > 0
                   ? `${String(activeTargetCount)} target aktif`
-                  : 'Belum ada target aktif'}
+                  : t("Belum ada target aktif", "No active goals")}
                 {canWriteTargets ? ' - kelola & pantau progres' : ' - lihat progres'}
               </span>
             </div>
@@ -481,18 +465,16 @@ export function MasjidHubPage({
               onClick={() => {
                 setSubView('targets');
               }}
-            >
-              Buka
-            </button>
+            > {t("Buka", "Open")} </button>
           </li>
 
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Master Kas (Dana, Akun & Kategori)</span>
+              <span className="hub-row-title">{t("Master Kas (Dana, Akun & Kategori)", "Funds, accounts and categories")}</span>
               <span className="hub-row-sub">
                 {ledger !== null
                   ? `${String(ledger.funds.length)} dana, ${String(ledger.accounts.length)} akun, ${String(ledger.categories.length)} kategori`
-                  : 'Dana terikat, akun kas/bank, dan ikon kategori'}
+                  : t("Dana terikat, akun kas/bank, dan ikon kategori", "Restricted funds, cash accounts and category icons")}
               </span>
             </div>
             <button
@@ -501,19 +483,17 @@ export function MasjidHubPage({
               onClick={() => {
                 setSubView('masters');
               }}
-            >
-              Buka
-            </button>
+            > {t("Buka", "Open")} </button>
           </li>
 
           {canImportOrExport ? (
             <li className="hub-row">
               <div className="hub-row-main">
-                <span className="hub-row-title">Impor & Ekspor Data</span>
+                <span className="hub-row-title">{t("Impor & Ekspor Data", "Import and export data")}</span>
                 <span className="hub-row-sub">
                   {canImport
-                    ? 'Impor CSV bank, migrasi v0.1.0, dan ekspor cadangan JSON'
-                    : 'Unduh cadangan penuh masjid dalam format JSON terbuka'}
+                    ? t("Impor CSV bank, migrasi v0.1.0, dan ekspor cadangan JSON", "Bank CSV, legacy migration and backups")
+                    : t("Unduh cadangan penuh masjid dalam format JSON terbuka", "Download a full JSON backup")}
                 </span>
               </div>
               <button
@@ -522,28 +502,26 @@ export function MasjidHubPage({
                 onClick={() => {
                   setSubView('import-export');
                 }}
-              >
-                Buka
-              </button>
+              > {t("Buka", "Open")} </button>
             </li>
           ) : null}
         </ul>
       </section>
 
       {canAdminMasjid || canAdminMembers ? (
-        <section className="panel" aria-label="Publikasi dan tim pengurus">
-          <h2>Publikasi & Tim Pengurus</h2>
+        <section className="panel" aria-label={t("Publikasi dan tim pengurus", "Publishing and team")}>
+          <h2>{t("Publikasi & Tim Pengurus", "Publishing and team")}</h2>
           <ul className="hub-list">
             {canAdminMasjid ? (
               <li className="hub-row">
                 <div className="hub-row-main">
-                  <span className="hub-row-title">Halaman Publik, Logo & QRIS</span>
+                  <span className="hub-row-title">{t("Halaman Publik, Logo & QRIS", "Public page, logo and QRIS")}</span>
                   <span className="hub-row-sub">
                     {masjid !== null
-                      ? `${masjid.publicEnabled ? 'Publik aktif' : 'Publik nonaktif'} · ${
-                          masjid.fridayWeekMode === 'fri_thu' ? 'Jumat - Kamis' : 'Sabtu - Jumat'
+                      ? `${masjid.publicEnabled ? t("Publik aktif", "Public page on") : t("Publik nonaktif", "Public page off")} · ${
+                          masjid.fridayWeekMode === 'fri_thu' ? t("Jumat - Kamis", "Friday to Thursday") : t("Sabtu - Jumat", "Saturday to Friday")
                         }`
-                      : 'Profil masjid, mode pekan Jumat, logo, dan QRIS'}
+                      : t("Profil masjid, mode pekan Jumat, logo, dan QRIS", "Mosque profile, reporting week, logo and QRIS")}
                   </span>
                 </div>
                 <button
@@ -552,19 +530,15 @@ export function MasjidHubPage({
                   onClick={() => {
                     setSubView('public-settings');
                   }}
-                >
-                  Atur
-                </button>
+                > {t("Atur", "Settings")} </button>
               </li>
             ) : null}
 
             {canAdminMembers ? (
               <li className="hub-row">
                 <div className="hub-row-main">
-                  <span className="hub-row-title">Tim Pengurus & Undangan WA</span>
-                  <span className="hub-row-sub">
-                    Buat link undangan WhatsApp dan atur peran pengurus masjid
-                  </span>
+                  <span className="hub-row-title">{t("Tim Pengurus & Undangan WA", "Team and WhatsApp invitations")}</span>
+                  <span className="hub-row-sub"> {t("Buat link undangan WhatsApp dan atur peran pengurus masjid", "Invite administrators via WhatsApp and assign roles")} </span>
                 </div>
                 <button
                   type="button"
@@ -572,23 +546,19 @@ export function MasjidHubPage({
                   onClick={() => {
                     setSubView('team');
                   }}
-                >
-                  Kelola
-                </button>
+                > {t("Kelola", "Manage")} </button>
               </li>
             ) : null}
           </ul>
         </section>
       ) : null}
 
-      <section className="panel" aria-label="Tema tampilan">
+      <section className="panel" aria-label={t("Tema tampilan", "Theme")}>
         <div className="theme-card-head">
-          <h2>Tema Tampilan</h2>
-          <p className="hub-row-sub">
-            Pilih tampilan terang, gelap, atau ikuti pengaturan tema perangkat.
-          </p>
+          <h2>{t("Tema Tampilan", "Theme")}</h2>
+          <p className="hub-row-sub"> {t("Pilih tampilan terang, gelap, atau ikuti pengaturan tema perangkat.", "Choose light, dark or your device theme.")} </p>
         </div>
-        <div className="theme-switcher" role="group" aria-label="Pilihan tema tampilan">
+        <div className="theme-switcher" role="group" aria-label={t("Pilihan tema tampilan", "Theme options")}>
           {THEME_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -607,14 +577,14 @@ export function MasjidHubPage({
         </div>
       </section>
 
-      <section className="panel" aria-label="Profil masjid dan akun">
-        <h2>Masjid & Akun</h2>
+      <section className="panel" aria-label={t("Profil masjid dan akun", "Mosque profile and account")}>
+        <h2>{t("Masjid & Akun", "Mosque and account")}</h2>
         <ul className="hub-list">
           <li className="hub-row">
             <div className="hub-row-main">
               <span className="hub-row-title">{masjid?.name ?? activeMembership.name}</span>
               <span className="hub-row-sub">
-                {(masjid?.city ?? activeMembership.city) || 'Kota belum diisi'}
+                {(masjid?.city ?? activeMembership.city) || t("Kota belum diisi", "No city provided")}
                 {masjid !== null ? ` · ${formatTimeZoneLabel(masjid.timeZone)}` : ''}
               </span>
             </div>
@@ -623,18 +593,14 @@ export function MasjidHubPage({
 
           <li className="hub-row">
             <div className="hub-row-main">
-              <span className="hub-row-title">Tambah masjid baru</span>
-              <span className="hub-row-sub">
-                Kelola lebih dari satu masjid atau musala dari satu akun.
-              </span>
+              <span className="hub-row-title">{t("Tambah masjid baru", "Add mosque")}</span>
+              <span className="hub-row-sub"> {t("Kelola lebih dari satu masjid atau musala dari satu akun.", "Manage several mosques from one account.")} </span>
             </div>
             <button
               type="button"
               className="button-secondary button-compact"
               onClick={onCreateMasjid}
-            >
-              + Buat masjid baru
-            </button>
+            > {t("+ Buat masjid baru", "+ Create mosque")} </button>
           </li>
 
           <li className="hub-row">
@@ -648,9 +614,7 @@ export function MasjidHubPage({
               onClick={() => {
                 void onLogout();
               }}
-            >
-              Keluar
-            </button>
+            > {t("Keluar", "Sign out")} </button>
           </li>
         </ul>
       </section>

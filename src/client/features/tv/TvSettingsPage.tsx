@@ -1,3 +1,5 @@
+import { english } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import { INDONESIAN_CITY_PRESETS } from '../../../domain/prayer';
@@ -90,7 +92,7 @@ export function TvSettingsPage({
         ? tvSettingsToFormState(view.readySettings)
         : null;
 
-  const tvPath = `/tv/${encodeURIComponent(masjidSlug)}`;
+  const tvPath = `/tv/${encodeURIComponent(masjidSlug)}${english ? '?lang=en' : ''}`;
   const tvFullUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${tvPath}` : tvPath;
 
@@ -108,7 +110,7 @@ export function TvSettingsPage({
   async function handleCopyTvLink() {
     const copied = await writeClipboard(tvFullUrl);
     if (copied) {
-      setStatusMessage('Tautan Layar TV disalin ke papan klip.');
+      setStatusMessage(t("Tautan Layar TV disalin ke papan klip.", "Display link copied."));
       return;
     }
     setCopyFallbackUrl(tvFullUrl);
@@ -130,7 +132,7 @@ export function TvSettingsPage({
     const validated = validateTvSettingsForm(form);
     if (!validated.ok) {
       setFieldErrors(validated.fieldErrors);
-      setAlertMessage('Periksa kembali pengaturan Layar TV di bawah ini.');
+      setAlertMessage(t("Periksa kembali pengaturan Layar TV di bawah ini.", "Check the display settings."));
       setStatusMessage(null);
       return;
     }
@@ -151,7 +153,7 @@ export function TvSettingsPage({
       setLoadState({ masjidId, status: 'ready', data: res.data });
       setLastReady({ masjidId, data: res.data });
       setScopedForm({ masjidId, values: tvSettingsToFormState(res.data) });
-      setStatusMessage('Pengaturan Layar TV berhasil disimpan.');
+      setStatusMessage(t("Pengaturan Layar TV berhasil disimpan.", "Display settings saved."));
     } finally {
       setBusy(false);
     }
@@ -161,22 +163,18 @@ export function TvSettingsPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Pengaturan Layar TV Masjid">
+      <section className="panel" aria-label={t("Pengaturan Layar TV Masjid", "Mosque display settings")}>
         <div className="hub-page-head">
           <div>
-            <h2>Pengaturan Layar TV</h2>
-            <p className="muted">
-              Atur jadwal sholat lokal (Kemenag RI), rotasi slide, tema, dan panel QRIS untuk layar
-              TV 16:9 {masjidName}.
+            <h2>{t("Pengaturan Layar TV", "Display settings")}</h2>
+            <p className="muted"> {t("Atur jadwal sholat lokal (Kemenag RI), rotasi slide, tema, dan panel QRIS untuk layar TV 16:9", "Set local prayer times, rotation and theme.")} {masjidName}.
             </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
 
         <div className="invite-summary">
-          <p className="hub-row-title">Tautan Layar TV Masjid</p>
+          <p className="hub-row-title">{t("Tautan Layar TV Masjid", "Display link")}</p>
           <p className="hub-row-sub">{tvFullUrl}</p>
           <div className="actions">
             <button
@@ -187,7 +185,7 @@ export function TvSettingsPage({
               }}
             >
               <CopyIcon />
-              <span>Salin Link TV</span>
+              <span>{t("Salin Link TV", "Copy display link")}</span>
             </button>
             <button
               type="button"
@@ -196,7 +194,7 @@ export function TvSettingsPage({
                 onOpenTvDisplay(masjidSlug);
               }}
             >
-              Buka Layar TV
+              {t("Buka Layar TV", "Open display")}
             </button>
             <button
               type="button"
@@ -204,7 +202,7 @@ export function TvSettingsPage({
               disabled={busy || view.isRefreshing}
               onClick={handleRefresh}
             >
-              {view.isRefreshing ? 'Memuat...' : 'Muat ulang'}
+              {view.isRefreshing ? t("Memuat...", "Loading...") : t("Muat ulang", "Reload")}
             </button>
           </div>
         </div>
@@ -231,33 +229,26 @@ export function TvSettingsPage({
       <FormAlert message={alertMessage} items={alertItems} />
 
       {view.isInitialLoading ? (
-        <section className="panel" aria-label="Memuat pengaturan layar TV">
-          <p className="muted" role="status">
-            Memuat pengaturan Layar TV masjid...
-          </p>
+        <section className="panel" aria-label={t("Memuat pengaturan layar TV", "Loading settings")}>
+          <p className="muted" role="status"> {t("Memuat pengaturan Layar TV masjid...", "Loading display settings...")} </p>
         </section>
       ) : view.readySettings === null && view.errorMessage !== null ? (
-        <section className="panel" aria-label="Gagal memuat pengaturan layar TV">
+        <section className="panel" aria-label={t("Gagal memuat pengaturan layar TV", "Cannot load display settings")}>
           <StatusBanner tone="danger" message={view.errorMessage} />
           <div className="actions">
-            <button type="button" className="button-primary" onClick={handleRefresh}>
-              Coba lagi
-            </button>
+            <button type="button" className="button-primary" onClick={handleRefresh}> {t("Coba lagi", "Retry")} </button>
           </div>
         </section>
       ) : form !== null ? (
-        <section className="panel" aria-label="Formulir pengaturan layar TV">
+        <section className="panel" aria-label={t("Formulir pengaturan layar TV", "Display settings form")}>
           <form className="form" noValidate onSubmit={(e) => void handleSubmit(e)}>
             <div className="form-section-box">
-              <h3>Lokasi & Jadwal Sholat Lokal (Kemenag RI)</h3>
-              <p className="field-hint">
-                Jadwal sholat dihitung 100% lokal di layar TV menggunakan koordinat masjid dan zona
-                waktu {formatTimeZoneLabel(timeZone)} tanpa API eksternal.
-              </p>
+              <h3>{t("Lokasi & Jadwal Sholat Lokal (Kemenag RI)", "Location and local prayer times (Kemenag RI)")}</h3>
+              <p className="field-hint"> {t("Jadwal sholat dihitung 100% lokal di layar TV menggunakan koordinat masjid dan zona waktu", "Prayer times are calculated on this display using")} {formatTimeZoneLabel(timeZone)} {t("tanpa API eksternal.", "without external services.")} </p>
 
               <div className="field">
-                <span className="tv-settings-sublabel">Pilih cepat kota Indonesia</span>
-                <div className="tv-city-presets" role="group" aria-label="Preset kota Indonesia">
+                <span className="tv-settings-sublabel">{t("Pilih cepat kota Indonesia", "Select Indonesian city")}</span>
+                <div className="tv-city-presets" role="group" aria-label={t("Preset kota Indonesia", "Indonesian city presets")}>
                   {INDONESIAN_CITY_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -286,7 +277,7 @@ export function TvSettingsPage({
               <div className="field-row">
                 <TextField
                   id={`${prefix}-latitude`}
-                  label="Lintang (latitude)"
+                  label={t("Lintang (latitude)", "Latitude")}
                   value={form.latitude}
                   onChange={(val) => {
                     updateForm((prev) => ({ ...prev, latitude: val }));
@@ -298,7 +289,7 @@ export function TvSettingsPage({
                 />
                 <TextField
                   id={`${prefix}-longitude`}
-                  label="Bujur (longitude)"
+                  label={t("Bujur (longitude)", "Longitude")}
                   value={form.longitude}
                   onChange={(val) => {
                     updateForm((prev) => ({ ...prev, longitude: val }));
@@ -311,11 +302,11 @@ export function TvSettingsPage({
               </div>
 
               <div className="tv-offsets-block">
-                <span className="tv-settings-sublabel">Koreksi waktu sholat (menit)</span>
+                <span className="tv-settings-sublabel">{t("Koreksi waktu sholat (menit)", "Prayer adjustments (minutes)")}</span>
                 <div className="tv-offsets-grid">
                   <TextField
                     id={`${prefix}-offsetSubuh`}
-                    label="Subuh"
+                    label={t("Subuh", "Fajr")}
                     value={form.offsetSubuh}
                     onChange={(val) => {
                       updateForm((prev) => ({ ...prev, offsetSubuh: val }));
@@ -325,7 +316,7 @@ export function TvSettingsPage({
                   />
                   <TextField
                     id={`${prefix}-offsetDzuhur`}
-                    label="Dzuhur"
+                    label={t("Dzuhur", "Dhuhr")}
                     value={form.offsetDzuhur}
                     onChange={(val) => {
                       updateForm((prev) => ({ ...prev, offsetDzuhur: val }));
@@ -335,7 +326,7 @@ export function TvSettingsPage({
                   />
                   <TextField
                     id={`${prefix}-offsetAshar`}
-                    label="Ashar"
+                    label={t("Ashar", "Asr")}
                     value={form.offsetAshar}
                     onChange={(val) => {
                       updateForm((prev) => ({ ...prev, offsetAshar: val }));
@@ -355,7 +346,7 @@ export function TvSettingsPage({
                   />
                   <TextField
                     id={`${prefix}-offsetIsya`}
-                    label="Isya"
+                    label={t("Isya", "Isha")}
                     value={form.offsetIsya}
                     onChange={(val) => {
                       updateForm((prev) => ({ ...prev, offsetIsya: val }));
@@ -364,16 +355,12 @@ export function TvSettingsPage({
                     error={fieldErrors['offsetIsya']}
                   />
                 </div>
-                <p className="field-hint">
-                  Rentang -60 hingga 60 menit. Nilai 0 memakai standar Kemenag RI (termasuk ihtiyati
-                  2 menit).
-                </p>
+                <p className="field-hint"> {t("Rentang -60 hingga 60 menit. Nilai 0 memakai standar Kemenag RI (termasuk ihtiyati 2 menit).", "From -60 to 60 minutes. Zero uses the standard time.")} </p>
               </div>
 
               {previewSchedule !== null ? (
-                <div className="tv-prayer-preview" aria-label="Pratinjau jadwal sholat hari ini">
-                  <span className="tv-settings-sublabel">
-                    Pratinjau jadwal hari ini ({previewSchedule.date})
+                <div className="tv-prayer-preview" aria-label={t("Pratinjau jadwal sholat hari ini", "Preview prayer times")}>
+                  <span className="tv-settings-sublabel"> {t("Pratinjau jadwal hari ini (", "Today’s prayer times (")}{previewSchedule.date})
                   </span>
                   <div className="tv-prayer-preview-grid tabular-nums">
                     {[
@@ -394,12 +381,12 @@ export function TvSettingsPage({
             </div>
 
             <div className="form-section-box">
-              <h3>Tampilan & Rotasi Slide TV</h3>
+              <h3>{t("Tampilan & Rotasi Slide TV", "Display and rotation")}</h3>
 
               <div className="field-row">
                 <TextField
                   id={`${prefix}-slideSeconds`}
-                  label="Durasi slide (detik)"
+                  label={t("Durasi slide (detik)", "Slide duration (seconds)")}
                   value={form.slideSeconds}
                   inputMode="numeric"
                   onChange={(val) => {
@@ -407,12 +394,12 @@ export function TvSettingsPage({
                   }}
                   required
                   disabled={!canWrite || busy}
-                  hint="Antara 5 hingga 120 detik."
+                  hint={t("Antara 5 hingga 120 detik.", "Between 5 and 120 seconds.")}
                   error={fieldErrors['slideSeconds']}
                 />
                 <SelectField
                   id={`${prefix}-theme`}
-                  label="Tema layar TV"
+                  label={t("Tema layar TV", "Theme")}
                   value={form.theme}
                   options={TV_THEME_OPTIONS}
                   onChange={(val) => {
@@ -434,7 +421,7 @@ export function TvSettingsPage({
                     updateForm((prev) => ({ ...prev, showCash: checked }));
                   }}
                 />
-                <label htmlFor={`${prefix}-showCash`}>Tampilkan slide Ringkasan Kas Jumat</label>
+                <label htmlFor={`${prefix}-showCash`}>{t("Tampilkan slide Ringkasan Kas Jumat", "Show Friday cash summary")}</label>
               </div>
 
               <div className="field-check">
@@ -448,9 +435,7 @@ export function TvSettingsPage({
                     updateForm((prev) => ({ ...prev, showSchedules: checked }));
                   }}
                 />
-                <label htmlFor={`${prefix}-showSchedules`}>
-                  Tampilkan slide Jadwal Khatib & Kajian
-                </label>
+                <label htmlFor={`${prefix}-showSchedules`}> {t("Tampilkan slide Jadwal Khatib & Kajian", "Show speakers and study groups")} </label>
               </div>
 
               <div className="field-check">
@@ -464,9 +449,7 @@ export function TvSettingsPage({
                     updateForm((prev) => ({ ...prev, showTargets: checked }));
                   }}
                 />
-                <label htmlFor={`${prefix}-showTargets`}>
-                  Tampilkan slide Progres Target Dana
-                </label>
+                <label htmlFor={`${prefix}-showTargets`}> {t("Tampilkan slide Progres Target Dana", "Show fundraising progress")} </label>
               </div>
 
               <div className="field-check">
@@ -480,9 +463,7 @@ export function TvSettingsPage({
                     updateForm((prev) => ({ ...prev, showAnnouncements: checked }));
                   }}
                 />
-                <label htmlFor={`${prefix}-showAnnouncements`}>
-                  Tampilkan slide Pengumuman Masjid
-                </label>
+                <label htmlFor={`${prefix}-showAnnouncements`}> {t("Tampilkan slide Pengumuman Masjid", "Show mosque announcements")} </label>
               </div>
 
               <div className="field-check">
@@ -496,25 +477,19 @@ export function TvSettingsPage({
                     updateForm((prev) => ({ ...prev, showQris: checked }));
                   }}
                 />
-                <label htmlFor={`${prefix}-showQris`}>
-                  Tampilkan panel QRIS donasi di samping layar
-                </label>
+                <label htmlFor={`${prefix}-showQris`}> {t("Tampilkan panel QRIS donasi di samping layar", "Show QRIS donation panel")} </label>
               </div>
 
-              <p className="field-hint">
-                Konten TV juga mengikuti pengaturan privasi Halaman Publik masjid dan tidak pernah
-                menampilkan catatan internal atau data pribadi.
-              </p>
+              <p className="field-hint"> {t("Konten TV juga mengikuti pengaturan privasi Halaman Publik masjid dan tidak pernah menampilkan catatan internal atau data pribadi.", "The display follows the public page privacy settings.")} </p>
               {view.readySettings !== null ? (
-                <p className="field-hint">
-                  Terakhir diperbarui {formatDateTime(view.readySettings.updatedAt, timeZone)}
+                <p className="field-hint"> {t("Terakhir diperbarui", "Last updated")} {formatDateTime(view.readySettings.updatedAt, timeZone)}
                 </p>
               ) : null}
             </div>
 
             {canWrite ? (
               <button type="submit" className="button-primary" disabled={busy}>
-                {busy ? 'Menyimpan...' : 'Simpan Pengaturan TV'}
+                {busy ? t("Menyimpan...", "Saving...") : t("Simpan Pengaturan TV", "Save display settings")}
               </button>
             ) : null}
           </form>
@@ -523,7 +498,7 @@ export function TvSettingsPage({
 
       {copyFallbackUrl !== null ? (
         <CopyFallbackModal
-          title="Salin Link Layar TV"
+          title={t("Salin Link Layar TV", "Copy display link")}
           description="Salin alamat Layar TV masjid di bawah ini:"
           value={copyFallbackUrl}
           fieldLabel="Tautan layar TV masjid"

@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import type { TimeZone } from '../../../domain/model';
 import type { PublicReportLineDto, ReportResponseDto } from '../../../shared/contracts';
 import { formatDate, formatDateTime, formatRupiah } from '../../ui/format';
@@ -72,7 +73,7 @@ function extractTopCategories(
   if (report.categoryBreakdown !== undefined) {
     for (const item of report.categoryBreakdown.income) {
       items.push({
-        label: oneLine(item.categoryName.trim() || 'Tanpa kategori'),
+        label: oneLine(item.categoryName.trim() || t("Tanpa kategori", "Uncategorized")),
         kind: 'income',
         amount: item.total,
         amountText: formatRupiah(item.total),
@@ -80,7 +81,7 @@ function extractTopCategories(
     }
     for (const item of report.categoryBreakdown.expense) {
       items.push({
-        label: oneLine(item.categoryName.trim() || 'Tanpa kategori'),
+        label: oneLine(item.categoryName.trim() || t("Tanpa kategori", "Uncategorized")),
         kind: 'expense',
         amount: item.total,
         amountText: formatRupiah(item.total),
@@ -91,7 +92,7 @@ function extractTopCategories(
     for (const line of report.lines as readonly PublicReportLineDto[]) {
       if (line.kind !== 'income' && line.kind !== 'expense') continue;
       const rawName = line.categoryName?.trim() ?? '';
-      const label = oneLine(rawName || 'Tanpa kategori');
+      const label = oneLine(rawName || t("Tanpa kategori", "Uncategorized"));
       const key = `${line.kind}:${label}`;
       const existing = grouped.get(key);
       const absAmount = Math.abs(line.amount);
@@ -125,26 +126,26 @@ export function buildPosterReportData(
 ): PosterReportData {
   const timeZone: TimeZone = context.timeZone ?? 'Asia/Jakarta';
   const rawName = context.masjidName.trim();
-  const masjidName = oneLine(rawName === '' ? 'Masjid' : rawName);
+  const masjidName = oneLine(rawName === '' ? t("Masjid", "Mosque") : rawName);
   const masjidCity = oneLine(context.masjidCity?.trim() ?? '');
   const rawFund = context.fundLabel?.trim() ?? '';
-  const fundLabel = oneLine(rawFund === '' ? 'Semua dana' : rawFund);
+  const fundLabel = oneLine(rawFund === '' ? t("Semua dana", "All funds") : rawFund);
   const rawAccount = context.accountLabel?.trim() ?? '';
-  const accountLabel = oneLine(rawAccount === '' ? 'Semua akun' : rawAccount);
+  const accountLabel = oneLine(rawAccount === '' ? t("Semua akun", "All accounts") : rawAccount);
   const modeLabel = REPORT_MODE_LABELS[report.mode];
-  const periodLabel = `${formatDate(report.period.from)} s.d. ${formatDate(report.period.to)}`;
-  const issuedLabel = `Diterbitkan ${formatDateTime(report.issuedAt, timeZone)}`;
-  const versionLabel = `Versi buku ${String(report.revision)}`;
+  const periodLabel = `${formatDate(report.period.from)} ${t("s.d.", "to")} ${formatDate(report.period.to)}`;
+  const issuedLabel = `${t("Diterbitkan", "Issued")} ${formatDateTime(report.issuedAt, timeZone)}`;
+  const versionLabel = `${t("Versi buku", "Ledger version")} ${String(report.revision)}`;
 
   return {
     width: POSTER_WIDTH,
     height: POSTER_HEIGHT,
     masjidName,
     masjidCity,
-    title: `Laporan Kas ${modeLabel}`,
+    title: `${t("Laporan Kas", "Cash report")} ${modeLabel}`,
     modeLabel,
     periodLabel,
-    filterLabel: `Dana: ${fundLabel} | Akun: ${accountLabel}`,
+    filterLabel: `${t("Dana", "Fund")}: ${fundLabel} | ${t("Akun", "Account")}: ${accountLabel}`,
     openingBalance: report.summary.openingBalance,
     openingBalanceText: formatRupiah(report.summary.openingBalance),
     openingMovements: report.summary.openingMovements,
@@ -155,7 +156,7 @@ export function buildPosterReportData(
     expenseText: formatRupiah(report.summary.expense),
     transferIn: report.summary.transferIn,
     transferOut: report.summary.transferOut,
-    transferText: `Masuk ${formatRupiah(report.summary.transferIn)} / Keluar ${formatRupiah(report.summary.transferOut)}`,
+    transferText: `${t("Masuk", "In")} ${formatRupiah(report.summary.transferIn)} / ${t("Keluar", "Out")} ${formatRupiah(report.summary.transferOut)}`,
     closingBalance: report.summary.closingBalance,
     closingBalanceText: formatRupiah(report.summary.closingBalance),
     summaryRows: reportSummaryRows(report.summary),
@@ -273,7 +274,7 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   canvas.height = model.height;
   const ctx = canvas.getContext('2d');
   if (ctx === null) {
-    return Promise.reject(new Error('Canvas 2D tidak tersedia pada browser ini.'));
+    return Promise.reject(new Error(t("Canvas 2D tidak tersedia pada browser ini.", "Canvas unavailable.")));
   }
 
   const summaryRowsToDraw = model.summaryRows.filter(
@@ -306,7 +307,7 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   ctx.font = `600 23px ${CANVAS_FONT_STACK}`;
   const metaParts = [
     ...(model.masjidCity !== '' ? [model.masjidCity] : []),
-    `Periode ${model.periodLabel}`,
+    `${t("Periode", "Period")} ${model.periodLabel}`,
   ];
   ctx.fillText(truncateCanvasText(ctx, metaParts.join(' | '), innerWidth - 72), pad + 36, subtitleY);
 
@@ -413,14 +414,14 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   if (model.topCategories.length === 0) {
     ctx.fillStyle = CANVAS_PALETTE.mutedText;
     ctx.font = `500 22px ${CANVAS_FONT_STACK}`;
-    ctx.fillText('Belum ada transaksi masuk atau keluar pada periode ini.', pad + 32, catY + catListTopOffset);
+    ctx.fillText(t("Belum ada transaksi masuk atau keluar pada periode ini.", "No income or expenses in this period."), pad + 32, catY + catListTopOffset);
   } else {
     model.topCategories.forEach((cat, index) => {
       const rowY = catY + catListTopOffset + index * rowStep;
       const pillFill =
         cat.kind === 'income' ? CANVAS_PALETTE.primarySoft : CANVAS_PALETTE.dangerSoft;
       const pillFg = cat.kind === 'income' ? CANVAS_PALETTE.primary : CANVAS_PALETTE.danger;
-      const pillLabel = cat.kind === 'income' ? 'Masuk' : 'Keluar';
+      const pillLabel = cat.kind === 'income' ? t("Masuk", "Income") : t("Keluar", "Expenses");
 
       fillRoundedRect(ctx, pad + 32, rowY, 94, pillHeight, Math.floor(pillHeight / 2), pillFill);
       ctx.fillStyle = pillFg;
@@ -459,5 +460,5 @@ export function renderFridayPosterPng(model: PosterReportData): Promise<Blob> {
   ctx.fillText(truncateCanvasText(ctx, model.footerText, 760), model.width - pad, footerY);
   ctx.textAlign = 'left';
 
-  return canvasToPngBlob(canvas, 'Gagal membuat file gambar PNG poster.');
+  return canvasToPngBlob(canvas, t("Gagal membuat file gambar PNG poster.", "Could not create poster PNG."));
 }

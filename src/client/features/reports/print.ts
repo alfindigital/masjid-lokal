@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import type { TimeZone } from '../../../domain/model';
 import type { PublicReportLineDto, ReportResponseDto } from '../../../shared/contracts';
 import { formatDate, formatDateTime, formatRupiah } from '../../ui/format';
@@ -60,10 +61,10 @@ function buildCategoryBreakdownSection(doc: Document, report: ReportResponseDto)
   if (breakdown === undefined) return null;
 
   const wrapper = el(doc, 'section');
-  wrapper.append(el(doc, 'h2', 'Ringkasan Per Kategori'));
+  wrapper.append(el(doc, 'h2', t("Ringkasan Per Kategori", "Category summary")));
 
   if (breakdown.income.length === 0 && breakdown.expense.length === 0) {
-    wrapper.append(el(doc, 'p', 'Tidak ada transaksi masuk atau keluar pada periode ini.'));
+    wrapper.append(el(doc, 'p', t("Tidak ada transaksi masuk atau keluar pada periode ini.", "No income or expenses in this period.")));
     return wrapper;
   }
 
@@ -72,7 +73,7 @@ function buildCategoryBreakdownSection(doc: Document, report: ReportResponseDto)
   appendTableRow(
     doc,
     thead,
-    ['Jenis', 'Kategori', 'Jumlah Transaksi', 'Total', 'Persen'],
+    [t("Jenis", "Type"), t("Kategori", "Category"), t("Jumlah Transaksi", "Transactions"), 'Total', t("Persen", "Percent")],
     'th',
     [undefined, undefined, 'print-amount', 'print-amount', 'print-amount'],
   );
@@ -83,7 +84,7 @@ function buildCategoryBreakdownSection(doc: Document, report: ReportResponseDto)
       doc,
       tbody,
       [
-        'Uang masuk',
+        t("Uang masuk", "Income"),
         oneLine(item.categoryName),
         String(item.count),
         formatRupiah(item.total),
@@ -98,7 +99,7 @@ function buildCategoryBreakdownSection(doc: Document, report: ReportResponseDto)
       doc,
       tbody,
       [
-        'Uang keluar',
+        t("Uang keluar", "Expenses"),
         oneLine(item.categoryName),
         String(item.count),
         formatRupiah(item.total),
@@ -128,13 +129,13 @@ function lineCells(line: PublicReportLineDto): string[] {
 }
 
 const LINE_HEADERS = [
-  'Tanggal',
-  'Jenis',
-  'Kategori',
-  'Dana / Akun',
-  'Keterangan',
-  'Masuk',
-  'Keluar',
+  t("Tanggal", "Date"),
+  t("Jenis", "Type"),
+  t("Kategori", "Category"),
+  t("Dana / Akun", "Fund / Account"),
+  t("Keterangan", "Description"),
+  t("Masuk", "Income"),
+  t("Keluar", "Expenses"),
 ] as const;
 
 const LINE_CLASSES = [
@@ -175,18 +176,18 @@ export function mountPrintReport(
 ): void {
   unmountPrintReport(doc);
   const timeZone: TimeZone = context.timeZone ?? 'Asia/Jakarta';
-  const fundLabel = oneLine(context.fundLabel ?? 'Semua dana');
-  const accountLabel = oneLine(context.accountLabel ?? 'Semua akun');
+  const fundLabel = oneLine(context.fundLabel ?? t("Semua dana", "All funds"));
+  const accountLabel = oneLine(context.accountLabel ?? t("Semua akun", "All accounts"));
 
   const root = el(doc, 'section', undefined, 'print-report');
   root.id = PRINT_ROOT_ID;
 
   const header = el(doc, 'header');
   header.append(
-    el(doc, 'h1', `Laporan Kas ${oneLine(context.masjidName)}`),
+    el(doc, 'h1', `${t("Laporan Kas", "Cash report")} ${oneLine(context.masjidName)}`),
     el(doc, 'p', `Mode: ${REPORT_MODE_LABELS[report.mode]}`),
-    el(doc, 'p', `Periode: ${formatDate(report.period.from)} s.d. ${formatDate(report.period.to)}`),
-    el(doc, 'p', `Dana: ${fundLabel} | Akun: ${accountLabel}`),
+    el(doc, 'p', `${t("Periode", "Period")}: ${formatDate(report.period.from)} ${t("s.d.", "to")} ${formatDate(report.period.to)}`),
+    el(doc, 'p', `${t("Dana", "Fund")}: ${fundLabel} | ${t("Akun", "Account")}: ${accountLabel}`),
   );
   root.append(header, buildSummaryTable(doc, report), el(doc, 'p', PUBLIC_TRANSFER_NOTE, 'print-note'));
 
@@ -195,10 +196,10 @@ export function mountPrintReport(
     root.append(breakdownSection);
   }
 
-  root.append(el(doc, 'h2', 'Rincian Transaksi'));
+  root.append(el(doc, 'h2', t("Rincian Transaksi", "Transaction details")));
   root.append(
     report.lines.length === 0
-      ? el(doc, 'p', 'Tidak ada catatan dalam periode ini.')
+      ? el(doc, 'p', t("Tidak ada catatan dalam periode ini.", "No entries during this period."))
       : buildLinesTable(doc, report),
   );
 
@@ -207,7 +208,7 @@ export function mountPrintReport(
     el(
       doc,
       'p',
-      `Versi buku ${String(report.revision)} | Diterbitkan ${formatDateTime(report.issuedAt, timeZone)}`,
+      `${t("Versi buku", "Ledger version")} ${String(report.revision)} | ${t("Diterbitkan", "Issued")} ${formatDateTime(report.issuedAt, timeZone)}`,
     ),
   );
   root.append(footer);
@@ -230,21 +231,21 @@ export function mountPrintReceipt(receipt: ReceiptData, doc: Document = document
   header.append(
     el(doc, 'h1', `Kuitansi Donasi - ${receipt.masjidName}`),
     ...(receipt.masjidCity !== '' ? [el(doc, 'p', receipt.masjidCity)] : []),
-    el(doc, 'p', `Nomor Referensi: ${receipt.referenceNumber}`),
+    el(doc, 'p', `${t("Nomor Referensi", "Reference")}: ${receipt.referenceNumber}`),
   );
 
   const table = el(doc, 'table', undefined, 'print-summary');
   const tbody = el(doc, 'tbody');
   const rows: [string, string][] = [
-    ['Tanggal', receipt.dateLabel],
-    ['Telah diterima dari', receipt.donorName],
-    ['Kategori / Dana', `${receipt.categoryName} | ${receipt.fundName} (${receipt.accountName})`],
-    ['Keterangan', receipt.publicNote !== '' ? receipt.publicNote : '-'],
-    ['Nominal', receipt.amountText],
-    ['Terbilang', receipt.terbilangText],
+    [t("Tanggal", "Date"), receipt.dateLabel],
+    [t("Telah diterima dari", "Received from"), receipt.donorName],
+    [t("Kategori / Dana", "Category / Fund"), `${receipt.categoryName} | ${receipt.fundName} (${receipt.accountName})`],
+    [t("Keterangan", "Description"), receipt.publicNote !== '' ? receipt.publicNote : '-'],
+    [t("Nominal", "Amount"), receipt.amountText],
+    [t("Terbilang", "In words"), receipt.terbilangText],
   ];
   for (const [label, value] of rows) {
-    const tr = el(doc, 'tr', undefined, label === 'Nominal' ? 'print-total' : undefined);
+    const tr = el(doc, 'tr', undefined, label === t("Nominal", "Amount") ? 'print-total' : undefined);
     const th = el(doc, 'th', label);
     th.setAttribute('scope', 'row');
     tr.append(th, el(doc, 'td', value, 'print-note-cell'));
@@ -254,7 +255,7 @@ export function mountPrintReceipt(receipt: ReceiptData, doc: Document = document
 
   const footer = el(doc, 'footer');
   footer.append(
-    el(doc, 'p', 'Jazakumullahu khairan katsiran. Semoga menjadi amal jariyah yang berkah.', 'print-note'),
+    el(doc, 'p', t("Jazakumullahu khairan katsiran. Semoga menjadi amal jariyah yang berkah.", "Thank you for your donation. May Allah reward you."), 'print-note'),
     el(doc, 'p', receipt.issuedLabel, 'print-note'),
   );
 

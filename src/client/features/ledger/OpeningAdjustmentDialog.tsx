@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n';
+import { unit, foreign } from '../../ui/book-money';
 import { useId, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { MAX_RUPIAH } from '../../../domain/limits';
 import { isMeaningfulReason } from '../../../domain/primitives';
@@ -88,13 +90,13 @@ export function OpeningAdjustmentDialog({
 
     const trimmedReason = reason.trim();
     if (!isMeaningfulReason(trimmedReason)) {
-      localErrors['reason'] = 'Alasan penyesuaian saldo awal wajib diisi.';
+      localErrors['reason'] = t("Alasan penyesuaian saldo awal wajib diisi.", "Provide an adjustment reason.");
     }
 
     if (Object.keys(localErrors).length > 0 || !deltaEval.ok) {
       setFieldErrors(localErrors);
       setGeneralErrors([]);
-      setAlertMessage('Periksa kembali isian penyesuaian saldo awal.');
+      setAlertMessage(t("Periksa kembali isian penyesuaian saldo awal.", "Check the opening balance."));
       setErrorCode('VALIDATION_ERROR');
       return;
     }
@@ -103,9 +105,9 @@ export function OpeningAdjustmentDialog({
     const correctOpeningAmount = recordedTotal + nextDelta;
 
     if (!Number.isSafeInteger(correctOpeningAmount) || Math.abs(correctOpeningAmount) > MAX_RUPIAH) {
-      setFieldErrors({ amount: 'Hasil saldo awal melebihi batas Rp1.000.000.000.000.' });
+      setFieldErrors({ amount: t("Hasil saldo awal melebihi batas nominal.", "Balance exceeds the limit.") });
       setGeneralErrors([]);
-      setAlertMessage('Nominal saldo awal di luar batas aman.');
+      setAlertMessage(t("Nominal saldo awal di luar batas aman.", "Opening amount out of range."));
       setErrorCode('LIMIT_EXCEEDED');
       return;
     }
@@ -149,7 +151,7 @@ export function OpeningAdjustmentDialog({
       }
 
       pendingIdsRef.current = null;
-      await onSaved('Penyesuaian saldo awal tersimpan. Saldo awal asli tetap tercatat.');
+      await onSaved(t("Penyesuaian saldo awal tersimpan. Saldo awal asli tetap tercatat.", "Adjustment saved. Original retained."));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -163,7 +165,7 @@ export function OpeningAdjustmentDialog({
     try {
       const fresh = await onReloadLedger();
       if (fresh === null) {
-        setAlertMessage('Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.');
+        setAlertMessage(t("Gagal memuat ulang data kas terbaru. Periksa sinyal lalu coba lagi.", "Unable to reload. Check your connection."));
         return;
       }
       const deepAdjustments = fresh.hasMore
@@ -175,7 +177,7 @@ export function OpeningAdjustmentDialog({
       setAlertMessage(null);
       setFieldErrors({});
       setGeneralErrors([]);
-      setReloadNotice('Data kas terbaru dimuat. Periksa selisih lalu simpan lagi.');
+      setReloadNotice(t("Data kas terbaru dimuat. Periksa selisih lalu simpan lagi.", "Check the difference and save again."));
     } finally {
       setReloading(false);
     }
@@ -189,25 +191,22 @@ export function OpeningAdjustmentDialog({
   const summaryItems = buildAlertItems(prefix, fieldErrors, generalErrors);
 
   return (
-    <Modal title="Sesuaikan saldo awal" onClose={onClose} initialFocusId={`${prefix}-amount`}>
-      <p className="muted">
-        Saldo awal <strong>{cellLabel}</strong> tidak diedit langsung. Sistem mencatat penyesuaian
-        terpisah pada tanggal mulai buku, bukan uang masuk atau keluar.
-      </p>
+    <Modal title={t("Sesuaikan saldo awal", "Adjust opening balance")} onClose={onClose} initialFocusId={`${prefix}-amount`}>
+      <p className="muted"> {t("Saldo awal", "Opening balance")} <strong>{cellLabel}</strong> {t("tidak diedit langsung. Sistem mencatat penyesuaian terpisah pada tanggal mulai buku, bukan uang masuk atau keluar.", "remains unchanged. An adjustment is recorded.")} </p>
 
       <div className="opening-summary-box">
         <div className="opening-summary-row">
-          <span className="muted">Saldo awal tercatat saat ini</span>
+          <span className="muted">{t("Saldo awal tercatat saat ini", "Current opening balance")}</span>
           <strong className="tabular-nums">{formatRupiah(recordedTotal)}</strong>
         </div>
         {signedDelta !== null && projectedTotal !== null ? (
           <>
             <div className="opening-summary-row">
-              <span className="muted">Selisih penyesuaian</span>
+              <span className="muted">{t("Selisih penyesuaian", "Adjustment amount")}</span>
               <strong className="tabular-nums">{formatSignedRupiah(signedDelta)}</strong>
             </div>
             <div className="opening-summary-row">
-              <span className="muted">Saldo awal menjadi</span>
+              <span className="muted">{t("Saldo awal menjadi", "New opening balance")}</span>
               <strong className="tabular-nums">{formatRupiah(projectedTotal)}</strong>
             </div>
           </>
@@ -226,9 +225,7 @@ export function OpeningAdjustmentDialog({
               onClick={() => {
                 void executeSubmit(false);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         ) : null}
         {errorCode === 'STALE_REVISION' ? (
@@ -241,7 +238,7 @@ export function OpeningAdjustmentDialog({
                 void handleReload();
               }}
             >
-              {reloading ? 'Memuat ulang...' : 'Muat ulang data terbaru'}
+              {reloading ? t("Memuat ulang...", "Reloading...") : t("Muat ulang data terbaru", "Reload latest data")}
             </button>
           </div>
         ) : null}
@@ -249,7 +246,7 @@ export function OpeningAdjustmentDialog({
 
       <form className="form" noValidate onSubmit={handleFormSubmit}>
         <fieldset className="choice">
-          <legend>Arah penyesuaian</legend>
+          <legend>{t("Arah penyesuaian", "Direction")}</legend>
           <div className="auth-tabs">
             <button
               type="button"
@@ -260,9 +257,7 @@ export function OpeningAdjustmentDialog({
                 setSign('plus');
                 if (errorCode !== 'NETWORK_ERROR') pendingIdsRef.current = null;
               }}
-            >
-              + Tambah
-            </button>
+            > {t("+ Tambah", "+ Add")} </button>
             <button
               type="button"
               className={sign === 'minus' ? 'auth-tab auth-tab-active' : 'auth-tab'}
@@ -272,29 +267,27 @@ export function OpeningAdjustmentDialog({
                 setSign('minus');
                 if (errorCode !== 'NETWORK_ERROR') pendingIdsRef.current = null;
               }}
-            >
-              - Kurangi
-            </button>
+            > {t("- Kurangi", "- Subtract")} </button>
           </div>
         </fieldset>
 
         <div className="field-amount">
           <TextField
             id={`${prefix}-amount`}
-            label="Nominal selisih (Rp)"
+            label={`Nominal selisih (${unit()})`}
             value={deltaText}
             onChange={(next) => {
               setDeltaText(formatLiveAmountText(next));
               if (errorCode !== 'NETWORK_ERROR') pendingIdsRef.current = null;
             }}
-            inputMode={isExpression ? 'text' : 'numeric'}
+            inputMode={foreign() ? 'decimal' : isExpression ? 'text' : 'numeric'}
             placeholder="0"
             required
             disabled={busy}
-            hint="Masukkan selisih penambahan atau pengurangan, contoh 200.000."
+            hint={t("Masukkan selisih penambahan atau pengurangan.", "Enter the difference.")}
             error={fieldErrors['amount']}
           />
-          <div className="amount-toolbar">
+          {!foreign() && <div className="amount-toolbar">
             <button
               type="button"
               className="button-secondary button-compact"
@@ -305,12 +298,12 @@ export function OpeningAdjustmentDialog({
             >
               +000
             </button>
-          </div>
+          </div>}
         </div>
 
         <TextField
           id={`${prefix}-reason`}
-          label="Alasan penyesuaian"
+          label={t("Alasan penyesuaian", "Reason for adjustment")}
           value={reason}
           onChange={(next) => {
             setReason(next);
@@ -319,25 +312,23 @@ export function OpeningAdjustmentDialog({
           multiline
           required
           disabled={busy}
-          placeholder="Contoh: Selisih kas tunai setelah audit fisik awal bulan"
-          hint="Wajib diisi. Disimpan sebagai catatan internal."
+          placeholder={t("Contoh: Selisih kas tunai setelah audit fisik awal bulan", "Example: Cash count difference")}
+          hint={t("Wajib diisi. Disimpan sebagai catatan internal.", "Required. Kept private.")}
           error={fieldErrors['reason']}
         />
 
         <div className="actions">
-          <button type="button" className="button-secondary" disabled={busy} onClick={onClose}>
-            Batal
-          </button>
+          <button type="button" className="button-secondary" disabled={busy} onClick={onClose}> {t("Batal", "Cancel")} </button>
           <button type="submit" className="button-primary" disabled={busy}>
-            {busy ? 'Menyimpan...' : 'Simpan penyesuaian'}
+            {busy ? t("Menyimpan...", "Saving...") : t("Simpan penyesuaian", "Save adjustment")}
           </button>
         </div>
       </form>
 
       {confirmNegative && projectedTotal !== null ? (
         <ConfirmDialog
-          title="Saldo awal di bawah nol?"
-          confirmLabel="Ya, tetap simpan"
+          title={t("Saldo awal di bawah nol?", "Negative opening balance?")}
+          confirmLabel={t("Ya, tetap simpan", "Save anyway")}
           onCancel={() => {
             setConfirmNegative(false);
           }}
@@ -346,10 +337,8 @@ export function OpeningAdjustmentDialog({
             void executeSubmit(true);
           }}
         >
-          <p>
-            Setelah penyesuaian ini, saldo awal {cellLabel} menjadi{' '}
-            <strong>{formatRupiah(projectedTotal)}</strong> (di bawah nol).
-          </p>
+          <p> {t("Setelah penyesuaian ini, saldo awal", "After adjustment the opening balance of")} {cellLabel} {t("menjadi", "will be")}{' '}
+            <strong>{formatRupiah(projectedTotal)}</strong> {t("(di bawah nol).", "(negative).")} </p>
         </ConfirmDialog>
       ) : null}
     </Modal>

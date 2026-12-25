@@ -1,3 +1,5 @@
+import { locale } from '../../ui/i18n';
+import { t } from '../../ui/i18n';
 import type { LocalDate } from '../../../domain/model';
 import { isLocalDate } from '../../../domain/primitives';
 import { addDays } from '../../../domain/report-modes';
@@ -9,7 +11,7 @@ export interface DayEntryGroup {
   entries: EntryDto[];
 }
 
-const DAY_HEADING_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+const DAY_HEADING_FORMATTER = new Intl.DateTimeFormat(locale, {
   weekday: 'long',
   day: 'numeric',
   month: 'short',
@@ -18,8 +20,8 @@ const DAY_HEADING_FORMATTER = new Intl.DateTimeFormat('id-ID', {
 });
 
 export function formatDayHeading(date: LocalDate, today: LocalDate): string {
-  if (date === today) return 'Hari ini';
-  if (isLocalDate(today) && date === addDays(today, -1)) return 'Kemarin';
+  if (date === today) return t("Hari ini", "Today");
+  if (isLocalDate(today) && date === addDays(today, -1)) return t("Kemarin", "Yesterday");
   if (!isLocalDate(date)) return date;
   const [year, month, day] = date.split('-').map(Number);
   if (year === undefined || month === undefined || day === undefined) return date;

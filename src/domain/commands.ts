@@ -16,7 +16,7 @@ const CORRECTABLE: readonly Entry['kind'][] = ['income', 'expense', 'transfer'];
 /** New book with masters and a create_book audit event; revision 0 (FR-01). */
 export function createDataset(input: CreateBookInput): Result<Dataset> {
   const created = validateDataset({
-    book: { ...input.book, currency: 'IDR' },
+    book: { ...input.book, currency: input.book.currency ?? 'IDR' },
     revision: 0,
     funds: input.funds, accounts: input.accounts, categories: input.categories,
     entries: [],

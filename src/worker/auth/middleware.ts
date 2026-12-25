@@ -1,3 +1,4 @@
+import type { Currency } from '../../domain/money';
 import type { Context, MiddlewareHandler, Next } from 'hono';
 import type { UserDto } from '../../shared/contracts';
 import { canPerform, isRole, type Permission, type Role } from '../../shared/rbac';
@@ -10,6 +11,7 @@ export interface WorkerVars {
   sessionId: string;
   masjidId: string;
   memberRole: Role;
+  currency: Currency;
 }
 
 export interface WorkerAppEnv {
@@ -55,6 +57,7 @@ export async function requireUser(
 }
 
 interface MembershipRoleRow {
+  currency: Currency;
   role: string;
   status: string;
 }
@@ -72,7 +75,7 @@ export function requireMasjidRole(permission: Permission): MiddlewareHandler<Wor
     }
 
     const row = await c.env.DB.prepare(
-      'SELECT role, status FROM memberships WHERE masjid_id = ? AND user_id = ?',
+      'SELECT m.role, m.status, s.currency FROM memberships m JOIN masjids s ON s.id=m.masjid_id WHERE m.masjid_id = ? AND m.user_id = ?',
     )
       .bind(masjidId, user.id)
       .first<MembershipRoleRow>();
@@ -90,6 +93,15 @@ export function requireMasjidRole(permission: Permission): MiddlewareHandler<Wor
       );
     }
 
+    const supplied = c.req.header('X-Currency');
+    const foreign = row.currency !== 'IDR';
+    const write = !['GET', 'HEAD'].includes(c.req.method);
+    if ((foreign && c.req.header('X-Money-Version') !== '2') ||
+        ((supplied !== undefined || (foreign && write)) && supplied !== row.currency)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Perbarui aplikasi dan periksa mata uang masjid.');
+    }
+    c.header('X-Currency', row.currency);
+    c.set('currency', row.currency);
     c.set('masjidId', masjidId);
     c.set('memberRole', row.role);
     await next();

@@ -1,3 +1,4 @@
+import { CURRENCIES } from './money';
 import type { ErrorCode, Issue } from './errors';
 import { MAX_RUPIAH, NAME_MAX, PRIVATE_NOTE_MAX, PUBLIC_NOTE_MAX, REASON_MAX } from './limits';
 import type {
@@ -160,7 +161,7 @@ function parseBook(r: Reader, value: unknown, path: string): Book | null {
     name: r.name(value, 'name', path),
     startDate: r.date(value, 'startDate', path),
     timeZone: r.choice(value, 'timeZone', path, TIME_ZONES),
-    currency: r.choice(value, 'currency', path, ['IDR'] as const),
+    currency: r.choice(value, 'currency', path, CURRENCIES),
     createdAt: r.timestamp(value, 'createdAt', path),
   }));
 }

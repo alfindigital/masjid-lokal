@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 export const MAX_IMAGE_BYTES = 102_400;
 const MAX_SOURCE_FILE_BYTES = 15 * 1024 * 1024;
 
@@ -63,14 +64,14 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
       if (img.naturalWidth < 1 || img.naturalHeight < 1) {
-        reject(new Error('Dimensi gambar tidak valid atau file rusak.'));
+        reject(new Error(t("Dimensi gambar tidak valid atau file rusak.", "Invalid dimensions or corrupt image.")));
         return;
       }
       resolve(img);
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error('File bukan gambar yang valid atau gambar rusak.'));
+      reject(new Error(t("File bukan gambar yang valid atau gambar rusak.", "Invalid or corrupt image.")));
     };
     img.src = objectUrl;
   });
@@ -110,16 +111,16 @@ export async function compressImageToDataUrl(
   const fillWhiteBackground = options.fillWhiteBackground ?? false;
 
   if (file.size < 1) {
-    throw new Error('File gambar kosong atau tidak dapat dibaca.');
+    throw new Error(t("File gambar kosong atau tidak dapat dibaca.", "Empty or unreadable image."));
   }
   if (file.size > MAX_SOURCE_FILE_BYTES) {
-    throw new Error('Ukuran file sumber melebihi 15 MB. Pilih gambar yang lebih kecil.');
+    throw new Error(t("Ukuran file sumber melebihi 15 MB. Pilih gambar yang lebih kecil.", "Choose a file under 15 MB."));
   }
   if (!isAllowedRasterUploadMime(file.type, file.name)) {
-    throw new Error('Format harus berupa gambar PNG, JPEG, atau WebP (SVG tidak diizinkan).');
+    throw new Error(t("Format harus berupa gambar PNG, JPEG, atau WebP (SVG tidak diizinkan).", "Use PNG, JPEG or WebP."));
   }
   if (await looksLikeSvgOrText(file)) {
-    throw new Error('Isi file bukan gambar raster yang valid (SVG/teks ditolak).');
+    throw new Error(t("Isi file bukan gambar raster yang valid (SVG/teks ditolak).", "Invalid raster image. SVG and text are not supported."));
   }
 
   const image = await loadImageFromFile(file);
@@ -131,7 +132,7 @@ export async function compressImageToDataUrl(
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (ctx === null) {
-    throw new Error('Canvas 2D tidak tersedia pada browser ini.');
+    throw new Error(t("Canvas 2D tidak tersedia pada browser ini.", "Canvas unavailable."));
   }
 
   for (const factor of scaleFactors) {
@@ -164,6 +165,6 @@ export async function compressImageToDataUrl(
   }
 
   throw new Error(
-    'Gambar tidak dapat dikompres hingga di bawah 100 KB. Gunakan gambar dengan detail lebih sederhana.',
+    t("Gambar tidak dapat dikompres hingga di bawah 100 KB. Gunakan gambar dengan detail lebih sederhana.", "Cannot compress below 100 KB."),
   );
 }

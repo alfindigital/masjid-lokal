@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useRef } from 'react';
 import { Modal } from '../../ui/Modal';
 
@@ -60,11 +61,9 @@ export function CopyFallbackModal({
         )}
         <div className="actions">
           <button type="button" className="button-primary" onClick={selectAll}>
-            {multiline ? 'Pilih semua teks' : 'Pilih tautan'}
+            {multiline ? t("Pilih semua teks", "Select all text") : t("Pilih tautan", "Select link")}
           </button>
-          <button type="button" className="button-secondary" onClick={onClose}>
-            Tutup
-          </button>
+          <button type="button" className="button-secondary" onClick={onClose}> {t("Tutup", "Close")} </button>
         </div>
       </div>
     </Modal>

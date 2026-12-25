@@ -1,3 +1,4 @@
+import { t } from '../../ui/i18n';
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import type { TimeZone } from '../../../domain/model';
 import type { InviteDto, MemberDto } from '../../../shared/contracts';
@@ -34,10 +35,10 @@ type TeamLoadResult =
     };
 
 const ROLE_OPTIONS: readonly SelectOption[] = [
-  { value: 'treasurer', label: 'Bendahara' },
-  { value: 'secretary', label: 'Sekretaris' },
-  { value: 'auditor', label: 'Pengawas' },
-  { value: 'admin', label: 'Ketua / Admin' },
+  { value: 'treasurer', label: t("Bendahara", "Treasurer") },
+  { value: 'secretary', label: t("Sekretaris", "Secretary") },
+  { value: 'auditor', label: t("Pengawas", "Supervisor") },
+  { value: 'admin', label: t("Ketua / Admin", "Chair / Admin") },
 ];
 
 const EXPIRY_OPTIONS: readonly SelectOption[] = [
@@ -50,16 +51,16 @@ const EXPIRY_OPTIONS: readonly SelectOption[] = [
 
 function inviteStatusInfo(invite: InviteDto): { label: string; badgeClass: string; active: boolean } {
   if (invite.revokedAt !== null) {
-    return { label: 'Dicabut', badgeClass: 'entry-badge entry-badge-danger', active: false };
+    return { label: t("Dicabut", "Revoked"), badgeClass: 'entry-badge entry-badge-danger', active: false };
   }
   if (invite.usedAt !== null) {
-    return { label: 'Sudah dipakai', badgeClass: 'entry-badge entry-badge-neutral', active: false };
+    return { label: t("Sudah dipakai", "Used"), badgeClass: 'entry-badge entry-badge-neutral', active: false };
   }
   const exp = Date.parse(invite.expiresAt);
   if (!Number.isFinite(exp) || exp <= Date.now()) {
-    return { label: 'Kedaluwarsa', badgeClass: 'entry-badge entry-badge-warning', active: false };
+    return { label: t("Kedaluwarsa", "Expired"), badgeClass: 'entry-badge entry-badge-warning', active: false };
   }
-  return { label: 'Aktif', badgeClass: 'entry-badge entry-badge-primary', active: true };
+  return { label: t("Aktif", "Active"), badgeClass: 'entry-badge entry-badge-primary', active: true };
 }
 
 export function TeamInvitesPage({
@@ -211,7 +212,7 @@ export function TeamInvitesPage({
         return;
       }
       if (target.userId === currentUserId) {
-        await onSelfMembershipChanged('Akses Anda pada masjid tersebut telah dicabut.');
+        await onSelfMembershipChanged(t("Akses Anda pada masjid tersebut telah dicabut.", "Your access has been revoked."));
         return;
       }
       setStatusBanner(`Akses pengurus ${target.name} telah dicabut.`);
@@ -234,7 +235,7 @@ export function TeamInvitesPage({
         setErrorBanner(res.error.message);
         return;
       }
-      setStatusBanner('Tautan undangan telah dicabut.');
+      setStatusBanner(t("Tautan undangan telah dicabut.", "Invitation revoked."));
       setReloadTick((c) => c + 1);
     } finally {
       setBusy(false);
@@ -243,30 +244,26 @@ export function TeamInvitesPage({
 
   return (
     <div className="data-stack">
-      <section className="panel" aria-label="Tim pengurus dan undangan WA">
+      <section className="panel" aria-label={t("Tim pengurus dan undangan WA", "Team and WhatsApp invitations")}>
         <div className="hub-page-head">
           <div>
-            <h2>Tim Pengurus & Undangan WA</h2>
-            <p className="muted">
-              Bagikan tautan undangan berbatas waktu ke WhatsApp dan kelola peran pengurus.
-            </p>
+            <h2>{t("Tim Pengurus & Undangan WA", "Team and WhatsApp invitations")}</h2>
+            <p className="muted"> {t("Bagikan tautan undangan berbatas waktu ke WhatsApp dan kelola peran pengurus.", "Share a time-limited invitation via WhatsApp.")} </p>
           </div>
-          <button type="button" className="button-secondary button-compact" onClick={onBack}>
-            Kembali
-          </button>
+          <button type="button" className="button-secondary button-compact" onClick={onBack}> {t("Kembali", "Back")} </button>
         </div>
       </section>
 
       <StatusBanner tone="success" message={statusBanner} />
       <StatusBanner tone="danger" message={errorBanner} />
 
-      <section className="panel" aria-label="Buat link undangan WA">
-        <h3>Buat Tautan Undangan Baru</h3>
+      <section className="panel" aria-label={t("Buat link undangan WA", "Create invitation")}>
+        <h3>{t("Buat Tautan Undangan Baru", "New invitation")}</h3>
         <form className="form" onSubmit={(e) => void handleCreateInvite(e)}>
           <div className="field-row">
             <SelectField
               id={`${prefix}-inviteRole`}
-              label="Peran undangan"
+              label={t("Peran undangan", "Role")}
               value={inviteRole}
               options={ROLE_OPTIONS}
               onChange={(val) => {
@@ -276,7 +273,7 @@ export function TeamInvitesPage({
             />
             <SelectField
               id={`${prefix}-expiresInDays`}
-              label="Masa berlaku"
+              label={t("Masa berlaku", "Validity")}
               value={expiresInDays}
               options={EXPIRY_OPTIONS}
               onChange={setExpiresInDays}
@@ -284,19 +281,16 @@ export function TeamInvitesPage({
             />
           </div>
           <button type="submit" className="button-primary" disabled={busy}>
-            {busy ? 'Membuat tautan...' : 'Buat Link Undangan WA'}
+            {busy ? t("Membuat tautan...", "Creating link...") : t("Buat Link Undangan WA", "Create WhatsApp invitation")}
           </button>
         </form>
 
         {createdInvite !== null ? (
-          <div className="invite-summary" role="region" aria-label="Link undangan baru">
-            <p className="hub-row-title">
-              Link Undangan ({formatRoleLabel(createdInvite.role)})
+          <div className="invite-summary" role="region" aria-label={t("Link undangan baru", "New invitation")}>
+            <p className="hub-row-title"> {t("Link Undangan (", "Invitation link (")}{formatRoleLabel(createdInvite.role)})
             </p>
             <p className="hub-row-sub">{fullInviteUrl(createdInvite.invitePath)}</p>
-            <p className="field-hint">
-              Berlaku hingga {formatDateTime(createdInvite.expiresAt, timeZone)} (1 kali pakai).
-            </p>
+            <p className="field-hint"> {t("Berlaku hingga", "Valid until")} {formatDateTime(createdInvite.expiresAt, timeZone)} {t("(1 kali pakai).", "(single use).")} </p>
             <div className="actions">
               <button
                 type="button"
@@ -304,12 +298,12 @@ export function TeamInvitesPage({
                 onClick={() => {
                   void handleCopyText(
                     fullInviteUrl(createdInvite.invitePath),
-                    'Link undangan disalin. Silakan tempel di WhatsApp.',
+                    t("Link undangan disalin. Silakan tempel di WhatsApp.", "Invitation copied. Paste it into WhatsApp."),
                   );
                 }}
               >
                 <CopyIcon />
-                <span>Salin Link</span>
+                <span>{t("Salin Link", "Copy link")}</span>
               </button>
             </div>
           </div>
@@ -318,7 +312,7 @@ export function TeamInvitesPage({
 
       {activeState === null ? (
         <section className="panel" aria-live="polite">
-          <p className="muted">Memuat daftar pengurus dan undangan...</p>
+          <p className="muted">{t("Memuat daftar pengurus dan undangan...", "Loading team...")}</p>
         </section>
       ) : null}
 
@@ -333,17 +327,15 @@ export function TeamInvitesPage({
                 setLoadState(null);
                 setReloadTick((c) => c + 1);
               }}
-            >
-              Coba lagi
-            </button>
+            > {t("Coba lagi", "Retry")} </button>
           </div>
         </section>
       ) : null}
 
       {activeState?.status === 'ready' ? (
         <>
-          <section className="panel" aria-label="Daftar pengurus masjid">
-            <h3>Daftar Pengurus ({String(members.length)})</h3>
+          <section className="panel" aria-label={t("Daftar pengurus masjid", "Team members")}>
+            <h3>{t("Daftar Pengurus (", "Members (")}{String(members.length)})</h3>
             <ul className="hub-list">
               {members.map((member) => {
                 const isOnlyActiveAdmin =
@@ -367,14 +359,14 @@ export function TeamInvitesPage({
                             : 'entry-badge entry-badge-danger'
                         }
                       >
-                        {member.status === 'active' ? formatRoleLabel(member.role) : 'Dicabut'}
+                        {member.status === 'active' ? formatRoleLabel(member.role) : t("Dicabut", "Revoked")}
                       </span>
                     </div>
 
                     {member.status === 'active' ? (
                       <div className="team-member-controls">
                         <div className="field team-role-select">
-                          <label htmlFor={`${prefix}-role-${member.id}`}>Ubah peran</label>
+                          <label htmlFor={`${prefix}-role-${member.id}`}>{t("Ubah peran", "Change role")}</label>
                           <select
                             id={`${prefix}-role-${member.id}`}
                             value={member.role}
@@ -400,16 +392,12 @@ export function TeamInvitesPage({
                           onClick={() => {
                             setRevokeMemberTarget(member);
                           }}
-                        >
-                          Cabut akses
-                        </button>
+                        > {t("Cabut akses", "Revoke access")} </button>
                       </div>
                     ) : null}
 
                     {isOnlyActiveAdmin ? (
-                      <p className="field-hint">
-                        Minimal harus ada satu Ketua / Admin aktif pada masjid ini.
-                      </p>
+                      <p className="field-hint"> {t("Minimal harus ada satu Ketua / Admin aktif pada masjid ini.", "Keep at least one active administrator.")} </p>
                     ) : null}
                   </li>
                 );
@@ -417,10 +405,10 @@ export function TeamInvitesPage({
             </ul>
           </section>
 
-          <section className="panel" aria-label="Riwayat tautan undangan">
-            <h3>Tautan Undangan ({String(invites.length)})</h3>
+          <section className="panel" aria-label={t("Riwayat tautan undangan", "Invitation history")}>
+            <h3>{t("Tautan Undangan (", "Invitations (")}{String(invites.length)})</h3>
             {invites.length === 0 ? (
-              <p className="muted">Belum ada undangan yang dibuat.</p>
+              <p className="muted">{t("Belum ada undangan yang dibuat.", "No invitations yet.")}</p>
             ) : (
               <ul className="hub-list">
                 {invites.map((invite) => {
@@ -434,8 +422,7 @@ export function TeamInvitesPage({
                           </span>
                           <span className={status.badgeClass}>{status.label}</span>
                         </div>
-                        <span className="hub-row-sub">
-                          Berlaku s.d. {formatDateTime(invite.expiresAt, timeZone)}
+                        <span className="hub-row-sub"> {t("Berlaku s.d.", "Valid until")} {formatDateTime(invite.expiresAt, timeZone)}
                         </span>
                       </div>
                       {status.active ? (
@@ -446,9 +433,7 @@ export function TeamInvitesPage({
                           onClick={() => {
                             setRevokeInviteTarget(invite);
                           }}
-                        >
-                          Cabut
-                        </button>
+                        > {t("Cabut", "Revoke")} </button>
                       ) : null}
                     </li>
                   );
@@ -461,8 +446,8 @@ export function TeamInvitesPage({
 
       {revokeMemberTarget !== null ? (
         <ConfirmDialog
-          title="Cabut Akses Pengurus?"
-          confirmLabel="Cabut akses"
+          title={t("Cabut Akses Pengurus?", "Revoke access?")}
+          confirmLabel={t("Cabut akses", "Revoke access")}
           destructive
           onConfirm={() => {
             void handleConfirmRevokeMember();
@@ -471,17 +456,14 @@ export function TeamInvitesPage({
             setRevokeMemberTarget(null);
           }}
         >
-          <p>
-            Pengurus <strong>{revokeMemberTarget.name}</strong> ({revokeMemberTarget.email})
-            tidak akan bisa membuka atau mencatat data masjid ini lagi.
-          </p>
+          <p> {t("Pengurus", "Team member")} <strong>{revokeMemberTarget.name}</strong> ({revokeMemberTarget.email}{t(") tidak akan bisa membuka atau mencatat data masjid ini lagi.", ") will lose access to mosque data.")} </p>
         </ConfirmDialog>
       ) : null}
 
       {revokeInviteTarget !== null ? (
         <ConfirmDialog
-          title="Cabut Tautan Undangan?"
-          confirmLabel="Cabut tautan"
+          title={t("Cabut Tautan Undangan?", "Revoke invitation?")}
+          confirmLabel={t("Cabut tautan", "Revoke link")}
           destructive
           onConfirm={() => {
             void handleConfirmRevokeInvite();
@@ -490,16 +472,13 @@ export function TeamInvitesPage({
             setRevokeInviteTarget(null);
           }}
         >
-          <p>
-            Tautan undangan peran <strong>{formatRoleLabel(revokeInviteTarget.role)}</strong>{' '}
-            akan dinonaktifkan dan tidak bisa digunakan lagi.
-          </p>
+          <p> {t("Tautan undangan peran", "Invitation for")} <strong>{formatRoleLabel(revokeInviteTarget.role)}</strong>{' '} {t("akan dinonaktifkan dan tidak bisa digunakan lagi.", "will be disabled permanently.")} </p>
         </ConfirmDialog>
       ) : null}
 
       {copyFallbackText !== null ? (
         <CopyFallbackModal
-          title="Salin Tautan Undangan"
+          title={t("Salin Tautan Undangan", "Copy invitation")}
           description="Salin tautan undangan di bawah ini lalu kirim ke WhatsApp:"
           value={copyFallbackText}
           fieldLabel="Tautan undangan pengurus"

@@ -50,6 +50,7 @@ import type {
 } from '../../shared/contracts';
 import { newId } from '../auth/crypto';
 import { requireMasjidRole, requireUser, type WorkerAppEnv } from '../auth/middleware';
+import { parseMoney } from '../../domain/money';
 import { loadMasjidDataset, type MasjidDatasetEnvelope } from '../db/ledger-repo';
 import { errorJson, isUniqueConstraintError, okJson } from '../lib/response';
 import {
@@ -1515,6 +1516,12 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
         return errorJson(c, 404, 'NOT_FOUND', 'Masjid tidak ditemukan.');
       }
 
+      const currency = c.get('currency');
+      const unitIndex = table.header.findIndex(h => h.trim().toLowerCase() === 'currency');
+      if ((currency !== 'IDR' && (unitIndex < 0 || cols.amountMode !== 'generic_single')) ||
+          (unitIndex >= 0 && table.rows.some(r => r.cells[unitIndex]?.trim() !== currency))) {
+        return errorJson(c, 400, 'VALIDATION_ERROR', 'Kolom currency harus sesuai dengan buku. Gunakan satu kolom nominal untuk mata uang asing.');
+      }
       const checkCsvIdempotency = (
         env: MasjidDatasetEnvelope,
       ): { status: 'new' | 'conflict' } | { status: 'match'; data: ImportResultDto } => {
@@ -1672,7 +1679,10 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
             );
           }
 
-          const parsedAmount = parseUnsignedAmount(cellValue(row, cols.indices, 'amount'), false);
+          const amountText = cellValue(row, cols.indices, 'amount');
+          const minor = parseMoney(amountText, currency);
+          const parsedAmount = currency === 'IDR' ? parseUnsignedAmount(amountText, false)
+            : minor === null ? {ok: false as const, message: 'Nominal tidak valid.'} : {ok: true as const, value: minor};
           if (!parsedAmount.ok) {
             problems.add(at, 'amount', parsedAmount.message);
           } else if (parsedAmount.value <= 0) {
@@ -2084,6 +2094,9 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
     requireUser,
     requireMasjidRole('import:write'),
     async (c) => {
+      if (c.get('currency') !== 'IDR') {
+        return errorJson(c, 400, 'VALIDATION_ERROR', 'Cadangan lama hanya berlaku untuk buku IDR.');
+      }
       const rawBody = await readJsonObjectWithinLimit(c, CSV_MAX_BYTES);
       if (!rawBody.ok) {
         if (rawBody.reason === 'too_large') {
@@ -2171,6 +2184,9 @@ export function createImportExportRoutes(): Hono<WorkerAppEnv> {
 
       const backup = validatedEnvelope.envelope;
       const dataset = backup.dataset;
+      if (dataset.book.currency !== 'IDR') {
+        return errorJson(c, 400, 'INVALID_BACKUP', 'Cadangan lama harus menggunakan IDR.');
+      }
       const datasetSha = validatedEnvelope.sha256 ?? sha256Hex(canonicalJson(dataset));
       const migrationReason = `Migrasi cadangan v0.1.0 (${backup.exportedAt}, sha256:${datasetSha})`;
 

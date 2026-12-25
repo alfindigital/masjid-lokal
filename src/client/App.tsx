@@ -1,3 +1,5 @@
+import { t, english, languageLink } from './ui/i18n';
+import { selectCurrency } from './ui/book-money';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { pickUpcomingFridaySchedule } from '../domain/schedule';
 import type {
@@ -128,7 +130,7 @@ export function App() {
 
   const navigatePath = useCallback((path: string) => {
     if (window.location.pathname !== path) {
-      window.history.pushState(null, '', path);
+      window.history.pushState(null, '', english ? path + '?lang=en' : path);
     }
     setLocationState(parseAppLocation(path));
     window.scrollTo(0, 0);
@@ -169,6 +171,7 @@ export function App() {
     activeMemberships.find((item) => item.masjidId === activeMasjidId) ??
     activeMemberships[0] ??
     null;
+  selectCurrency(activeMembership?.currency);
   const resolvedMasjidId = activeMembership?.masjidId ?? null;
 
   useEffect(() => {
@@ -305,7 +308,7 @@ export function App() {
     setQuickKind('income');
     setActiveTab('ringkasan');
     if (nextSelected !== null) {
-      setLedgerFlash(notice ?? 'Akses Anda pada masjid sebelumnya telah dicabut.');
+      setLedgerFlash(notice ?? t("Akses Anda pada masjid sebelumnya telah dicabut.", "Your previous mosque access was revoked."));
     }
   }, []);
 
@@ -346,6 +349,7 @@ export function App() {
           if (prev === null) return prev;
           const summary: MasjidMembershipSummaryDto = {
             masjidId: masjid.id,
+            currency: masjid.currency ?? 'IDR',
             slug: masjid.slug,
             name: masjid.name,
             city: masjid.city,
@@ -432,9 +436,7 @@ export function App() {
         <header className="shell-head">
           <BrandMark />
           <h1>Masjid Lokal</h1>
-          <p className="shell-subtitle" role="status">
-            Menyiapkan ruang kerja masjid...
-          </p>
+          <p className="shell-subtitle" role="status"> {t("Menyiapkan ruang kerja masjid...", "Preparing your workspace...")} </p>
         </header>
       </main>
     );
@@ -446,12 +448,12 @@ export function App() {
         <header className="shell-head">
           <BrandMark />
           <h1>Masjid Lokal</h1>
-          <p className="shell-subtitle">Koneksi ke server sedang terganggu.</p>
+          <p className="shell-subtitle">{t("Koneksi ke server sedang terganggu.", "Server connection interrupted.")}</p>
         </header>
         <section className="panel">
           <StatusBanner
             tone="warning"
-            message={authError ?? 'Belum dapat terhubung ke server. Periksa sinyal lalu coba lagi.'}
+            message={authError ?? t("Belum dapat terhubung ke server. Periksa sinyal lalu coba lagi.", "Check your connection and retry.")}
           />
           <button
             type="button"
@@ -461,9 +463,7 @@ export function App() {
               setAuthError(null);
               setSessionReloadCount((c) => c + 1);
             }}
-          >
-            Coba lagi
-          </button>
+          > {t("Coba lagi", "Retry")} </button>
         </section>
       </main>
     );
@@ -491,12 +491,12 @@ export function App() {
   const effectiveTab: AppTab = !canWriteLedger && activeTab === 'catat' ? 'ringkasan' : activeTab;
 
   const navItems: { id: AppTab; label: string; icon: () => ReactNode }[] = [
-    { id: 'ringkasan', label: 'Ringkasan', icon: () => <HomeIcon /> },
+    { id: 'ringkasan', label: t("Ringkasan", "Overview"), icon: () => <HomeIcon /> },
     ...(canWriteLedger
-      ? [{ id: 'catat' as const, label: 'Catat', icon: () => <PlusCircleIcon /> }]
+      ? [{ id: 'catat' as const, label: t("Catat", "Record"), icon: () => <PlusCircleIcon /> }]
       : []),
-    { id: 'laporan', label: 'Laporan', icon: () => <FileTextIcon /> },
-    { id: 'masjid', label: 'Masjid', icon: () => <BuildingIcon /> },
+    { id: 'laporan', label: t("Laporan", "Reports"), icon: () => <FileTextIcon /> },
+    { id: 'masjid', label: t("Masjid", "Mosque"), icon: () => <BuildingIcon /> },
   ];
 
   const activeLedgerState =
@@ -512,7 +512,7 @@ export function App() {
     ledger !== null
       ? pickUpcomingFridaySchedule(activeFridaySchedules, todayIn(ledger.masjid.timeZone))
       : null;
-  const totalBalanceText = ledger !== null ? formatRupiah(ledger.balances.total) : 'Memuat...';
+  const totalBalanceText = ledger !== null ? formatRupiah(ledger.balances.total) : t("Memuat...", "Loading...");
 
   function switchTab(nextTab: AppTab) {
     if (nextTab !== 'ringkasan') {
@@ -545,6 +545,7 @@ export function App() {
             <p className="brand">Masjid Lokal - {me.user.name}</p>
           </div>
           <div className="header-user-actions">
+            <a href={languageLink()} hrefLang={english ? "id" : "en"}>{english ? "Indonesia" : "English"}</a>
             <span className="role-pill">{formatRoleLabel(activeMembership.role)}</span>
             <button
               type="button"
@@ -553,7 +554,7 @@ export function App() {
               onClick={handleQuickThemeToggle}
             >
               {resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
-              <span>Mode Gelap</span>
+              <span>{t("Mode Gelap", "Dark mode")}</span>
             </button>
             <button
               type="button"
@@ -561,19 +562,15 @@ export function App() {
               onClick={() => {
                 void handleLogout();
               }}
-            >
-              Keluar
-            </button>
+            > {t("Keluar", "Sign out")} </button>
           </div>
         </div>
 
         <div className="masjid-switcher">
-          <label htmlFor="active-masjid-select" className="sr-only">
-            Pilih masjid aktif
-          </label>
+          <label htmlFor="active-masjid-select" className="sr-only"> {t("Pilih masjid aktif", "Select mosque")} </label>
           <select
             id="active-masjid-select"
-            aria-label="Pilih masjid aktif"
+            aria-label={t("Pilih masjid aktif", "Select mosque")}
             value={activeMembership.masjidId}
             onChange={(event) => {
               handleSelectMasjid(event.currentTarget.value);
@@ -591,9 +588,7 @@ export function App() {
             onClick={() => {
               setCreatingMasjid(true);
             }}
-          >
-            + Buat masjid baru
-          </button>
+          > {t("+ Buat masjid baru", "+ Create mosque")} </button>
         </div>
 
         <div className="book-header-main">
@@ -605,7 +600,7 @@ export function App() {
             ) : null}
           </div>
           <p className="balance">
-            <span className="balance-label">Saldo kas</span>
+            <span className="balance-label">{t("Saldo kas", "Cash balance")}</span>
             <span className="balance-value" data-testid="total-balance">
               {totalBalanceText}
             </span>
@@ -627,9 +622,7 @@ export function App() {
                 setLedgerResult(null);
                 setLedgerReloadCount((c) => c + 1);
               }}
-            >
-              Muat ulang kas
-            </button>
+            > {t("Muat ulang kas", "Refresh ledger")} </button>
           </div>
         ) : null}
       </div>
@@ -651,9 +644,9 @@ export function App() {
               }}
             />
           ) : activeLedgerState?.status === 'error' ? null : (
-            <section className="panel" aria-label="Memuat ringkasan kas">
-              <h2>Ringkasan Kas</h2>
-              <p className="muted">Memuat catatan kas masjid...</p>
+            <section className="panel" aria-label={t("Memuat ringkasan kas", "Loading summary")}>
+              <h2>{t("Ringkasan Kas", "Cash overview")}</h2>
+              <p className="muted">{t("Memuat catatan kas masjid...", "Loading entries...")}</p>
             </section>
           )
         ) : null}
@@ -677,12 +670,12 @@ export function App() {
               }}
             />
           ) : (
-            <section className="panel" aria-label="Memuat formulir catat">
-              <h2>Catat Kas</h2>
+            <section className="panel" aria-label={t("Memuat formulir catat", "Loading form")}>
+              <h2>{t("Catat Kas", "Record transaction")}</h2>
               <p className="muted">
                 {activeLedgerState?.status === 'error'
-                  ? 'Data kas belum berhasil dimuat.'
-                  : 'Memuat data kas untuk pencatatan...'}
+                  ? t("Data kas belum berhasil dimuat.", "Unable to load ledger.")
+                  : t("Memuat data kas untuk pencatatan...", "Loading ledger...")}
               </p>
             </section>
           )
@@ -698,12 +691,12 @@ export function App() {
               }}
             />
           ) : (
-            <section className="panel" aria-label="Memuat laporan kas">
-              <h2>Laporan Kas Masjid</h2>
+            <section className="panel" aria-label={t("Memuat laporan kas", "Loading reports")}>
+              <h2>{t("Laporan Kas Masjid", "Mosque cash report")}</h2>
               <p className="muted">
                 {activeLedgerState?.status === 'error'
-                  ? 'Data kas belum berhasil dimuat.'
-                  : 'Memuat data kas untuk laporan...'}
+                  ? t("Data kas belum berhasil dimuat.", "Unable to load ledger.")
+                  : t("Memuat data kas untuk laporan...", "Loading data for reports...")}
               </p>
             </section>
           )
@@ -751,7 +744,7 @@ export function App() {
         />
       ) : null}
 
-      <nav className={canWriteLedger ? 'nav' : 'nav nav-3'} aria-label="Navigasi utama">
+      <nav className={canWriteLedger ? 'nav' : 'nav nav-3'} aria-label={t("Navigasi utama", "Main navigation")}>
         <ul>
           {navItems.map((item) => (
             <li key={item.id}>

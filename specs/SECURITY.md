@@ -36,3 +36,7 @@
 ## 5. Batas Kepatuhan & Respons Insiden
 - Platform tidak mengklaim sertifikasi kepatuhan UU PDP, standar akuntansi syariah, atau audit independen; pengurus masjid tetap bertanggung jawab sebagai pengelola data jamaahnya.
 - Jika ditemukan celah keamanan atau bug saldo: hentikan deployment baru, dokumentasikan reproduksi sintetis, pastikan cadangan JSON masjid utuh, perbaiki dengan tes regresi, lalu publikasikan catatan perbaikan pada `CHANGELOG.md` dan rilis GitHub.
+
+## Batas data Ramadan
+
+Jangan kirim transaksi demo ke server. Jangan sertakan identitas pemberi atau penerima zakat dan catatan privat dalam cetakan Ramadan. Tolak kode mata uang berbeda sebelum menulis. Gunakan identitas salinan dan mata uang untuk cache publik dan TV. Tampilkan nama masjid dan waktu pengambilan saat menampilkan salinan lama.

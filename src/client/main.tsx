@@ -1,3 +1,4 @@
+import { english } from './ui/i18n';
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App';
@@ -6,6 +7,7 @@ import { parseAppLocation } from './routing';
 
 const rootEl = document.getElementById('root');
 if (rootEl !== null) {
+  document.documentElement.lang = english ? 'en' : 'id';
   const app = (
     <StrictMode>
       <App />
@@ -14,7 +16,7 @@ if (rootEl !== null) {
   // The prerendered signed-out screen is only adopted when the first client render will match it:
   // path "/" and no previous session in this browser. Otherwise the app replaces it.
   const canHydrate =
-    rootEl.hasAttribute('data-prerendered') &&
+    window.location.search === '' && window.location.hash === '' && rootEl.hasAttribute('data-prerendered') &&
     parseAppLocation(window.location.pathname).kind === 'app' &&
     getLastMasjidId() === null;
   if (canHydrate) {

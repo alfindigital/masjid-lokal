@@ -1,6 +1,8 @@
-import { formatRupiahInput } from '../../../domain/calculator';
+import { t } from '../../ui/i18n';
+import { foreign } from '../../ui/book-money';
+import { formatRupiahInput } from '../../ui/book-money';
 import type { LocalDate } from '../../../domain/model';
-import { parseRupiah } from '../../../domain/money';
+import { parseRupiah } from '../../ui/book-money';
 import { isLocalDate, textLength } from '../../../domain/primitives';
 import {
   asnafLabel,
@@ -70,13 +72,13 @@ export const SEASONAL_MAX_PACKET_COUNT = 1_000_000;
 
 export const SEASONAL_TABS: readonly { id: SeasonalTab; label: string }[] = [
   { id: 'zakat', label: 'Zakat' },
-  { id: 'qurban', label: 'Kurban' },
+  { id: 'qurban', label: t("Kurban", "Qurban") },
 ];
 
 export const PAYMENT_FORM_OPTIONS: readonly SeasonalSelectOption[] = [
-  { value: 'money', label: 'Uang (Rp)' },
-  { value: 'rice', label: 'Beras (kg)' },
-  { value: 'both', label: 'Uang & Beras' },
+  { value: 'money', label: t("Uang", "Money") },
+  { value: 'rice', label: t("Beras (kg)", "Rice (kg)") },
+  { value: 'both', label: t("Uang & Beras", "Money and rice") },
 ];
 
 export const ZAKAT_KIND_OPTIONS: readonly SeasonalSelectOption[] = ZAKAT_KINDS.map((value) => ({
@@ -90,7 +92,7 @@ export const ZAKAT_ASNAF_OPTIONS: readonly SeasonalSelectOption[] = ZAKAT_ASNAF.
 }));
 
 export const ZAKAT_ASNAF_FILTER_OPTIONS: readonly SeasonalSelectOption[] = [
-  { value: '', label: 'Semua golongan asnaf' },
+  { value: '', label: t("Semua golongan asnaf", "All recipient groups") },
   ...ZAKAT_ASNAF_OPTIONS,
 ];
 
@@ -122,7 +124,7 @@ export const QURBAN_PAYMENT_STATUS_OPTIONS: readonly SeasonalSelectOption[] = QU
 
 /** Returns Indonesian label for a seasonal period status (`open` / `closed`). */
 export function seasonalPeriodStatusLabel(status: SeasonalPeriodStatus): string {
-  return status === 'open' ? 'Periode Dibuka' : 'Periode Ditutup';
+  return status === 'open' ? t("Periode Dibuka", "Period open") : t("Periode Ditutup", "Period closed");
 }
 
 /** Returns badge CSS classes for a seasonal period status. */
@@ -167,7 +169,7 @@ export function formatZakatMoneyAndRice(moneyAmount: number, riceGrams: number):
   const parts: string[] = [];
   if (moneyAmount > 0) parts.push(formatRupiah(moneyAmount));
   if (riceGrams > 0) parts.push(formatRiceGrams(riceGrams));
-  return parts.length > 0 ? parts.join(' + ') : 'Rp0';
+  return parts.length > 0 ? parts.join(' + ') : formatRupiah(0);
 }
 
 /** Converts integer grams to plain Indonesian decimal kg input text (e.g. `2500` -> `'2,5'`). */
@@ -373,7 +375,7 @@ function parsePaymentAmounts(
   if (paymentForm === 'money' || paymentForm === 'both') {
     const trimmedMoney = moneyText.trim();
     if (trimmedMoney === '') {
-      fieldErrors['moneyText'] = 'Nominal uang wajib diisi.';
+      fieldErrors['moneyText'] = t("Nominal uang wajib diisi.", "Enter an amount.");
     } else {
       const parsedMoney = parseRupiah(trimmedMoney);
       if (!parsedMoney.ok) {
@@ -398,15 +400,15 @@ function parsePaymentAmounts(
     fieldErrors['riceKgText'] === undefined
   ) {
     if (paymentForm === 'money' && moneyAmount <= 0) {
-      fieldErrors['moneyText'] = 'Nominal uang harus lebih dari Rp0.';
+      fieldErrors['moneyText'] = t("Nominal uang harus lebih dari 0.", "Amount must be positive.");
     } else if (paymentForm === 'rice' && riceGrams <= 0) {
-      fieldErrors['riceKgText'] = 'Berat beras harus lebih dari 0 kg.';
+      fieldErrors['riceKgText'] = t("Berat beras harus lebih dari 0 kg.", "Rice weight must be positive.");
     } else if (paymentForm === 'both' && (moneyAmount <= 0 || riceGrams <= 0)) {
       if (moneyAmount <= 0) {
-        fieldErrors['moneyText'] = 'Isi nominal uang lebih dari Rp0, atau ubah bentuk ke Beras saja.';
+        fieldErrors['moneyText'] = t("Isi nominal uang lebih dari 0, atau ubah bentuk ke Beras saja.", "Enter a positive amount or select rice only.");
       }
       if (riceGrams <= 0) {
-        fieldErrors['riceKgText'] = 'Isi berat beras lebih dari 0 kg, atau ubah bentuk ke Uang saja.';
+        fieldErrors['riceKgText'] = t("Isi berat beras lebih dari 0 kg, atau ubah bentuk ke Uang saja.", "Enter a positive rice weight or select money only.");
       }
     }
   }
@@ -427,7 +429,7 @@ export function emptyZakatPeriodForm(today: LocalDate): ZakatPeriodFormState {
   return {
     title: '',
     year: today.slice(0, 4),
-    fitrahMoneyText: '45.000',
+    fitrahMoneyText: foreign() ? '' : '45.000',
     fitrahRiceKgText: '2,5',
   };
 }
@@ -445,7 +447,7 @@ export function validateZakatPeriodForm(
   const year = parseIntegerInput(
     form.year,
     'year',
-    'Tahun Masehi',
+    t("Tahun Masehi", "Gregorian year"),
     SEASONAL_YEAR_MIN,
     SEASONAL_YEAR_MAX,
     fieldErrors,
@@ -455,7 +457,7 @@ export function validateZakatPeriodForm(
   const trimmedMoney = form.fitrahMoneyText.trim();
   if (trimmedMoney === '') {
     fieldErrors['fitrahMoneyText'] =
-      'Nominal zakat fitrah per jiwa wajib diisi (isi 0 jika hanya beras).';
+      t("Nominal zakat fitrah per jiwa wajib diisi (isi 0 jika hanya beras).", "Enter the amount per person or zero for rice only.");
   } else {
     const parsedMoney = parseRupiah(trimmedMoney);
     if (!parsedMoney.ok) {
@@ -476,7 +478,7 @@ export function validateZakatPeriodForm(
   if (Object.keys(fieldErrors).length > 0 || year === null) {
     return {
       ok: false,
-      message: 'Periksa kembali isian periode zakat di bawah ini.',
+      message: t("Periksa kembali isian periode zakat di bawah ini.", "Check the zakat period."),
       fieldErrors,
     };
   }
@@ -546,7 +548,7 @@ export function validateZakatReceiptForm(
   const note = form.note.trim();
 
   if (!isLocalDate(date)) {
-    fieldErrors['date'] = 'Tanggal penerimaan harus berformat YYYY-MM-DD yang valid.';
+    fieldErrors['date'] = t("Tanggal penerimaan harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for receipt date.");
   }
   if (textLength(muzakiName) < 1 || textLength(muzakiName) > SEASONAL_PERSON_NAME_MAX) {
     fieldErrors['muzakiName'] =
@@ -556,7 +558,7 @@ export function validateZakatReceiptForm(
   const soulCount = parseIntegerInput(
     form.soulCount,
     'soulCount',
-    'Jumlah jiwa',
+    t("Jumlah jiwa", "Number of people"),
     1,
     SEASONAL_MAX_SOUL_COUNT,
     fieldErrors,
@@ -576,7 +578,7 @@ export function validateZakatReceiptForm(
   if (Object.keys(fieldErrors).length > 0 || soulCount === null) {
     return {
       ok: false,
-      message: 'Periksa kembali isian penerimaan zakat di bawah ini.',
+      message: t("Periksa kembali isian penerimaan zakat di bawah ini.", "Check the receipt."),
       fieldErrors,
     };
   }
@@ -657,7 +659,7 @@ export function validateZakatMustahikForm(
   if (Object.keys(fieldErrors).length > 0) {
     return {
       ok: false,
-      message: 'Periksa kembali isian mustahik di bawah ini.',
+      message: t("Periksa kembali isian mustahik di bawah ini.", "Check recipient details."),
       fieldErrors,
     };
   }
@@ -760,10 +762,10 @@ export function validateZakatDistributionForm(
   const date = form.date.trim();
 
   if (form.editingId === null && form.mustahikId.trim() === '') {
-    fieldErrors['mustahikId'] = 'Pilih mustahik penerima zakat terlebih dahulu.';
+    fieldErrors['mustahikId'] = t("Pilih mustahik penerima zakat terlebih dahulu.", "Select a recipient first.");
   }
   if (!isLocalDate(date)) {
-    fieldErrors['date'] = 'Tanggal distribusi harus berformat YYYY-MM-DD yang valid.';
+    fieldErrors['date'] = t("Tanggal distribusi harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for distribution date.");
   }
 
   const { moneyAmount, riceGrams } = parsePaymentAmounts(
@@ -776,7 +778,7 @@ export function validateZakatDistributionForm(
   if (Object.keys(fieldErrors).length > 0) {
     return {
       ok: false,
-      message: 'Periksa kembali isian distribusi zakat di bawah ini.',
+      message: t("Periksa kembali isian distribusi zakat di bawah ini.", "Check distribution details."),
       fieldErrors,
     };
   }
@@ -846,7 +848,7 @@ export function validateQurbanPeriodForm(
   const year = parseIntegerInput(
     form.year,
     'year',
-    'Tahun Masehi',
+    t("Tahun Masehi", "Gregorian year"),
     SEASONAL_YEAR_MIN,
     SEASONAL_YEAR_MAX,
     fieldErrors,
@@ -855,7 +857,7 @@ export function validateQurbanPeriodForm(
   if (Object.keys(fieldErrors).length > 0 || year === null) {
     return {
       ok: false,
-      message: 'Periksa kembali isian periode kurban di bawah ini.',
+      message: t("Periksa kembali isian periode kurban di bawah ini.", "Check Qurban period."),
       fieldErrors,
     };
   }
@@ -924,7 +926,7 @@ export function validateQurbanAnimalForm(
     maxShares = parseIntegerInput(
       form.maxShares,
       'maxShares',
-      'Kuota peserta sapi',
+      t("Kuota peserta sapi", "Cattle shares"),
       1,
       7,
       fieldErrors,
@@ -932,7 +934,7 @@ export function validateQurbanAnimalForm(
   } else {
     const trimmedShares = form.maxShares.trim();
     if (trimmedShares !== '1') {
-      fieldErrors['maxShares'] = 'Kuota peserta kambing atau domba wajib 1.';
+      fieldErrors['maxShares'] = t("Kuota peserta kambing atau domba wajib 1.", "One share per goat or sheep.");
       maxShares = null;
     } else {
       maxShares = 1;
@@ -957,7 +959,7 @@ export function validateQurbanAnimalForm(
   if (Object.keys(fieldErrors).length > 0 || maxShares === null) {
     return {
       ok: false,
-      message: 'Periksa kembali isian hewan kurban di bawah ini.',
+      message: t("Periksa kembali isian hewan kurban di bawah ini.", "Check animal details."),
       fieldErrors,
     };
   }
@@ -1073,7 +1075,7 @@ export function validateQurbanParticipantForm(
   const onBehalfOf = form.onBehalfOf.trim();
 
   if (form.editingId === null && form.animalId.trim() === '') {
-    fieldErrors['animalId'] = 'Pilih hewan kurban terlebih dahulu.';
+    fieldErrors['animalId'] = t("Pilih hewan kurban terlebih dahulu.", "Select an animal.");
   }
   if (
     textLength(participantName) < 1 ||
@@ -1101,7 +1103,7 @@ export function validateQurbanParticipantForm(
   if (Object.keys(fieldErrors).length > 0) {
     return {
       ok: false,
-      message: 'Periksa kembali isian peserta kurban di bawah ini.',
+      message: t("Periksa kembali isian peserta kurban di bawah ini.", "Check participant details."),
       fieldErrors,
     };
   }
@@ -1188,14 +1190,14 @@ export function validateQurbanDistributionForm(
   const packetCount = parseIntegerInput(
     form.packetCount,
     'packetCount',
-    'Jumlah kantong daging',
+    t("Jumlah kantong daging", "Meat bags"),
     1,
     SEASONAL_MAX_PACKET_COUNT,
     fieldErrors,
   );
 
   if (!isLocalDate(distributedAt)) {
-    fieldErrors['distributedAt'] = 'Tanggal distribusi harus berformat YYYY-MM-DD yang valid.';
+    fieldErrors['distributedAt'] = t("Tanggal distribusi harus berformat YYYY-MM-DD yang valid.", "Use YYYY-MM-DD for distribution date.");
   }
 
   if (textLength(note) > SEASONAL_NOTES_MAX) {
@@ -1205,7 +1207,7 @@ export function validateQurbanDistributionForm(
   if (Object.keys(fieldErrors).length > 0 || packetCount === null) {
     return {
       ok: false,
-      message: 'Periksa kembali isian distribusi daging kurban di bawah ini.',
+      message: t("Periksa kembali isian distribusi daging kurban di bawah ini.", "Check distribution details."),
       fieldErrors,
     };
   }

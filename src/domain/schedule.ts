@@ -1,3 +1,4 @@
+import { formatMoney, type Currency } from './money';
 import type {
   PublicAnnouncementDto,
   PublicFridayScheduleDto,
@@ -37,13 +38,13 @@ function oneLine(value: string): string {
   return value.replace(LINE_BREAK_RUN, ' ').trim();
 }
 
-function formatShortDate(date: LocalDate): string {
+function formatShortDate(date: LocalDate, english: boolean): string {
   if (!isLocalDate(date)) return oneLine(date);
   const parts = date.split('-');
   const year = parts[0] ?? '';
   const monthIndex = Number(parts[1]) - 1;
   const day = Number(parts[2]);
-  const monthName = MONTH_ABBR[monthIndex];
+  const monthName = (english ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] : MONTH_ABBR)[monthIndex];
   if (monthName === undefined || !Number.isInteger(day)) return oneLine(date);
   return `${String(day)} ${monthName} ${year}`;
 }
@@ -65,11 +66,11 @@ export function isValidClockTime(value: string): boolean {
 }
 
 /** Maps canonical weekday index `0..6` (`0=Ahad` .. `6=Sabtu`) to Indonesian day names. */
-export function dayOfWeekLabel(dayOfWeek: number): string {
+export function dayOfWeekLabel(dayOfWeek: number, english = false): string {
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) {
     throw new RangeError(`dayOfWeek must be an integer between 0 and 6: ${String(dayOfWeek)}`);
   }
-  const label = DAY_LABELS[dayOfWeek];
+  const label = (english ? ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] : DAY_LABELS)[dayOfWeek];
   if (label === undefined) {
     throw new RangeError(`dayOfWeek is out of range: ${String(dayOfWeek)}`);
   }
@@ -111,6 +112,8 @@ export function pickUpcomingFridaySchedule<T extends { fridayDate: LocalDate }>(
 }
 
 export interface CombinedFridayWaInput {
+  currency?: Currency;
+  english?: boolean;
   masjidName: string;
   masjidCity?: string;
   period: Period;
@@ -136,57 +139,63 @@ function appendIfNonEmpty(lines: string[], label: string, rawValue: string): voi
  * Flattens all user strings to single lines and strictly ignores any private notes/reasons.
  */
 export function formatCombinedFridayWaText(input: CombinedFridayWaInput): string {
-  const masjidName = oneLine(input.masjidName) || 'Masjid';
+  const english = input.english === true;
+  const currency = input.currency ?? 'IDR';
+  const tr = (id: string, en: string) => english ? en : id;
+  const amount = (value: number) => currency === 'IDR' && !english
+    ? formatRupiah(value)
+    : formatMoney(value, currency, tr('id-ID', 'en-US'));
+  const masjidName = oneLine(input.masjidName) || tr('Masjid', 'Mosque');
   const masjidCity = input.masjidCity === undefined ? '' : oneLine(input.masjidCity);
   const headerTitle =
     masjidCity === ''
-      ? `Pengumuman Jumat ${masjidName}`
-      : `Pengumuman Jumat ${masjidName} (${masjidCity})`;
+      ? `${tr('Pengumuman Jumat', 'Friday announcement:')} ${masjidName}`
+      : `${tr('Pengumuman Jumat', 'Friday announcement:')} ${masjidName} (${masjidCity})`;
 
   const lines: string[] = [
     headerTitle,
-    `Periode Kas: ${formatShortDate(input.period.from)} s.d. ${formatShortDate(input.period.to)}`,
+    `${tr('Periode Kas', 'Reporting period')}: ${formatShortDate(input.period.from, english)} ${tr('s.d.', 'to')} ${formatShortDate(input.period.to, english)}`,
     '',
-    'Ringkasan Kas Jumat:',
+    tr('Ringkasan Kas Jumat:', 'Friday cash summary:'),
   ];
   if (input.fundLabel !== undefined) {
-    appendIfNonEmpty(lines, 'Dana', input.fundLabel);
+    appendIfNonEmpty(lines, tr('Dana', 'Fund'), input.fundLabel);
   }
   if (input.accountLabel !== undefined) {
-    appendIfNonEmpty(lines, 'Akun', input.accountLabel);
+    appendIfNonEmpty(lines, tr('Akun', 'Account'), input.accountLabel);
   }
-  lines.push(`Saldo sebelum periode: ${formatRupiah(input.summary.openingBalance)}`);
+  lines.push(`${tr('Saldo sebelum periode', 'Previous balance')}: ${amount(input.summary.openingBalance)}`);
 
   if (input.summary.openingMovements !== 0) {
-    lines.push(`Saldo awal dicatat: ${formatRupiah(input.summary.openingMovements)}`);
+    lines.push(`${tr('Saldo awal dicatat', 'Opening balance recorded')}: ${amount(input.summary.openingMovements)}`);
   }
   if (input.summary.adjustments !== 0) {
-    lines.push(`Koreksi saldo awal: ${formatRupiah(input.summary.adjustments)}`);
+    lines.push(`${tr('Koreksi saldo awal', 'Opening balance adjustment')}: ${amount(input.summary.adjustments)}`);
   }
   lines.push(
-    `Uang masuk: ${formatRupiah(input.summary.income)}`,
-    `Uang keluar: ${formatRupiah(input.summary.expense)}`,
+    `${tr('Uang masuk', 'Income')}: ${amount(input.summary.income)}`,
+    `${tr('Uang keluar', 'Expenses')}: ${amount(input.summary.expense)}`,
   );
   if (input.summary.transferIn !== 0 || input.summary.transferOut !== 0) {
     lines.push(
-      `Transfer: Masuk ${formatRupiah(input.summary.transferIn)} / Keluar ${formatRupiah(input.summary.transferOut)}`,
+      `Transfer: ${tr('Masuk', 'In')} ${amount(input.summary.transferIn)} / ${tr('Keluar', 'Out')} ${amount(input.summary.transferOut)}`,
     );
   }
-  lines.push(`Saldo akhir: ${formatRupiah(input.summary.closingBalance)}`);
+  lines.push(`${tr('Saldo akhir', 'Closing balance')}: ${amount(input.summary.closingBalance)}`);
 
   if (input.fridaySchedule !== null) {
-    lines.push('', `Jadwal Jumat (${formatShortDate(input.fridaySchedule.fridayDate)}):`);
-    appendIfNonEmpty(lines, 'Khatib', input.fridaySchedule.khatib);
+    lines.push('', `${tr('Jadwal Jumat', 'Friday service')} (${formatShortDate(input.fridaySchedule.fridayDate, english)}):`);
+    appendIfNonEmpty(lines, tr('Khatib', 'Speaker'), input.fridaySchedule.khatib);
     appendIfNonEmpty(lines, 'Imam', input.fridaySchedule.imam);
-    appendIfNonEmpty(lines, 'Muazin', input.fridaySchedule.muazin);
+    appendIfNonEmpty(lines, tr('Muazin', 'Muezzin'), input.fridaySchedule.muazin);
     appendIfNonEmpty(lines, 'Bilal', input.fridaySchedule.bilal);
-    appendIfNonEmpty(lines, 'Topik', input.fridaySchedule.topic);
+    appendIfNonEmpty(lines, tr('Topik', 'Topic'), input.fridaySchedule.topic);
   }
 
   if (input.regularStudies.length > 0) {
-    lines.push('', 'Kajian Rutin:');
+    lines.push('', tr('Kajian Rutin:', 'Study groups:'));
     for (const study of input.regularStudies) {
-      const dayLabel = dayOfWeekLabel(study.dayOfWeek);
+      const dayLabel = dayOfWeekLabel(study.dayOfWeek, english);
       const time = oneLine(study.startTime);
       const title = oneLine(study.title);
       const speaker = oneLine(study.speaker);
@@ -198,7 +207,7 @@ export function formatCombinedFridayWaText(input: CombinedFridayWaInput): string
   }
 
   if (input.announcements.length > 0) {
-    lines.push('', 'Pengumuman:');
+    lines.push('', tr('Pengumuman:', 'Announcements:'));
     for (const ann of input.announcements) {
       const title = oneLine(ann.title);
       const body = oneLine(ann.body);
@@ -211,10 +220,10 @@ export function formatCombinedFridayWaText(input: CombinedFridayWaInput): string
   if (publicUrl !== '' || issuedAt !== '') {
     lines.push('');
     if (publicUrl !== '') {
-      lines.push(`Info lengkap: ${publicUrl}`);
+      lines.push(`${tr('Info lengkap', 'Details')}: ${publicUrl}`);
     }
     if (issuedAt !== '') {
-      lines.push(`Diterbitkan: ${issuedAt}`);
+      lines.push(`${tr('Diterbitkan', 'Issued')}: ${issuedAt}`);
     }
   }
 

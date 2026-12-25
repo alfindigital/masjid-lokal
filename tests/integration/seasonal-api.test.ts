@@ -1,3 +1,4 @@
+import { moneyClient } from './support/money-client';
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, test } from 'vitest';
 import type {
@@ -256,10 +257,10 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
     dispose = null;
   });
 
-  test('Zakat lifecycle: periods, commandId idempotency (200/409 + concurrent race), 8 asnaf mustahiks, over-distribution guard, closed period, and zero ledger mutation', async () => {
+  test.each(['IDR', 'USD'] as const)('%s Zakat lifecycle: periods, commandId idempotency (200/409 + concurrent race), 8 asnaf mustahiks, over-distribution guard, closed period, and zero ledger mutation', async (currency) => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
-    const app = createWorkerApp();
+    const app = moneyClient(currency);
     const env: WorkerEnv = { DB: ctx.db };
 
     const admin = await registerUser(
@@ -626,6 +627,7 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
     expect(overMoneyBlocked.res.status).toBe(400);
     assertCleanIndonesianError(overMoneyBlocked.body, 'OVER_DISTRIBUTION_CONFIRM_REQUIRED');
 
+    if (currency === 'USD') expect(JSON.stringify(overMoneyBlocked.body)).toContain('USD');
     // Exceeds collected rice (2800 + 500 = 3300 > 2800) without confirm -> 400 OVER_DISTRIBUTION_CONFIRM_REQUIRED
     const overRiceBlocked = await requestJson<unknown>(
       app,
@@ -879,10 +881,10 @@ describe('Worker Wave 3 Modul D API: Zakat & Kurban (FR-13, FR-14)', () => {
     expect(ledgerCheck).toEqual({ rev: 1, entries: 0, postings: 0 });
   });
 
-  test('Kurban lifecycle: cow 7-share & goat 1-share caps, Promise.all concurrent last-slot race -> strictly 1 succeeds and 1 gets 409 ANIMAL_FULL, payments & distributions', async () => {
+  test.each(['IDR', 'USD'] as const)('%s Kurban lifecycle: cow 7-share & goat 1-share caps, Promise.all concurrent last-slot race -> strictly 1 succeeds and 1 gets 409 ANIMAL_FULL, payments & distributions', async (currency) => {
     const ctx = await createTestDb();
     dispose = ctx.dispose;
-    const app = createWorkerApp();
+    const app = moneyClient(currency);
     const env: WorkerEnv = { DB: ctx.db };
 
     const admin = await registerUser(

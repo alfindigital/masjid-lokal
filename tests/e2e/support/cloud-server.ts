@@ -52,6 +52,10 @@ function splitSqlStatements(sql: string): string[] {
 
     if (!inSingleQuote && ch === ';') {
       const trimmed = current.trim();
+      if (/^CREATE TRIGGER\b/i.test(trimmed) && !/\bEND$/i.test(trimmed)) {
+        current += ch;
+        continue;
+      }
       if (trimmed.length > 0) statements.push(trimmed);
       current = '';
       continue;
@@ -134,6 +138,7 @@ export async function startCloudServer(): Promise<CloudServerHandle> {
           },
           env: {
             ASSETS: { type: 'assets' },
+            ENABLE_FOREIGN_CURRENCY: { type: 'text', value: 'true' },
             DB: { type: 'd1', id: 'e2e-masjid-db' },
           },
           assets: {
@@ -383,6 +388,7 @@ export async function registerUserAndCreateMasjid(
     city?: string;
     address?: string;
     startDate?: string;
+    currency?: string;
   },
 ): Promise<void> {
   await page.goto('/');
@@ -402,6 +408,10 @@ export async function registerUserAndCreateMasjid(
   }
   if (input.address !== undefined) {
     await page.getByLabel('Alamat lengkap (opsional)').fill(input.address);
+  }
+  if (input.currency && input.currency !== 'IDR') {
+    await page.getByLabel('Mata uang', {exact:true}).selectOption(input.currency);
+    await page.getByLabel('Saya memilih').check();
   }
   if (input.startDate !== undefined) {
     await page.getByLabel('Mulai pembukuan').fill(input.startDate);
