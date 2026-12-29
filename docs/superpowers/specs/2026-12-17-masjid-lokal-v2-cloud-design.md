@@ -1,9 +1,9 @@
 # Design Specification — Masjid Lokal v2.0 (Platform Cloud Multi-Masjid)
 
-**Status:** APPROVED (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
+**Status** Disetujui pada 17 Desember 2026. Lihat revisi `9eb61f6`.
 **Tanggal:** 2026-12-17  
-**Repo:** `C:\Users\GEEKOM A8\Documents\apps\masjid-lokal` (merombak langsung `main`; edisi offline/portable lama tetap tersimpan sebagai arsip pada tag git `v0.1.0` dan GitHub Release `v0.1.0`)  
-**Basis keputusan owner:** Hasil benchmarking 20 sumber primer (`Crawl run-d2f03cd4-f186-4c08-94d4-31cb069e271e`, `docs/research/COMPETITORS.md`) dan sesi brainstorming 2026-12-17 (Platform Cloud Multi-Masjid, 100% Gratis & Open-Source MIT, 5 Modul A–E dalam 3 Gelombang, arsitektur Cloudflare Workers + D1 SQLite + React PWA).
+**Repositori** [alfindigital/masjid-lokal](https://github.com/alfindigital/masjid-lokal). Edisi offline tersedia dalam [pra-rilis v0.1.0](https://github.com/alfindigital/masjid-lokal/releases/tag/v0.1.0).
+**Dasar rancangan** [Kajian 20 sumber primer](../../research/COMPETITORS.md). Versi 2 memakai Cloudflare Workers, D1 SQLite, dan React untuk lima modul dalam tiga tahap.
 
 ---
 

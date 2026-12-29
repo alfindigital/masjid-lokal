@@ -1,7 +1,7 @@
 # Benchmarking Kompetitor & Repo Open-Source — Masjid Lokal
 
 **Tanggal pembaruan:** 2026-12-17  
-**Sumber terverifikasi:** Crawl 6-engine (`run-d2f03cd4-f186-4c08-94d4-31cb069e271e`, status `partial`: 20 halaman primer dibaca penuh, 7 klaim tervalidasi via `ingest`/`finalize`), metadata GitHub API langsung (`2026-12-17`), dan inspeksi visual 4 tangkapan layar publik (`buku-masjid`, `zero`), melengkapi observasi awal 2026-10-23.  
+**Dasar riset.** Kajian ini memakai 20 halaman primer, metadata GitHub per 17 Desember 2026, dan empat tangkapan layar publik. Tujuh klaim sudah diverifikasi.
 **Batas bukti:** Analisis bersumber dari halaman web publik, README/dokumen repo, listing Play Store, dan tangkapan layar publik; dashboard terautentikasi dan aplikasi Android native belum dijalankan langsung. Jangan menyalin kode/aset/merek kompetitor; bangun fitur hanya dari perilaku publik.
 
 ## 1. Repo Open-Source Masjid (GitHub Live, 2026-12-17)
@@ -39,4 +39,4 @@
 - **[IMM.ac.id](https://imm.ac.id/blog/laporan-kas-masjid-panduan-lengkap-transparansi-akuntabilitas):** Menekankan pemisahan **Dana Terikat vs Tidak Terikat**, laporan per kategori operasional/sosial, dan transparansi rutin *(catatan independensi: artikel memuat rekomendasi komersial ke Taqmir sehingga klaim statistiknya tidak dijadikan acuan independen)*.
 
 ## 5. Implikasi Keputusan Produk (Basis v2.0)
-Berdasarkan peta pasar di atas, owner memutuskan menaikkan `masjid-lokal` ke **v2.0 Platform Cloud Multi-Masjid 100% Gratis & Open-Source (MIT)** di atas Cloudflare Workers + D1 yang menggabungkan: (1) integritas pembukuan ketat v0.1.0, (2) kenyamanan mobile-app Todoist + kecepatan input Rupiah (`zero`/`Cashew`/`Morning`), (3) seluruh 5 modul pengurus masjid (Kas Plus + Poster WA, Jadwal Khatib/Kajian, Inventaris, Zakat/Kurban, Layar TV 16:9), dan (4) nol iklan, nol paywall, nol sandera data.
+Hasil kajian ini mendasari perubahan `masjid-lokal` ke **v2.0 Platform Cloud Multi-Masjid 100% Gratis & Open-Source (MIT)** di atas Cloudflare Workers + D1 yang menggabungkan: (1) integritas pembukuan ketat v0.1.0, (2) kenyamanan mobile-app Todoist + kecepatan input Rupiah (`zero`/`Cashew`/`Morning`), (3) seluruh 5 modul pengurus masjid (Kas Plus + Poster WA, Jadwal Khatib/Kajian, Inventaris, Zakat/Kurban, Layar TV 16:9), dan (4) nol iklan, nol paywall, nol sandera data.

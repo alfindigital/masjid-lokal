@@ -8,7 +8,7 @@ Aplikasi buku kas dan transparansi untuk pengurus masjid atau musala: catat pema
 
 ## Coba tanpa akun
 
-[Demo Indonesia](https://masjid-lokal.alfin-pbg.workers.dev/demo) ? [English demo](https://masjid-lokal.alfin-pbg.workers.dev/demo?lang=en) ? [English app](https://masjid-lokal.alfin-pbg.workers.dev/?lang=en)
+[Demo Indonesia](https://masjid-lokal.alfin-pbg.workers.dev/demo) · [English demo](https://masjid-lokal.alfin-pbg.workers.dev/demo?lang=en) · [English app](https://masjid-lokal.alfin-pbg.workers.dev/?lang=en)
 
 Masukkan pemasukan atau pengeluaran fiktif, cek selisihnya, lalu cetak contoh laporan A4. Muat ulang untuk menghapus percobaan.
 
@@ -29,7 +29,7 @@ Di menu laporan, buka **Laporan Ramadan** dan pilih tanggal setempat. Ringkasan 
 
 Detail lengkap fitur dan batasannya ada di [CHANGELOG.md](CHANGELOG.md) dan [docs/ACCEPTANCE_MATRIX.md](docs/ACCEPTANCE_MATRIX.md).
 
-Edisi lama yang berjalan offline di browser (satu file HTML) tersimpan di tag git `v0.1.0`.
+Untuk edisi offline, buka [aplikasi lama](https://masjid-lokal.pages.dev/) atau [unduh berkas HTML](https://github.com/alfindigital/masjid-lokal/releases/tag/v0.1.0). Tag `v0.1.0` menunjuk `43dd8fb`. Lampiran dan situs lama memakai tampilan yang diperbarui pada `39b6191`. Salin cadangan dari peramban asal sebelum berpindah perangkat.
 
 ## Jalankan di komputer sendiri
 

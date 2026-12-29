@@ -1,6 +1,6 @@
-﻿# Masjid Lokal internasional dan Ramadan
+# Masjid Lokal internasional dan Ramadan
 
-Pemilik menyetujui enam fitur dan batas buku lama lewat pesan “gas” pada 25 Desember 2026. Rincian pembukuan berikut diajukan untuk ditinjau.
+Rancangan ini mencakup demo dua bahasa, laporan Ramadan, dan penyimpanan mata uang tanpa mengubah satuan buku lama.
 
 ## Alur pengunjung dan pengurus
 Halaman awal menawarkan Indonesia dan English, masuk, atau coba tanpa akun. Bahasa berlaku pada formulir, kesalahan, ringkasan publik, TV dan laporan. Nama dan catatan buatan pengguna tetap asli.
