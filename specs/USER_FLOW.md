@@ -1,6 +1,6 @@
 # User Flow — Masjid Lokal v2.0
 
-**Status:** APPROVED v2.0 (2026-12-17 — persetujuan eksplisit owner `'acc'` atas commit `9eb61f6`)  
+**Status:** Disetujui untuk v2.0 pada 17 Desember 2026, revisi `9eb61f6`  
 **Aktor:** `admin` (Ketua), `treasurer` (Bendahara), `secretary` (Sekretaris), `auditor` (Pengawas), dan Jamaah Publik.
 
 ## FLOW-01 — Daftar, Buat Masjid & Undang Tim lewat WA (G1)
