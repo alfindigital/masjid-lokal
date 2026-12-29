@@ -162,7 +162,7 @@ Seluruh tabel tenant memuat kolom `masjid_id TEXT NOT NULL` dengan indeks majemu
 ### 5.1 Konvensi Umum
 - Semua respons memakai JSON `{ ok: true, data }` atau `{ ok: false, error: { code, message, fieldErrors? } }`.
 - Semua operasi mutasi kas dan penerimaan zakat mewajibkan `commandId` (UUID v4) untuk idempotensi dan `expectedRevision` pada mutasi kas untuk mencegah *stale overwrite* antar-pengurus.
-- Rate limit berbasis IP + email pada `/api/auth/login` dan `/api/auth/register` (maks 10 gagal per 15 menit, respons `429 RATE_LIMITED`).
+- Login dibatasi 10 kegagalan per IP dan email serta 30 per jaringan dalam 15 menit. Pendaftaran dibatasi 10 kegagalan per jaringan dalam 15 menit dan 15 akun baru per jaringan per jam. Jaringan memakai IPv4 utuh atau IPv6 /64. Batas ini memakai jendela tetap (429 RATE_LIMITED). Pembuatan masjid ditolak jika akun sudah membuat atau mengelola sebagai admin aktif sedikitnya 5 masjid berbeda (409 LIMIT_EXCEEDED).
 - Semua kueri D1 memakai *prepared statements* (parameter binding `?`), nol interpolasi string SQL.
 
 ### 5.2 Peta Endpoint Utama

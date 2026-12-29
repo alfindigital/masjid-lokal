@@ -223,13 +223,14 @@ export interface CreateMasjidInput {
 export async function createMasjidWithDefaults(
   db: D1Database,
   input: CreateMasjidInput,
-): Promise<MasjidDto> {
+): Promise<MasjidDto | null> {
   const masjidId = newId();
   const membershipId = newId();
   const auditId = newId();
   const commandId = newId();
   const createdAt = new Date().toISOString();
 
+  // Each seed inserts one row only if the previous insert succeeded in this batch.
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
@@ -238,7 +239,12 @@ export async function createMasjidWithDefaults(
            ledger_revision, logo_data_url, qris_data_url, qris_label,
            public_enabled, public_show_cash, public_show_targets,
            public_show_schedules, public_show_seasonal, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, 1, 1, 0, ?)`,
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, 1, 1, 0, ?
+         WHERE (SELECT COUNT(*) FROM (
+           SELECT masjid_id FROM audit_events WHERE actor_user_id = ? AND action = 'create_masjid'
+           UNION
+           SELECT masjid_id FROM memberships WHERE user_id = ? AND role = 'admin' AND status = 'active'
+         )) < 5`,
       )
       .bind(
         masjidId,
@@ -254,11 +260,13 @@ export async function createMasjidWithDefaults(
         input.qrisDataUrl,
         input.qrisLabel,
         createdAt,
+        input.actorUserId,
+        input.actorUserId,
       ),
     db
       .prepare(
         `INSERT INTO memberships (id, masjid_id, user_id, role, status, created_at)
-         VALUES (?, ?, ?, 'admin', 'active', ?)`,
+         SELECT ?, ?, ?, 'admin', 'active', ? WHERE changes() = 1`,
       )
       .bind(membershipId, masjidId, input.actorUserId, createdAt),
   ];
@@ -268,7 +276,7 @@ export async function createMasjidWithDefaults(
       db
         .prepare(
           `INSERT INTO funds (id, masjid_id, name, is_restricted, archived, sort_order)
-           VALUES (?, ?, ?, ?, 0, ?)`,
+           SELECT ?, ?, ?, ?, 0, ? WHERE changes() = 1`,
         )
         .bind(newId(), masjidId, fund.name, fund.isRestricted, fund.sortOrder),
     );
@@ -279,7 +287,7 @@ export async function createMasjidWithDefaults(
       db
         .prepare(
           `INSERT INTO accounts (id, masjid_id, name, archived, sort_order)
-           VALUES (?, ?, ?, 0, ?)`,
+           SELECT ?, ?, ?, 0, ? WHERE changes() = 1`,
         )
         .bind(newId(), masjidId, account.name, account.sortOrder),
     );
@@ -290,7 +298,7 @@ export async function createMasjidWithDefaults(
       db
         .prepare(
           `INSERT INTO categories (id, masjid_id, name, kind, icon, color, archived, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+           SELECT ?, ?, ?, ?, ?, ?, 0, ? WHERE changes() = 1`,
         )
         .bind(
           newId(),
@@ -310,12 +318,13 @@ export async function createMasjidWithDefaults(
         `INSERT INTO audit_events (
            id, masjid_id, actor_user_id, module, action, entity_ids_json,
            reason, command_id, revision_after, created_at
-         ) VALUES (?, ?, ?, 'masjid', 'create_masjid', ?, '', ?, 1, ?)`,
+         ) SELECT ?, ?, ?, 'masjid', 'create_masjid', ?, '', ?, 1, ? WHERE changes() = 1`,
       )
       .bind(auditId, masjidId, input.actorUserId, JSON.stringify([masjidId]), commandId, createdAt),
   );
 
-  await db.batch(statements);
+  const results = await db.batch(statements);
+  if (results[0]?.meta.changes === 0) return null;
 
   return {
     id: masjidId,

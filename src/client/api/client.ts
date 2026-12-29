@@ -718,7 +718,9 @@ function parseApiError(raw: unknown, status: number): ApiError {
     VALIDATION_ERROR: 'Check your entries and try again.',
     DUPLICATE_COMMAND: 'This request was already processed. Reload before retrying.',
     STORAGE_FAILED: 'Could not save your changes. Please retry.',
-    LIMIT_EXCEEDED: 'This operation exceeds the permitted limit.',
+    LIMIT_EXCEEDED: status === 409
+      ? 'You reached the limit of 5 mosques. This includes mosques you created and those where you are an active admin.'
+      : 'This operation exceeds the permitted limit.',
     INVALID_BACKUP: 'Choose a valid backup for this ledger.',
     UNSUPPORTED_VERSION: 'Unsupported data version. Update the app.',
     INVALID_REFERENCE: 'A referenced record is missing. Reload your ledger.',
@@ -728,7 +730,9 @@ function parseApiError(raw: unknown, status: number): ApiError {
     SNAPSHOT_NOT_FOUND: 'Snapshot not found.',
     NOT_FOUND: 'This item could not be found.',
     CONFLICT: 'This record has changed. Reload and try again.',
-    RATE_LIMITED: 'Too many attempts. Wait before retrying.',
+    RATE_LIMITED: message.startsWith('Batas 15 akun ')
+      ? 'This network has reached the limit of 15 accounts per hour. Try again later or use mobile data.'
+      : 'Too many attempts. Wait before retrying.',
     INVITE_NOT_FOUND: 'Invitation not found.',
     INVITE_USED: 'This invitation was already used.',
     INVITE_EXPIRED: 'This invitation expired. Ask for a new link.',

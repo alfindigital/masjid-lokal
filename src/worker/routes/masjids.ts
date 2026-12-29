@@ -217,6 +217,14 @@ export function createMasjidRoutes(): Hono<WorkerAppEnv> {
         qrisDataUrl,
         qrisLabel,
       });
+      if (created === null) {
+        return errorJson(
+          c,
+          409,
+          'LIMIT_EXCEEDED',
+          'Batas 5 masjid tercapai. Hitungan mencakup masjid yang pernah Anda buat dan masjid tempat Anda menjadi admin aktif.',
+        );
+      }
       return okJson(c, created, 201);
     } catch (err) {
       if (isUniqueConstraintError(err)) {

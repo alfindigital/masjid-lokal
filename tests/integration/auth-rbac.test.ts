@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import * as crypto from '../../src/worker/auth/crypto';
+import { recordRateLimitFailure } from '../../src/worker/auth/rate-limit';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type {
   ApiResult,
   InviteDto,
@@ -89,6 +91,78 @@ describe('Worker Auth, Multi-Masjid RBAC, Invites & Raster Upload', () => {
   afterEach(async () => {
     if (dispose) await dispose();
     dispose = null;
+  });
+
+  async function quotaFixture() {
+    const ctx = await createTestDb();
+    dispose = ctx.dispose;
+    const app = createWorkerApp();
+    const env = { DB: ctx.db };
+    const user = { name: 'Uji', email: 'uji@example.test', password: 'uji-kuota-123' };
+    return { app, env, user };
+  }
+
+  test('quota registration shares IPv6 /64 for one hour', async () => {
+    const { app, env, user } = await quotaFixture();
+    const register = (n: number) =>
+      registerUser(app, env, { ...user, email: `uji${String(n)}@example.test` }, `2001:db8::${String(n)}`);
+    for (let n = 0; n < 14; n++) expect((await register(n)).res.status).toBe(201);
+    const pair = await Promise.all([register(14), register(15)]);
+    expect(pair.map(({ res }) => res.status).sort()).toEqual([201, 429]);
+    await env.DB.prepare('UPDATE auth_rate_limits SET window_start_ms = window_start_ms - 1800000').run();
+    const hash = vi.spyOn(crypto, 'hashPassword');
+    try {
+      expect((await register(16)).res.status).toBe(429);
+      expect(hash).not.toHaveBeenCalled();
+    } finally {
+      hash.mockRestore();
+    }
+    await env.DB.prepare('UPDATE auth_rate_limits SET window_start_ms = window_start_ms - 1800000').run();
+    expect((await register(17)).res.status).toBe(201);
+  }, 30000);
+
+  test('quota masjid protects the last slot concurrently', async () => {
+    const { app, env, user } = await quotaFixture();
+    const { cookie } = await registerUser(app, env, user);
+    const create = (n: number) => createMasjid(app, env, cookie, { name: 'Uji', slug: `uji-${String(n)}` });
+    for (let n = 0; n < 4; n++) expect((await create(n)).res.status).toBe(201);
+    const pair = await Promise.all([create(4), create(5)]);
+    expect(pair.map(({ res }) => res.status).sort()).toEqual([201, 409]);
+    const blocked = await create(6);
+    expect(blocked.res.status).toBe(409);
+    expect(blocked.body).toMatchObject({ error: { code: 'LIMIT_EXCEEDED' } });
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM masjids').first('n')).toBe(5);
+  });
+
+  test('quota login blocks before hashing across emails and allows another IP', async () => {
+    const { app, env, user } = await quotaFixture();
+    await registerUser(app, env, user);
+    const login = (email: string, ip = '192.0.2.1') =>
+      app.fetch(new Request('http://localhost/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        body: JSON.stringify({ ...user, email }),
+      }), env);
+    for (let n = 0; n < 30; n++) expect((await login(`bad${String(n)}@example.test`)).status).toBe(401);
+    const hash = vi.spyOn(crypto, 'hashPassword');
+    try {
+      expect((await login('other@example.test')).status).toBe(429);
+      expect(hash).not.toHaveBeenCalled();
+    } finally {
+      hash.mockRestore();
+    }
+    expect((await login(user.email, '192.0.2.2')).status).toBe(200);
+  }, 30000);
+
+  test('quota cleanup deletes at most 50 expired rows', async () => {
+    const { env } = await quotaFixture();
+    await env.DB.prepare("INSERT INTO auth_rate_limits VALUES ('accounts:test', 1, ?)")
+      .bind(Date.now() - 1800000).run();
+    await env.DB.batch(Array.from({ length: 51 }, (_, n) =>
+      env.DB.prepare('INSERT INTO auth_rate_limits VALUES (?, 1, 0)').bind(`old:${String(n)}`)));
+    await recordRateLimitFailure(env.DB, 'fresh');
+    expect(await env.DB.prepare("SELECT failures FROM auth_rate_limits WHERE key = 'accounts:test'").first('failures')).toBe(1);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_rate_limits WHERE window_start_ms = 0').first('n')).toBe(1);
   });
 
   test('enforces password floor, login rate limit (429), default masjid seeding, slug rules, and raster validation', async () => {

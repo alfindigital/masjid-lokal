@@ -4,8 +4,12 @@ import type { MeDto, UserDto } from '../../shared/contracts';
 import { hashPassword, newId, verifyPassword } from '../auth/crypto';
 import { requireUser, type WorkerAppEnv } from '../auth/middleware';
 import {
+  ACCOUNT_LIMIT,
   clearRateLimit,
+  clientNetwork,
+  insertAccountWithinLimit,
   getClientIp,
+  isAccountLimitReached,
   isRateLimited,
   loginRateLimitKey,
   recordRateLimitFailure,
@@ -47,7 +51,12 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
 
   routes.post('/register', async (c) => {
     const ip = getClientIp(c.req.raw);
-    const rateKey = registerRateLimitKey(ip);
+    const network = clientNetwork(ip);
+    const limitMessage = `Batas ${String(ACCOUNT_LIMIT)} akun per jam untuk jaringan ini tercapai. Coba lagi nanti atau gunakan data seluler.`;
+    if (await isAccountLimitReached(c.env.DB, network)) {
+      return errorJson(c, 429, 'RATE_LIMITED', limitMessage);
+    }
+    const rateKey = registerRateLimitKey(network);
     if (await isRateLimited(c.env.DB, rateKey)) {
       return errorJson(
         c,
@@ -113,12 +122,16 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
     const { hashHex, saltHex } = await hashPassword(password);
 
     try {
-      await c.env.DB.prepare(
+      // changes() reads the quota reservation in the same D1 transaction.
+      const insert = c.env.DB.prepare(
         `INSERT INTO users (id, email, name, password_hash, password_salt, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
       )
-        .bind(userId, email, name, hashHex, saltHex, createdAt)
-        .run();
+        .bind(userId, email, name, hashHex, saltHex, createdAt);
+      const inserted = await insertAccountWithinLimit(c.env.DB, network, insert);
+      if (!inserted) {
+        return errorJson(c, 429, 'RATE_LIMITED', limitMessage);
+      }
     } catch (err) {
       if (isUniqueConstraintError(err)) {
         await recordRateLimitFailure(c.env.DB, rateKey);
@@ -166,7 +179,11 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
 
     const ip = getClientIp(c.req.raw);
     const rateKey = loginRateLimitKey(ip, email);
-    if (await isRateLimited(c.env.DB, rateKey)) {
+    const networkKey = `login-network:${clientNetwork(ip)}`;
+    if (
+      (await isRateLimited(c.env.DB, networkKey, Date.now(), 30)) ||
+      (await isRateLimited(c.env.DB, rateKey))
+    ) {
       return errorJson(
         c,
         429,
@@ -183,13 +200,13 @@ export function createAuthRoutes(): Hono<WorkerAppEnv> {
 
     if (row === null) {
       await hashPassword(password, DUMMY_SALT);
-      await recordRateLimitFailure(c.env.DB, rateKey);
+      await recordRateLimitFailure(c.env.DB, [networkKey, rateKey]);
       return errorJson(c, 401, 'INVALID_CREDENTIALS', 'Email atau kata sandi salah.');
     }
 
     const valid = await verifyPassword(password, row.password_hash, row.password_salt);
     if (!valid) {
-      await recordRateLimitFailure(c.env.DB, rateKey);
+      await recordRateLimitFailure(c.env.DB, [networkKey, rateKey]);
       return errorJson(c, 401, 'INVALID_CREDENTIALS', 'Email atau kata sandi salah.');
     }
 
