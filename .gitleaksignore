@@ -1,0 +1,12 @@
+# Dummy test fixture password ("SandiKasMasjid1234") used only in automated tests and historical wave-1 plan doc.
+# Verified not a real credential (audit 2026-12-30).
+27aea2ec6f34ddbd5a55f5a0249988fe3ad5118d:tests/e2e/currency.spec.ts:generic-api-key:6
+ee6d607145d078afd61ee8e383745e696cfa72de:tests/e2e/wave3-seasonal-tv-darkmode.spec.ts:generic-api-key:55
+027d557ccb1d0d6391747c782b57ee1718bb131f:tests/e2e/wave2-schedules-inventory.spec.ts:generic-api-key:48
+75c0c3f765625e3072a44b5b2f2318b3ef8463db:tests/e2e/wave1-auth-rbac.spec.ts:generic-api-key:28
+75c0c3f765625e3072a44b5b2f2318b3ef8463db:tests/e2e/wave1-import-public.spec.ts:generic-api-key:43
+75c0c3f765625e3072a44b5b2f2318b3ef8463db:tests/e2e/wave1-ledger-reports.spec.ts:generic-api-key:31
+3c0ae6d512a75667b43e9bb6920826694b48d4d9:tests/integration/auth-rbac.test.ts:generic-api-key:156
+3c0ae6d512a75667b43e9bb6920826694b48d4d9:tests/integration/auth-rbac.test.ts:generic-api-key:166
+25988d6b1ab44df56bdf0d2e197415679d2c31aa:docs/superpowers/plans/2026-12-17-wave-1-cloud-foundation-and-kas-plus.md:generic-api-key:658
+25988d6b1ab44df56bdf0d2e197415679d2c31aa:docs/superpowers/plans/2026-12-17-wave-1-cloud-foundation-and-kas-plus.md:generic-api-key:664
