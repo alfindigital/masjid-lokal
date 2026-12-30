@@ -1,5 +1,6 @@
-# Dummy test fixture password ("SandiKasMasjid1234") used only in automated tests and historical wave-1 plan doc.
-# Verified not a real credential (audit 2026-12-30).
+# Verified false positives (audit 2026-12-30): 10 fingerprints across 6 dummy test password values
+# used strictly in automated tests (registration, failed login, rate-limit) and wave-1 plan examples.
+# Zero production or real credentials are ignored here.
 27aea2ec6f34ddbd5a55f5a0249988fe3ad5118d:tests/e2e/currency.spec.ts:generic-api-key:6
 ee6d607145d078afd61ee8e383745e696cfa72de:tests/e2e/wave3-seasonal-tv-darkmode.spec.ts:generic-api-key:55
 027d557ccb1d0d6391747c782b57ee1718bb131f:tests/e2e/wave2-schedules-inventory.spec.ts:generic-api-key:48
