@@ -2,13 +2,13 @@
 
 Aplikasi buku kas dan transparansi untuk pengurus masjid atau musala: catat pemasukan dan pengeluaran, buat laporan Jumat, dan tampilkan ringkasannya ke jamaah. Gratis, tanpa iklan, open source (MIT).
 
-**Coba langsung: https://masjid-lokal.alfin-pbg.workers.dev**
+**Coba langsung: https://takmirpro.web.id**
 
 > Status: versi `2.0.0-alpha.1`. Sudah lolos pengujian otomatis di komputer lokal, tetapi belum diuji di perangkat Android, Smart TV, printer, atau pilot pengurus masjid sungguhan. Aplikasi ini bukan pengganti audit profesional, tidak memindahkan uang, dan tidak mengirim pesan WhatsApp otomatis.
 
 ## Coba tanpa akun
 
-[Demo Indonesia](https://masjid-lokal.alfin-pbg.workers.dev/demo) · [English demo](https://masjid-lokal.alfin-pbg.workers.dev/demo?lang=en) · [English app](https://masjid-lokal.alfin-pbg.workers.dev/?lang=en)
+[Demo Indonesia](https://takmirpro.web.id/demo) · [English demo](https://takmirpro.web.id/demo?lang=en) · [English app](https://takmirpro.web.id/?lang=en)
 
 Masukkan pemasukan atau pengeluaran fiktif, cek selisihnya, lalu cetak contoh laporan A4. Muat ulang untuk menghapus percobaan.
 

@@ -6,5 +6,5 @@ Data disimpan di database Cloudflare D1, bukan di perangkat pengguna. Halaman pu
 
 ## Halaman
 
-- [Beranda dan masuk](https://masjid-lokal.alfin-pbg.workers.dev/): penjelasan, cara memakai, tempat penyimpanan data, dan pertanyaan umum.
+- [Beranda dan masuk](https://takmirpro.web.id/): penjelasan, cara memakai, tempat penyimpanan data, dan pertanyaan umum.
 - [Kode sumber dan README](https://github.com/alfindigital/masjid-lokal): lisensi MIT.

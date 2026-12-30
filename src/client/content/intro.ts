@@ -6,7 +6,7 @@ export interface FaqItem {
   readonly answer: string;
 }
 
-export const SITE_URL = 'https://masjid-lokal.alfin-pbg.workers.dev';
+export const SITE_URL = 'https://takmirpro.web.id';
 export const SITE_TITLE = 'Masjid Lokal: buku kas dan laporan Jumat untuk pengurus masjid';
 export const SITE_DESCRIPTION =
   'Aplikasi gratis dan open source untuk pengurus masjid atau musala: catat pemasukan dan pengeluaran, buat laporan Jumat, dan tampilkan ringkasan ke jamaah.';
